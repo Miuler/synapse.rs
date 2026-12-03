@@ -2004,9 +2004,53 @@ impl VersionControlImpl {
             .ok_or_else(|| "Bare repository not supported".to_string())?
             .to_path_buf();
 
-        let output = crate::infrastructure::service::os::git_binary::git_command()
+        let has_upstream = crate::infrastructure::service::os::git_binary::git_command()
             .current_dir(&work_dir)
-            .arg("push")
+            .args(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+            .output()
+            .is_ok_and(|o| o.status.success());
+
+        let mut cmd = crate::infrastructure::service::os::git_binary::git_command();
+        cmd.current_dir(&work_dir).arg("push");
+
+        if !has_upstream {
+            let branch = crate::infrastructure::service::os::git_binary::git_command()
+                .current_dir(&work_dir)
+                .args(["symbolic-ref", "--quiet", "--short", "HEAD"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .filter(|b| !b.is_empty());
+
+            let remote = crate::infrastructure::service::os::git_binary::git_command()
+                .current_dir(&work_dir)
+                .arg("remote")
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .and_then(|o| {
+                    let remotes: Vec<String> = String::from_utf8_lossy(&o.stdout)
+                        .lines()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string)
+                        .collect();
+                    if remotes.iter().any(|r| r == "origin") {
+                        Some("origin".to_string())
+                    } else if remotes.len() == 1 {
+                        remotes.into_iter().next()
+                    } else {
+                        None
+                    }
+                });
+
+            if let (Some(remote), Some(branch)) = (remote, branch) {
+                cmd.args(["--set-upstream", &remote, &branch]);
+            }
+        }
+
+        let output = cmd
             .output()
             .map_err(|e| format!("Failed to execute git push: {e}"))?;
 
@@ -2038,6 +2082,40 @@ impl VersionControlImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_git_push_sets_upstream_automatically() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bare = tmp.path().join("origin.git");
+        let work = tmp.path().join("work");
+        std::fs::create_dir_all(&bare).unwrap();
+        std::fs::create_dir_all(&work).unwrap();
+
+        let run = |dir: &Path, args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .current_dir(dir)
+                .args(["-c", "user.name=t", "-c", "user.email=t@local", "-c", "commit.gpgsign=false"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+
+        run(&bare, &["init", "--bare", "-q"]);
+        run(&work, &["init", "-q", "-b", "main"]);
+        run(&work, &["remote", "add", "origin", bare.to_str().unwrap()]);
+        std::fs::write(work.join("a.txt"), "hola\n").unwrap();
+        run(&work, &["add", "a.txt"]);
+        run(&work, &["commit", "-qm", "init"]);
+        run(&work, &["checkout", "-qb", "feature/auto-upstream"]);
+
+        let vc = VersionControlImpl;
+        vc.git_push(&work).expect("git_push debería configurar upstream automáticamente");
+
+        let upstream = run(&work, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
+        assert_eq!(upstream, "origin/feature/auto-upstream");
+    }
 
     #[test]
     fn test_git_stash_status() {
