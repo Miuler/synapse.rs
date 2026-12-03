@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Git: added local branch renaming from both the branch manager dialog (inline rename) and the Git repository log context menu.
+
 ## [1.0.0-beta.11] - 2026-12-03
 
 ### Added

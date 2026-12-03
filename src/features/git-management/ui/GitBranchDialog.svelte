@@ -13,6 +13,7 @@
     X,
     ExternalLink,
     ArrowDownToLine,
+    Pencil,
   } from 'lucide-svelte';
   import {
     vaultRepository,
@@ -50,6 +51,11 @@
   let createInputEl = $state<HTMLInputElement | null>(null);
   let searchInputEl = $state<HTMLInputElement | null>(null);
 
+  // Estado de renombre en línea de rama local
+  let renamingBranch = $state<string | null>(null);
+  let renameValue = $state('');
+  let renameInputEl = $state<HTMLInputElement | null>(null);
+
   // Cargar ramas al abrir el modal o al cambiar de repositorio
   $effect(() => {
     void gitDialogState.repo;
@@ -60,6 +66,8 @@
       searchQuery = '';
       showCreateSection = false;
       newBranchName = '';
+      renamingBranch = null;
+      renameValue = '';
       fetchBranches();
       requestAnimationFrame(() => {
         searchInputEl?.focus();
@@ -190,6 +198,47 @@
     }
   }
 
+  function startRenameBranch(branch: GitBranchItem) {
+    renamingBranch = branch.name;
+    renameValue = branch.name;
+    errorMessage = null;
+    actionSuccessMessage = null;
+    requestAnimationFrame(() => {
+      renameInputEl?.focus();
+      renameInputEl?.select();
+    });
+  }
+
+  function cancelRenameBranch() {
+    renamingBranch = null;
+    renameValue = '';
+  }
+
+  async function handleRenameBranch(branch: GitBranchItem) {
+    const trimmed = renameValue.trim();
+    if (!trimmed || trimmed === branch.name || isActionLoading) {
+      if (trimmed === branch.name) cancelRenameBranch();
+      return;
+    }
+
+    isActionLoading = true;
+    errorMessage = null;
+    actionSuccessMessage = null;
+    try {
+      actionSuccessMessage = await gitApi.gitRenameBranch(branch.name, trimmed, gitDialogState.repo);
+      renamingBranch = null;
+      renameValue = '';
+      await fetchBranches();
+      if (branch.is_current && onBranchChanged) {
+        await onBranchChanged();
+      }
+    } catch (err: unknown) {
+      errorMessage = err instanceof Error ? err.message : String(err);
+    } finally {
+      isActionLoading = false;
+    }
+  }
+
   function handleClose() {
     if (isActionLoading) return;
     open = false;
@@ -198,7 +247,9 @@
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (showCreateSection) {
+      if (renamingBranch) {
+        cancelRenameBranch();
+      } else if (showCreateSection) {
         showCreateSection = false;
       } else {
         handleClose();
@@ -446,9 +497,50 @@
                   <div class="git-branch-info">
                     <div class="git-branch-main-line">
                       <GitBranch size={14} class="branch-item-icon" />
-                      <span class="branch-name" title={branch.name}>
-                        {branch.name}
-                      </span>
+                      {#if renamingBranch === branch.name}
+                        <div class="git-rename-inline">
+                          <input
+                            bind:this={renameInputEl}
+                            bind:value={renameValue}
+                            type="text"
+                            class="git-rename-input"
+                            placeholder={t('gitBranches.renamePlaceholder')}
+                            disabled={isActionLoading}
+                            onkeydown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleRenameBranch(branch);
+                              } else if (e.key === 'Escape') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                cancelRenameBranch();
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            class="git-row-btn checkout"
+                            onclick={() => handleRenameBranch(branch)}
+                            disabled={isActionLoading || !renameValue.trim() || renameValue.trim() === branch.name}
+                          >
+                            <Check size={12} />
+                            <span>{t('gitBranches.renameSave')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="git-row-btn"
+                            onclick={cancelRenameBranch}
+                            disabled={isActionLoading}
+                          >
+                            <X size={12} />
+                            <span>{t('gitBranches.renameCancel')}</span>
+                          </button>
+                        </div>
+                      {:else}
+                        <span class="branch-name" title={branch.name}>
+                          {branch.name}
+                        </span>
+                      {/if}
                       {#if branch.is_current}
                         <span class="current-tag">{t('gitBranches.currentTag')}</span>
                       {/if}
@@ -518,6 +610,16 @@
                         <span>{t('gitBranches.checkout')}</span>
                       </button>
                     {/if}
+                    <button
+                      type="button"
+                      class="git-row-btn"
+                      onclick={() => startRenameBranch(branch)}
+                      disabled={isActionLoading || renamingBranch === branch.name}
+                      title={t('gitBranches.renameTitle')}
+                    >
+                      <Pencil size={12} />
+                      <span>{t('gitBranches.rename')}</span>
+                    </button>
                     <button
                       type="button"
                       class="git-row-btn branch-from"
@@ -1049,6 +1151,27 @@
   .git-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  .git-rename-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .git-rename-input {
+    flex: 1;
+    min-width: 140px;
+    max-width: 260px;
+    padding: 3px 8px;
+    font-size: 12.5px;
+    border-radius: 5px;
+    border: 1px solid var(--accent, #0969da);
+    background: var(--bg-primary, #ffffff);
+    color: var(--text-primary, #1f2328);
+    outline: none;
   }
 
   /* Footer */

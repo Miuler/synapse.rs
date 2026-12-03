@@ -157,6 +157,10 @@ impl VersionControl for VersionControlImpl {
         repo_log::delete_branch(vault_path, name, force)
     }
 
+    fn rename_branch(&self, vault_path: &Path, old_name: &str, new_name: &str) -> Result<String, String> {
+        self.rename_branch(vault_path, old_name, new_name)
+    }
+
     fn fast_forward_branch(&self, vault_path: &Path, branch: &str, target: &str, dry_run: bool) -> Result<String, String> {
         repo_log::fast_forward_branch(vault_path, branch, target, dry_run)
     }
@@ -1996,6 +2000,67 @@ impl VersionControlImpl {
         Ok(msg)
     }
 
+    /// Renombra una rama local. Valida descubrimiento, formato y existencia con `gix`;
+    /// ejecuta el renombre con `git branch -m` porque `gix` aún no ofrece porcelain para
+    /// mover la sección `[branch "<old>"]` en `.git/config` ni el reflog de la rama.
+    pub fn rename_branch(
+        &self,
+        vault_path: &Path,
+        old_name: &str,
+        new_name: &str,
+    ) -> Result<String, String> {
+        let repo = gix::discover(vault_path).map_err(|e| format!("Not a git repository: {e}"))?;
+        let work_dir = repo
+            .workdir()
+            .ok_or_else(|| "Bare repository not supported".to_string())?
+            .to_path_buf();
+
+        let old_name = old_name.trim();
+        let new_name = new_name.trim();
+
+        if old_name.is_empty() || new_name.is_empty() {
+            return Err("Branch name cannot be empty".to_string());
+        }
+        if old_name == new_name {
+            return Err("New branch name must be different".to_string());
+        }
+
+        let old_ref = gix::refs::FullName::try_from(format!("refs/heads/{old_name}"))
+            .map_err(|_| format!("Branch name '{old_name}' is not valid according to Git rules."))?;
+        let new_ref = gix::refs::FullName::try_from(format!("refs/heads/{new_name}"))
+            .map_err(|_| format!("Branch name '{new_name}' is not valid according to Git rules."))?;
+
+        if repo
+            .try_find_reference(old_ref.as_ref())
+            .map_err(|e| format!("Failed to inspect branch '{old_name}': {e}"))?
+            .is_none()
+        {
+            return Err(format!("Branch '{old_name}' does not exist"));
+        }
+
+        if !old_name.eq_ignore_ascii_case(new_name)
+            && repo
+                .try_find_reference(new_ref.as_ref())
+                .map_err(|e| format!("Failed to inspect branch '{new_name}': {e}"))?
+                .is_some()
+        {
+            return Err(format!("Branch '{new_name}' already exists"));
+        }
+
+        let output = crate::infrastructure::service::os::git_binary::git_command()
+            .current_dir(&work_dir)
+            .args(["branch", "-m", "--", old_name, new_name])
+            .output()
+            .map_err(|e| format!("Failed to rename branch: {e}"))?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!("Failed to rename branch: {}", stderr.trim()));
+        }
+
+        Ok(format!("Branch '{old_name}' renamed to '{new_name}'"))
+    }
+
     pub fn git_push(&self, vault_path: &Path) -> Result<String, String> {
         let repo =
             gix::discover(vault_path).map_err(|e| format!("Not a git repository: {e}"))?;
@@ -3611,6 +3676,49 @@ pub(super) mod repo_log {
             assert!(delete_branch(d, "suelta", false).is_ok());
             assert!(delete_branch(d, "sin-fusionar", false).unwrap_err().contains("unmerged commits"));
             assert!(delete_branch(d, "sin-fusionar", true).is_ok());
+        }
+
+        #[test]
+        fn renombra_rama_local_y_valida_errores() {
+            let dir = tempfile::tempdir().unwrap();
+            let d = dir.path();
+            let g = |args: &[&str]| {
+                let ok = std::process::Command::new("git")
+                    .current_dir(d)
+                    .args(args)
+                    .env("GIT_AUTHOR_NAME", "T")
+                    .env("GIT_AUTHOR_EMAIL", "t@t")
+                    .env("GIT_COMMITTER_NAME", "T")
+                    .env("GIT_COMMITTER_EMAIL", "t@t")
+                    .status()
+                    .unwrap()
+                    .success();
+                assert!(ok, "git {args:?}");
+            };
+            g(&["init", "-q", "-b", "main"]);
+            std::fs::write(d.join("a.md"), "hola").unwrap();
+            g(&["add", "."]);
+            g(&["commit", "--no-gpg-sign", "-qm", "init"]);
+            g(&["branch", "dev"]);
+
+            let vc = super::super::VersionControlImpl;
+            // Errores de validación
+            assert!(vc.rename_branch(d, "dev", "").is_err());
+            assert!(vc.rename_branch(d, "dev", "dev").is_err());
+            assert!(vc.rename_branch(d, "no-existe", "otra").is_err());
+            assert!(vc.rename_branch(d, "dev", "main").is_err());
+            assert!(vc.rename_branch(d, "dev", "bad name").is_err());
+
+            // Renombrar rama inactiva
+            assert!(vc.rename_branch(d, "dev", "feature/nueva").is_ok());
+            let branches = vc.get_branches(d).unwrap();
+            assert!(branches.local_branches.iter().any(|b| b.name == "feature/nueva"));
+            assert!(!branches.local_branches.iter().any(|b| b.name == "dev"));
+
+            // Renombrar rama actual (HEAD debe actualizarse)
+            assert!(vc.rename_branch(d, "main", "trunk").is_ok());
+            let branches = vc.get_branches(d).unwrap();
+            assert_eq!(branches.current_branch.as_deref(), Some("trunk"));
         }
     }
 }

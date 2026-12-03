@@ -165,6 +165,11 @@ export const gitApi = {
     });
   },
 
+  /** Renombra una rama local (`oldName` -> `newName`). */
+  async gitRenameBranch(oldName: string, newName: string, repo = ''): Promise<string> {
+    return await invokeTauri<string>('git_rename_branch', { oldName, newName, repo });
+  },
+
   async gitPush(repo = ''): Promise<string> {
     return await invokeTauri<string>('git_push_vault', { repo });
   },

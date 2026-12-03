@@ -39,6 +39,7 @@ use crate::application::use_cases::vault_item::write_binary_vault_item_use_case:
 use crate::application::use_cases::version::checkout_branch_use_case::CheckoutBranchUseCase;
 use crate::application::use_cases::version::clone_repository_use_case::CloneRepositoryUseCase;
 use crate::application::use_cases::version::create_branch_use_case::CreateBranchUseCase;
+use crate::application::use_cases::version::rename_branch_use_case::RenameBranchUseCase;
 use crate::application::use_cases::version::get_branches_use_case::GetBranchesUseCase;
 use crate::application::use_cases::version::get_commit_details_use_case::GetCommitDetailsUseCase;
 use crate::application::use_cases::version::get_repo_log_use_case::GetRepoLogUseCase;
@@ -192,6 +193,7 @@ pub struct AppState {
     pub delete_ref_use_case: DeleteRefUseCase<VersionControlImpl>,
     pub checkout_branch_use_case: CheckoutBranchUseCase<VersionControlImpl>,
     pub create_branch_use_case: CreateBranchUseCase<VersionControlImpl>,
+    pub rename_branch_use_case: RenameBranchUseCase<VersionControlImpl>,
     pub clone_repository_use_case: CloneRepositoryUseCase<VersionControlImpl>,
     pub push_versions_use_case: PushVersionsUseCase<VersionControlImpl>,
     pub open_file_with_default_app_use_case: OpenFileWithDefaultAppUseCase<SystemShellImpl>,
@@ -452,6 +454,7 @@ impl AppState {
             delete_ref_use_case: DeleteRefUseCase::new(VersionControlImpl),
             checkout_branch_use_case: CheckoutBranchUseCase::new(VersionControlImpl),
             create_branch_use_case: CreateBranchUseCase::new(VersionControlImpl),
+            rename_branch_use_case: RenameBranchUseCase::new(VersionControlImpl),
             clone_repository_use_case: CloneRepositoryUseCase::new(VersionControlImpl),
             push_versions_use_case: PushVersionsUseCase::new(VersionControlImpl),
             open_file_with_default_app_use_case: OpenFileWithDefaultAppUseCase::new(
@@ -636,6 +639,7 @@ impl AppState {
             delete_ref_use_case: DeleteRefUseCase::new(VersionControlImpl),
             checkout_branch_use_case: CheckoutBranchUseCase::new(VersionControlImpl),
             create_branch_use_case: CreateBranchUseCase::new(VersionControlImpl),
+            rename_branch_use_case: RenameBranchUseCase::new(VersionControlImpl),
             clone_repository_use_case: CloneRepositoryUseCase::new(VersionControlImpl),
             push_versions_use_case: PushVersionsUseCase::new(VersionControlImpl),
             open_file_with_default_app_use_case: OpenFileWithDefaultAppUseCase::new(

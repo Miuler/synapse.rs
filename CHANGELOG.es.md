@@ -9,6 +9,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- Git: añadido el renombre de ramas locales desde el diálogo de ramas (edición en línea) y desde el menú contextual del log del repositorio.
+
 ## [1.0.0-beta.11] - 2026-12-03
 
 ### Añadido
