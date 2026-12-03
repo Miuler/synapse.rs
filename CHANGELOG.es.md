@@ -9,6 +9,11 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- Log de Git: el diálogo de squash ahora se puede redimensionar, y seleccionar un rango contiguo de commits con `Shift+clic` permite hacer squash de cualquier rango en la rama actual (sin tocar archivos ni cambios sin confirmar, conservando los commits posteriores y el deshacer).
+- Editor Markdown y modo lectura: `Ctrl+clic` (`Cmd+clic` en macOS) sobre enlaces e imágenes/dibujos incrustados (`![[...]]`, `![...](...)`) los abre en una nueva pestaña; clic derecho sobre una imagen en modo lectura ofrece «Abrir en nueva pestaña» y «Copiar imagen».
+
 ## [1.0.0-beta.10] - 2026-11-28
 
 ### Añadido

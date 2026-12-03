@@ -271,29 +271,69 @@
   let confirmAction = $state<{ text: string; run: () => Promise<string> } | null>(null);
   let busy = $state(false);
   let notice = $state<{ text: string; error: boolean } | null>(null);
-  /** ¿Se pueden unir los commits desde el del menú? `null` = no aplica (o aún no se sabe). */
-  let squashCheck = $state<{ hash: string; preview?: GitSquashPreview; reason?: string } | null>(null);
+  /** Extremo de una selección de rango con Shift+clic. */
+  let rangeEndHash = $state<string | null>(null);
+  const selectedRange = $derived.by(() => {
+    if (!selectedHash || !rangeEndHash || selectedHash === rangeEndHash) return null;
+    const i1 = visibleCommits.findIndex((c) => c.commit_hash === selectedHash);
+    const i2 = visibleCommits.findIndex((c) => c.commit_hash === rangeEndHash);
+    if (i1 < 0 || i2 < 0) return null;
+    const [lo, hi] = i1 < i2 ? [i1, i2] : [i2, i1];
+    const hashes = new Set<string>();
+    for (let i = lo; i <= hi; i++) hashes.add(visibleCommits[i].commit_hash);
+    return {
+      hashes,
+      from: visibleCommits[hi].commit_hash,
+      to: visibleCommits[lo].commit_hash,
+    };
+  });
+
+  function onRowClick(e: MouseEvent, hash: string) {
+    if (e.shiftKey && selectedHash && selectedHash !== hash) {
+      e.preventDefault();
+      rangeEndHash = hash;
+      return;
+    }
+    rangeEndHash = null;
+    void selectCommit(hash);
+  }
+
+  /** ¿Se pueden unir los commits desde el del menú (o el rango seleccionado)? `null` = no aplica. */
+  let squashCheck = $state<{ hash: string; from: string; to?: string; preview?: GitSquashPreview; reason?: string } | null>(null);
   /** Mensaje del commit que resultará del squash. */
-  let squash = $state<{ from: string; preview: GitSquashPreview; message: string } | null>(null);
+  let squash = $state<{ from: string; to?: string; preview: GitSquashPreview; message: string } | null>(null);
   /** Último squash, revert o reset, mientras se pueda deshacer. */
   let undo = $state<{ repo: string; point: GitUndoPoint } | null>(null);
 
   function openMenu(e: MouseEvent, c: GitRepoCommit) {
     e.preventDefault();
-    void selectCommit(c.commit_hash);
+    const inRange = selectedRange?.hashes.has(c.commit_hash) ?? false;
+    if (!inRange) {
+      rangeEndHash = null;
+      void selectCommit(c.commit_hash);
+    }
     menu = { x: e.clientX, y: e.clientY, commit: c };
     ffCheck = null;
     squashCheck = null;
     const branch = headBranch;
-    if (branch && c.commit_hash !== head) {
-      const hash = c.commit_hash;
+    const hash = c.commit_hash;
+    if (branch && inRange && selectedRange) {
+      const { from, to } = selectedRange;
+      gitApi
+        .gitSquashPreview(from, repo, to)
+        .then((preview) => (squashCheck = { hash, from, to, preview }))
+        .catch((err) => {
+          const reason = err instanceof Error ? err.message : String(err);
+          if (reason.includes('fusiones') || reason.includes('merge')) squashCheck = { hash, from, to, reason };
+        });
+    } else if (branch && hash !== head) {
       gitApi
         .gitSquashPreview(hash, repo)
-        .then((preview) => (squashCheck = { hash, preview }))
+        .then((preview) => (squashCheck = { hash, from: hash, preview }))
         .catch((err) => {
           const reason = err instanceof Error ? err.message : String(err);
           // Solo se ofrece (desactivado) si lo impiden las fusiones; en otras ramas no aplica
-          if (reason.includes('fusiones') || reason.includes('merge')) squashCheck = { hash, reason };
+          if (reason.includes('fusiones') || reason.includes('merge')) squashCheck = { hash, from: hash, reason };
         });
     }
     if (branch && c.commit_hash !== head) {
@@ -405,18 +445,19 @@
     void run(() => changeHistory({ kind: 'undo', point }, t('gitLog.undone')), true);
   }
 
-  function askSquash(from: string, preview: GitSquashPreview) {
+  function askSquash(from: string, preview: GitSquashPreview, to?: string) {
     menu = null;
-    squash = { from, preview, message: preview.message };
+    squash = { from, to, preview, message: preview.message };
     queueMicrotask(() => (document.querySelector('.repo-log-prompt textarea') as HTMLTextAreaElement | null)?.focus());
   }
 
   function submitSquash() {
     if (!squash || !squash.message.trim()) return;
-    const { from, preview, message } = squash;
+    const { from, to, preview, message } = squash;
     squash = null;
+    rangeEndHash = null;
     void run(
-      () => changeHistory({ kind: 'squash', from, message }, t('gitLog.squashed', { count: preview.commits, branch: preview.branch })),
+      () => changeHistory({ kind: 'squash', from, to, message }, t('gitLog.squashed', { count: preview.commits, branch: preview.branch })),
       true
     );
   }
@@ -621,10 +662,11 @@
               <tr
                 class="repo-log-row"
                 class:selected={c.commit_hash === selectedHash}
+                class:in-range={selectedRange?.hashes.has(c.commit_hash)}
                 class:merge={c.parents.length > 1}
                 class:head={c.commit_hash === head}
                 data-hash={c.commit_hash}
-                onclick={() => selectCommit(c.commit_hash)}
+                onclick={(e) => onRowClick(e, c.commit_hash)}
                 oncontextmenu={(e) => openMenu(e, c)}
               >
                 {#each columns as col (col)}
@@ -795,16 +837,17 @@
           {/each}
         {/if}
         {#if squashCheck?.hash === hash}
-          {@const preview = squashCheck.preview}
+          {@const check = squashCheck}
+          {@const preview = check.preview}
           <button
             type="button"
             role="menuitem"
             data-action="squash"
             disabled={!preview}
-            title={preview ? undefined : squashCheck.reason}
-            onclick={() => preview && askSquash(hash, preview)}
+            title={preview ? undefined : check.reason}
+            onclick={() => preview && askSquash(check.from, preview, check.to)}
           >
-            <Combine size={13} /> {preview ? t('gitLog.squash', { count: preview.commits }) : t('gitLog.squashUnavailable')}
+            <Combine size={13} /> {preview ? t(check.to ? 'gitLog.squashRange' : 'gitLog.squash', { count: preview.commits }) : t('gitLog.squashUnavailable')}
           </button>
         {/if}
         {#if inHead.has(hash)}
@@ -1059,7 +1102,8 @@
   .repo-log-row:hover {
     background: var(--bg-hover, rgba(127, 127, 127, 0.08));
   }
-  .repo-log-row.selected {
+  .repo-log-row.selected,
+  .repo-log-row.in-range {
     background: color-mix(in srgb, var(--accent, #0969da) 18%, transparent);
   }
   .repo-log-row.merge .message-text {

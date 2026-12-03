@@ -429,17 +429,18 @@ pub fn git_fast_forward(
     state.fast_forward_use_case.execute(FastForwardCommand { vault_path, branch, target, dry_run: dry_run.unwrap_or(false) })
 }
 
-/// Qué uniría un squash desde `from` hasta el último commit de la rama actual.
+/// Qué uniría un squash desde `from` hasta `to` (o hasta HEAD si `to` es `None`).
 #[tauri::command]
 pub fn git_squash_preview(
     state: State<'_, AppState>,
     repo: Option<String>,
     from: String,
+    to: Option<String>,
 ) -> Result<SquashPreview, String> {
     let vault_path = repo_dir(&state, repo.as_deref())?;
     state
         .squash_preview_use_case
-        .execute(SquashPreviewQuery { vault_path, from })
+        .execute(SquashPreviewQuery { vault_path, from, to })
 }
 
 /// Squash, revert o reset de la rama actual, y su deshacer.

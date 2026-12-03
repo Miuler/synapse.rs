@@ -14,7 +14,8 @@ impl<A: VersionControl> SquashPreviewUseCase<A> {
     }
 
     pub fn execute(&self, query: SquashPreviewQuery) -> Result<SquashPreview, String> {
+        let to = query.to.as_deref().map(str::trim).filter(|s| !s.is_empty());
         self.version_control
-            .squash_preview(&query.vault_path, query.from.trim())
+            .squash_preview(&query.vault_path, query.from.trim(), to)
     }
 }

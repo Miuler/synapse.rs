@@ -5,8 +5,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum HistoryAction {
-    /// Une en un commit los que van desde `from` (incluido) hasta el último de la rama.
-    Squash { from: String, message: String },
+    /// Une en un commit los que van desde `from` (incluido) hasta `to` (incluido, o HEAD si es None).
+    Squash {
+        from: String,
+        #[serde(default)]
+        to: Option<String>,
+        message: String,
+    },
     /// Crea un commit que deshace los cambios de `commit`.
     Revert { commit: String },
     /// Mueve la rama a `commit`; con `hard`, también los archivos.

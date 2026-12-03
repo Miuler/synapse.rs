@@ -37,7 +37,7 @@ export type GitMergeOutcome =
   | { kind: 'aborted' };
 
 export type GitHistoryAction =
-  | { kind: 'squash'; from: string; message: string }
+  | { kind: 'squash'; from: string; to?: string; message: string }
   | { kind: 'revert'; commit: string }
   | { kind: 'reset'; commit: string; hard: boolean }
   | { kind: 'undo'; point: GitUndoPoint };
@@ -118,9 +118,9 @@ export const gitApi = {
     return await invokeTauri<string>('git_fast_forward', { repo, branch, target, dryRun });
   },
 
-  /** Qué uniría un squash desde `from` hasta el último commit de la rama actual. */
-  async gitSquashPreview(from: string, repo = ''): Promise<GitSquashPreview> {
-    return await invokeTauri<GitSquashPreview>('git_squash_preview', { repo, from });
+  /** Qué uniría un squash desde `from` hasta `to` (o hasta HEAD si `to` no se indica). */
+  async gitSquashPreview(from: string, repo = '', to?: string): Promise<GitSquashPreview> {
+    return await invokeTauri<GitSquashPreview>('git_squash_preview', { repo, from, to: to ?? null });
   },
 
   /** Squash, revert o reset de la rama actual; devuelve cómo deshacerlo (`null` al deshacer). */

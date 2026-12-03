@@ -1901,6 +1901,7 @@ export const es: TranslationSchema = {
   },
   gitLog: {
     squash: 'Squash de {count} commits desde aquí…',
+    squashRange: 'Squash de {count} commits seleccionados…',
     squashUnavailable: 'Squash desde aquí (no con fusiones)',
     squashTitle: 'Unir {count} commits de «{branch}»',
     squashMessage: 'Mensaje del commit',
@@ -2448,6 +2449,8 @@ export const es: TranslationSchema = {
     drawingLoadError: 'Error cargando Excalidraw:',
     defaultImageAlt: 'Imagen',
     imageLoadFailed: 'No se pudo cargar la imagen:',
+    openInNewTab: 'Abrir en nueva pestaña',
+    copyImage: 'Copiar imagen',
     mermaidEmptyHint: 'Diagrama vacío. Añade contenido al bloque de diagrama.',
     mermaidGenerating: 'Generando diagrama...',
     mermaidIncludeTooltip: 'Incrusta archivos externos con {{#include}}',

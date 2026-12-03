@@ -1,6 +1,7 @@
 import { EditorView, Decoration, type DecorationSet, WidgetType } from '@codemirror/view';
 import { StateField, type EditorState } from '@codemirror/state';
 import { activeFilePathFacet } from './mermaid-extension';
+import { onNavigateFacet } from './wikilink-extension';
 import { extractImageTokens, resolveVaultImageUrl, type ImageToken } from './image-resolver';
 import { renderExcalidrawToSvg } from '@shared/lib/diagrams';
 import { vaultRepository } from '@shared/repositories';
@@ -112,6 +113,11 @@ class ImageWidget extends WidgetType {
 
             svgWrapper.addEventListener('click', (e) => {
               e.preventDefault();
+              if (e.ctrlKey || e.metaKey) {
+                e.stopPropagation();
+                view.state.facet(onNavigateFacet)(this.token.src, { newTab: true });
+                return;
+              }
               view.dispatch({
                 selection: { anchor: this.token.from },
                 scrollIntoView: true,
@@ -167,9 +173,14 @@ class ImageWidget extends WidgetType {
       img.style.height = this.token.height;
     }
 
-    // Permitir clic para enfocar y editar
+    // Permitir clic para enfocar y editar, o Ctrl+clic para abrir en nueva pestaña
     img.addEventListener('click', (e) => {
       e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        e.stopPropagation();
+        view.state.facet(onNavigateFacet)(this.token.src, { newTab: true });
+        return;
+      }
       view.dispatch({
         selection: { anchor: this.token.from },
         scrollIntoView: true,
