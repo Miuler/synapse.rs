@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Git: pushing a local branch with no upstream configured now automatically sets upstream (`--set-upstream`) on `origin` (or the only configured remote), creating the remote branch and tracking it.
 - Git log: the squash dialog is now resizable, and selecting a contiguous range of commits with `Shift+Click` lets you squash any range on the current branch (without touching files or uncommitted changes, preserving subsequent commits and undo).
 - Markdown editor & reading view: `Ctrl+Click` (`Cmd+Click` on macOS) on links and embedded images/drawings (`![[...]]`, `![...](...)`) opens them in a new tab; right-clicking an image in reading mode offers «Open in new tab» and «Copy image».
 

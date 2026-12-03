@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Git: al hacer push de una rama local sin seguimiento remoto (*upstream*), ahora se configura automáticamente `--set-upstream` en `origin` (o el único remoto configurado), creando la rama remota y enlazándola.
 - Log de Git: el diálogo de squash ahora se puede redimensionar, y seleccionar un rango contiguo de commits con `Shift+clic` permite hacer squash de cualquier rango en la rama actual (sin tocar archivos ni cambios sin confirmar, conservando los commits posteriores y el deshacer).
 - Editor Markdown y modo lectura: `Ctrl+clic` (`Cmd+clic` en macOS) sobre enlaces e imágenes/dibujos incrustados (`![[...]]`, `![...](...)`) los abre en una nueva pestaña; clic derecho sobre una imagen en modo lectura ofrece «Abrir en nueva pestaña» y «Copiar imagen».
 
