@@ -1,6 +1,7 @@
 pub mod checkout_branch_use_case;
 pub mod clone_repository_use_case;
 pub mod create_branch_use_case;
+pub mod rename_branch_use_case;
 pub mod get_branches_use_case;
 pub mod get_file_diff_use_case;
 pub mod get_file_revision_use_case;

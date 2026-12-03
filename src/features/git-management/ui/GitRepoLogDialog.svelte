@@ -5,7 +5,7 @@
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import {
     GitGraph, Search, Loader2, AlertCircle, Tag, GitBranch, Cloud, FileText, RefreshCw,
-    GitBranchPlus, LogIn, Trash2, Copy, Crosshair, FastForward, Combine, Undo2, History, GitMerge,
+    GitBranchPlus, LogIn, Trash2, Copy, Crosshair, FastForward, Combine, Undo2, History, GitMerge, Pencil,
   } from 'lucide-svelte';
   import { i18n, t } from '@shared/lib/i18n';
   import { flushPendingWrites } from '@shared/lib/pending-writes';
@@ -259,10 +259,11 @@
   let menuEl = $state<HTMLDivElement | null>(null);
   /** ¿Se puede avanzar la rama actual hasta el commit del menú? `null` = no aplica (o aún no se sabe). */
   let ffCheck = $state<{ hash: string; ok: boolean; reason?: string } | null>(null);
-  /** Pide un nombre (rama o tag) antes de ejecutar la acción. */
+  /** Pide un nombre (rama, tag o renombre de rama) antes de ejecutar la acción. */
   let prompt = $state<{
-    kind: 'branch' | 'tag';
+    kind: 'branch' | 'tag' | 'rename-branch';
     commit: GitRepoCommit;
+    oldName?: string;
     name: string;
     message: string;
     checkout: boolean;
@@ -400,12 +401,31 @@
     queueMicrotask(() => (document.querySelector('.repo-log-prompt input') as HTMLInputElement | null)?.focus());
   }
 
+  function askRenameBranch(oldName: string, commit: GitRepoCommit) {
+    menu = null;
+    prompt = { kind: 'rename-branch', commit, oldName, name: oldName, message: '', checkout: false };
+    queueMicrotask(() => {
+      const input = document.querySelector('.repo-log-prompt input') as HTMLInputElement | null;
+      input?.focus();
+      input?.select();
+    });
+  }
+
   async function submitPrompt() {
     if (!prompt || !prompt.name.trim()) return;
     const p = prompt;
+    if (p.kind === 'rename-branch' && p.name.trim() === p.oldName) {
+      prompt = null;
+      return;
+    }
     prompt = null;
     if (p.kind === 'tag') {
       await run(() => gitApi.gitCreateTag({ name: p.name.trim(), commit: p.commit.commit_hash, message: p.message, repo }));
+    } else if (p.kind === 'rename-branch' && p.oldName) {
+      await run(
+        () => gitApi.gitRenameBranch(p.oldName!, p.name.trim(), repo),
+        p.oldName === headBranch
+      );
     } else {
       await run(
         () => gitApi.gitCreateBranch({ newBranch: p.name.trim(), baseBranch: p.commit.commit_hash, checkout: p.checkout, repo }),
@@ -864,7 +884,17 @@
           <History size={13} /> {hash === head ? t('gitLog.discard') : t('gitLog.resetHard', { branch })}
         </button>
       {/if}
-      {#if tags.length || locals.some((r) => r.name !== headBranch)}<div class="menu-sep"></div>{/if}
+      {#if tags.length || locals.length}<div class="menu-sep"></div>{/if}
+      {#each locals as r (r.name)}
+        <button
+          type="button"
+          role="menuitem"
+          data-action="rename-branch"
+          onclick={() => askRenameBranch(r.name, c)}
+        >
+          <Pencil size={13} /> {t('gitRepoLog.renameBranchMenu', { name: r.name })}
+        </button>
+      {/each}
       {#each tags as r (r.name)}
         <button
           type="button"
@@ -918,22 +948,32 @@
         }}
       >
         <div class="prompt-title">
-          {prompt.kind === 'tag' ? t('gitRepoLog.createTagTitle') : t('gitRepoLog.newBranchTitle')} {t('gitRepoLog.atCommit', { hash: prompt.commit.short_hash })}
+          {#if prompt.kind === 'rename-branch'}
+            {t('gitRepoLog.renameBranchTitle', { name: prompt.oldName ?? '' })}
+          {:else}
+            {prompt.kind === 'tag' ? t('gitRepoLog.createTagTitle') : t('gitRepoLog.newBranchTitle')} {t('gitRepoLog.atCommit', { hash: prompt.commit.short_hash })}
+          {/if}
         </div>
         <input
           type="text"
           bind:value={prompt.name}
           placeholder={prompt.kind === 'tag' ? 'v1.2.0' : t('gitRepoLog.branchPlaceholder')}
-          aria-label={t('gitRepoLog.nameAria')}
+          aria-label={prompt.kind === 'rename-branch' ? t('gitRepoLog.renameBranchLabel') : t('gitRepoLog.nameAria')}
         />
         {#if prompt.kind === 'tag'}
           <input type="text" bind:value={prompt.message} placeholder={t('gitRepoLog.tagMessagePlaceholder')} aria-label={t('gitRepoLog.tagMessageAria')} />
-        {:else}
+        {:else if prompt.kind === 'branch'}
           <label class="prompt-check"><input type="checkbox" bind:checked={prompt.checkout} /> {t('gitRepoLog.checkoutNewBranch')}</label>
         {/if}
         <div class="prompt-actions">
           <button type="button" onclick={() => (prompt = null)}>{t('common.cancel')}</button>
-          <button type="submit" class="primary" disabled={!prompt.name.trim()}>{t('gitRepoLog.create')}</button>
+          <button
+            type="submit"
+            class="primary"
+            disabled={!prompt.name.trim() || (prompt.kind === 'rename-branch' && prompt.name.trim() === prompt.oldName)}
+          >
+            {prompt.kind === 'rename-branch' ? t('gitBranches.renameSave') : t('gitRepoLog.create')}
+          </button>
         </div>
       </form>
     </div>

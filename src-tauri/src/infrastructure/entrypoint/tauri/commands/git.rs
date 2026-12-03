@@ -6,6 +6,7 @@ use crate::application::dto::version::squash_preview_query::SquashPreviewQuery;
 use crate::domain::version::history_change::{HistoryAction, SquashPreview, UndoPoint};
 use crate::application::dto::version::checkout_branch_command::CheckoutBranchCommand;
 use crate::application::dto::version::create_branch_command::CreateBranchCommand;
+use crate::application::dto::version::rename_branch_command::RenameBranchCommand;
 use crate::application::dto::version::get_branches_query::GetBranchesQuery;
 use crate::application::dto::version::get_commit_details_query::GetCommitDetailsQuery;
 use crate::application::dto::version::get_repo_log_query::GetRepoLogQuery;
@@ -565,6 +566,21 @@ pub fn git_create_branch(
             }
 
     Ok(result)
+}
+
+#[tauri::command]
+pub fn git_rename_branch(
+    state: State<'_, AppState>,
+    old_name: String,
+    new_name: String,
+    repo: Option<String>,
+) -> Result<String, String> {
+    let vault_path = repo_dir(&state, repo.as_deref())?;
+    state.rename_branch_use_case.execute(RenameBranchCommand {
+        vault_path,
+        old_name,
+        new_name,
+    })
 }
 
 #[tauri::command]

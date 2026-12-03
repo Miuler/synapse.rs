@@ -1,6 +1,7 @@
 pub mod checkout_branch_command;
 pub mod clone_repository_command;
 pub mod create_branch_command;
+pub mod rename_branch_command;
 pub mod get_branches_query;
 pub mod get_file_diff_query;
 pub mod get_file_revision_query;
