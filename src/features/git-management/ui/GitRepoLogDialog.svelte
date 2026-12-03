@@ -1366,7 +1366,17 @@
     gap: 6px;
     font-size: 12.5px;
   }
+  .repo-log-squash {
+    min-width: 320px;
+    min-height: 240px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
+    resize: both;
+    overflow: hidden;
+  }
   .repo-log-squash textarea {
+    flex: 1 1 auto;
+    min-height: 120px;
     font-family: var(--font-mono, monospace);
     font-size: 12px;
     padding: 6px 8px;
@@ -1374,7 +1384,7 @@
     border-radius: 6px;
     background: var(--bg-secondary);
     color: var(--text-primary);
-    resize: vertical;
+    resize: none;
   }
   .prompt-text.warning {
     color: var(--warning, #d97706);
