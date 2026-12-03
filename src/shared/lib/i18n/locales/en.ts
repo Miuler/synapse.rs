@@ -1900,6 +1900,7 @@ export const en = {
   },
   gitLog: {
     squash: 'Squash {count} commits from here…',
+    squashRange: 'Squash {count} selected commits…',
     squashUnavailable: 'Squash from here (not with merges)',
     squashTitle: 'Squash {count} commits of «{branch}»',
     squashMessage: 'Commit message',
@@ -2447,6 +2448,8 @@ export const en = {
     drawingLoadError: 'Error loading Excalidraw:',
     defaultImageAlt: 'Image',
     imageLoadFailed: 'Could not load image:',
+    openInNewTab: 'Open in new tab',
+    copyImage: 'Copy image',
     mermaidEmptyHint: 'Empty diagram. Add content to the diagram block.',
     mermaidGenerating: 'Generating diagram...',
     mermaidIncludeTooltip: 'Embeds external files using {{#include}}',

@@ -18,7 +18,7 @@
   import { tableLivePreviewField, tableRawField } from '../lib/table-extension';
   import type { MarkdownViewMode } from '@entities/vault-item';
   import type { GitFileStatusKind } from '@shared/repositories';
-  import { wikilinkLivePreviewField, onNavigateFacet } from '../lib/wikilink-extension';
+  import { wikilinkLivePreviewField, ctrlClickLinkExtension, onNavigateFacet } from '../lib/wikilink-extension';
   import { boardLivePreviewField } from '../lib/board-extension';
   import { findHeadingLine, extractHeadingTree, flattenHeadings, normalizeHeadingText, type HeadingTarget } from '../lib/heading-anchor';
   import { wikilinkAutocomplete } from '../lib/wikilink-autocomplete';
@@ -52,7 +52,7 @@
     scrollToTerms?: string[];
     scrollToHeading?: HeadingTarget;
     editorExtensions?: any[];
-    onNavigate?: (path: string) => void;
+    onNavigate?: (path: string, options?: { newTab?: boolean }) => void;
     onChange?: (markdown: string) => void;
     onSelectionChange?: (info: SelectionInfo) => void;
     /** Línea (base 0) del título en el que está la parte de arriba de la vista; -1 antes del primero. */
@@ -548,6 +548,7 @@
     tableRawField,
     tableLivePreviewField,
     wikilinkLivePreviewField,
+    ctrlClickLinkExtension,
   ];
 
   // 2. Estilos y tema para modo Fuente puro (Source Mode monospaciado sin sustituciones de diagramas)

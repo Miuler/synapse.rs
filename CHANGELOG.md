@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Git log: the squash dialog is now resizable, and selecting a contiguous range of commits with `Shift+Click` lets you squash any range on the current branch (without touching files or uncommitted changes, preserving subsequent commits and undo).
+- Markdown editor & reading view: `Ctrl+Click` (`Cmd+Click` on macOS) on links and embedded images/drawings (`![[...]]`, `![...](...)`) opens them in a new tab; right-clicking an image in reading mode offers «Open in new tab» and «Copy image».
+
 ## [1.0.0-beta.10] - 2026-11-28
 
 ### Added

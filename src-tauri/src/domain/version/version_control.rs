@@ -59,7 +59,7 @@ pub trait VersionControl: Send + Sync {
     /// Con `dry_run` solo comprueba si se puede.
     fn fast_forward_branch(&self, vault_path: &Path, branch: &str, target: &str, dry_run: bool) -> Result<String, String>;
     /// Lo que haría un squash desde `from`; el error dice por qué no se puede.
-    fn squash_preview(&self, vault_path: &Path, from: &str) -> Result<SquashPreview, String>;
+    fn squash_preview(&self, vault_path: &Path, from: &str, to: Option<&str>) -> Result<SquashPreview, String>;
     /// Cambia la historia de la rama actual. Devuelve cómo deshacerlo (deshacer no devuelve nada).
     fn change_history(&self, vault_path: &Path, action: &HistoryAction) -> Result<Option<UndoPoint>, String>;
     /// La fusión sin terminar del repositorio, si la hay.
@@ -183,8 +183,8 @@ impl<T: VersionControl + ?Sized> VersionControl for &T {
         (**self).fast_forward_branch(vault_path, branch, target, dry_run)
     }
 
-    fn squash_preview(&self, vault_path: &Path, from: &str) -> Result<SquashPreview, String> {
-        (**self).squash_preview(vault_path, from)
+    fn squash_preview(&self, vault_path: &Path, from: &str, to: Option<&str>) -> Result<SquashPreview, String> {
+        (**self).squash_preview(vault_path, from, to)
     }
 
     fn change_history(&self, vault_path: &Path, action: &HistoryAction) -> Result<Option<UndoPoint>, String> {

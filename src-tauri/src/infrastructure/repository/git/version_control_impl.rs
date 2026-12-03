@@ -161,8 +161,8 @@ impl VersionControl for VersionControlImpl {
         repo_log::fast_forward_branch(vault_path, branch, target, dry_run)
     }
 
-    fn squash_preview(&self, vault_path: &Path, from: &str) -> Result<SquashPreview, String> {
-        repo_log::squash_preview(vault_path, from)
+    fn squash_preview(&self, vault_path: &Path, from: &str, to: Option<&str>) -> Result<SquashPreview, String> {
+        repo_log::squash_preview(vault_path, from, to)
     }
 
     fn change_history(&self, vault_path: &Path, action: &HistoryAction) -> Result<Option<UndoPoint>, String> {
@@ -2462,15 +2462,26 @@ mod tests {
 
         // Squash: un solo commit, sin tocar lo que está sin confirmar
         write("a.txt", "sin confirmar\n");
-        let preview = repo.squash_preview(dir, &second).unwrap();
+        let preview = repo.squash_preview(dir, &second, None).unwrap();
         assert_eq!((preview.commits, preview.message.as_str(), preview.published), (2, "dos\n\ntres", false));
-        assert!(repo.squash_preview(dir, &third).is_err(), "un solo commit no se une");
-        let point = change(Action::Squash { from: second.clone(), message: "unidos".into() }).unwrap().unwrap();
+        assert!(repo.squash_preview(dir, &third, None).is_err(), "un solo commit no se une");
+        let point = change(Action::Squash { from: second.clone(), to: None, message: "unidos".into() }).unwrap().unwrap();
         assert_eq!(git(&["log", "--format=%s"]), "unidos\ninicio");
         assert_eq!(read("a.txt"), "sin confirmar\n");
         change(Action::Undo { point: point.clone() }).unwrap();
         assert_eq!(git(&["rev-parse", "HEAD"]), third);
         assert!(change(Action::Undo { point }).is_err(), "la rama ya no está donde se dejó");
+
+        // Squash de rango intermedio (first..second), conservando `third` encima y en cualquier orden
+        let mid_preview = repo.squash_preview(dir, &second, Some(&first)).unwrap();
+        assert_eq!((mid_preview.commits, mid_preview.message.as_str()), (2, "inicio\n\ndos"));
+        let mid_point = change(Action::Squash { from: first.clone(), to: Some(second.clone()), message: "base".into() }).unwrap().unwrap();
+        assert_eq!(git(&["log", "--format=%s"]), "tres\nbase");
+        assert_eq!(git(&["show", "HEAD:b.txt"]), "b");
+        assert_eq!(git(&["show", "HEAD:a.txt"]), "2");
+        assert_eq!(read("a.txt"), "sin confirmar\n");
+        change(Action::Undo { point: mid_point }).unwrap();
+        assert_eq!(git(&["rev-parse", "HEAD"]), third);
 
         // Reset soft: mueve la rama y deja los cambios preparados
         let point = change(Action::Reset { commit: first.clone(), hard: false }).unwrap().unwrap();
@@ -2509,7 +2520,7 @@ mod tests {
         commit("c.txt", "c\n", "rama");
         git(&["checkout", "-q", "main"]);
         git(&["merge", "-q", "--no-ff", "otra", "-m", "fusión"]);
-        assert!(repo.squash_preview(dir, &second).unwrap_err().contains("merge"));
+        assert!(repo.squash_preview(dir, &second, None).unwrap_err().contains("merge"));
     }
 
     #[test]
@@ -3198,29 +3209,52 @@ pub(super) mod repo_log {
         Ok(())
     }
 
-    pub fn squash_preview(dir: &Path, from: &str) -> Result<SquashPreview, String> {
-        let branch = current_branch(dir)?;
-        nothing_in_progress(dir)?;
-        let from = commit_id(dir, from)?;
-        if git(dir, &["merge-base", "--is-ancestor", &from, "HEAD"]).is_err() {
+    /// Resuelve y ordena `(más antiguo, más reciente)` para un squash en la rama actual.
+    fn resolve_squash_bounds(dir: &Path, from: &str, to: Option<&str>, branch: &str) -> Result<(String, String), String> {
+        let a = commit_id(dir, from)?;
+        let b = match to {
+            Some(t) if !t.trim().is_empty() => commit_id(dir, t)?,
+            _ => commit_id(dir, "HEAD")?,
+        };
+        if git(dir, &["merge-base", "--is-ancestor", &a, "HEAD"]).is_err()
+            || git(dir, &["merge-base", "--is-ancestor", &b, "HEAD"]).is_err()
+        {
             return Err(format!("That commit is not in «{branch}»"));
         }
-        // El primer commit del repositorio no tiene padre: entra toda la rama
-        let range = match commit_id(dir, &format!("{from}^")) {
-            Ok(parent) => format!("{parent}..HEAD"),
-            Err(_) => "HEAD".to_string(),
+        if git(dir, &["merge-base", "--is-ancestor", &a, &b]).is_ok() {
+            Ok((a, b))
+        } else if git(dir, &["merge-base", "--is-ancestor", &b, &a]).is_ok() {
+            Ok((b, a))
+        } else {
+            Err("commits are not in a linear history".to_string())
+        }
+    }
+
+    pub fn squash_preview(dir: &Path, from: &str, to: Option<&str>) -> Result<SquashPreview, String> {
+        let branch = current_branch(dir)?;
+        nothing_in_progress(dir)?;
+        let (from, to) = resolve_squash_bounds(dir, from, to, &branch)?;
+        // El primer commit del repositorio no tiene padre: entra toda la historia hasta `to` / `HEAD`
+        let parent = commit_id(dir, &format!("{from}^")).ok();
+        let squash_range = match &parent {
+            Some(p) => format!("{p}..{to}"),
+            None => to.clone(),
+        };
+        let full_range = match &parent {
+            Some(p) => format!("{p}..HEAD"),
+            None => "HEAD".to_string(),
         };
         let count = |args: &[&str]| -> Result<usize, String> {
             git(dir, args)?.trim().parse().map_err(|_| "git rev-list".to_string())
         };
-        if count(&["rev-list", "--count", "--merges", &range])? > 0 {
+        if count(&["rev-list", "--count", "--merges", &full_range])? > 0 {
             return Err("range contains merge commits: cannot squash into one commit".to_string());
         }
-        let commits = count(&["rev-list", "--count", &range])?;
+        let commits = count(&["rev-list", "--count", &squash_range])?;
         if commits < 2 {
             return Err("at least two commits are required".to_string());
         }
-        let message = git(dir, &["log", "--reverse", "--format=%B%x1e", &range])?
+        let message = git(dir, &["log", "--reverse", "--format=%B%x1e", &squash_range])?
             .split('\x1e')
             .map(str::trim)
             .filter(|m| !m.is_empty())
@@ -3230,26 +3264,64 @@ pub(super) mod repo_log {
         Ok(SquashPreview { branch, commits, message, published })
     }
 
-    /// Un commit nuevo con el contenido del último, y la rama movida a él: no toca los archivos ni
-    /// lo preparado, y si algo falla la rama sigue donde estaba.
-    fn squash(dir: &Path, from: &str, message: &str) -> Result<UndoPoint, String> {
-        let branch = squash_preview(dir, from)?.branch;
+    /// Re-crea `commit` con el mismo árbol, autor, fechas y mensaje, pero apuntando a `new_parent`.
+    fn replay_commit(dir: &Path, commit: &str, new_parent: &str, gpg_sign: bool) -> Result<String, String> {
+        let meta = git(dir, &["log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%B", commit])?;
+        let mut parts = meta.splitn(7, '\0');
+        let (Some(an), Some(ae), Some(ad), Some(cn), Some(ce), Some(cd), Some(msg)) = (
+            parts.next(), parts.next(), parts.next(),
+            parts.next(), parts.next(), parts.next(), parts.next(),
+        ) else {
+            return Err(format!("could not read metadata for commit {commit}"));
+        };
+        let tree = format!("{commit}^{{tree}}");
+        let mut cmd = std::process::Command::new("git");
+        cmd.current_dir(dir)
+            .args(["commit-tree", &tree, "-p", new_parent, "-m", msg])
+            .env("GIT_AUTHOR_NAME", an)
+            .env("GIT_AUTHOR_EMAIL", ae)
+            .env("GIT_AUTHOR_DATE", ad)
+            .env("GIT_COMMITTER_NAME", cn)
+            .env("GIT_COMMITTER_EMAIL", ce)
+            .env("GIT_COMMITTER_DATE", cd);
+        if gpg_sign {
+            cmd.arg("-S");
+        }
+        let out = cmd.output().map_err(|e| format!("git commit-tree: {e}"))?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    }
+
+    /// Une `from..to` en un solo commit y re-escribe los posteriores hasta HEAD sin tocar los
+    /// archivos ni lo preparado; si algo falla la rama sigue donde estaba.
+    fn squash(dir: &Path, from: &str, to: Option<&str>, message: &str) -> Result<UndoPoint, String> {
+        let branch = squash_preview(dir, from, to)?.branch;
         let message = message.trim();
         if message.is_empty() {
             return Err("commit message cannot be empty".to_string());
         }
+        let (from_id, to_id) = resolve_squash_bounds(dir, from, to, &branch)?;
         let before = commit_id(dir, "HEAD")?;
-        let tree = format!("{before}^{{tree}}");
-        let parent = commit_id(dir, &format!("{}^", commit_id(dir, from)?)).ok();
+        let tree = format!("{to_id}^{{tree}}");
+        let parent = commit_id(dir, &format!("{from_id}^")).ok();
+        let gpg_sign = git(dir, &["config", "--bool", "commit.gpgsign"]).is_ok_and(|v| v.trim() == "true");
         let mut args = vec!["commit-tree", tree.as_str(), "-m", message];
         if let Some(parent) = &parent {
             args.extend(["-p", parent.as_str()]);
         }
         // `commit-tree` no mira `commit.gpgsign`
-        if git(dir, &["config", "--bool", "commit.gpgsign"]).is_ok_and(|v| v.trim() == "true") {
+        if gpg_sign {
             args.push("-S");
         }
-        let after = git(dir, &args)?.trim().to_string();
+        let mut after = git(dir, &args)?.trim().to_string();
+        if to_id != before {
+            let tail = git(dir, &["rev-list", "--reverse", &format!("{to_id}..{before}")])?;
+            for commit in tail.lines().map(str::trim).filter(|s| !s.is_empty()) {
+                after = replay_commit(dir, commit, &after, gpg_sign)?;
+            }
+        }
         git(dir, &["update-ref", "-m", "synapse: squash", &format!("refs/heads/{branch}"), &after, &before])?;
         Ok(UndoPoint { branch, before, after, stash: None, files: false })
     }
@@ -3340,7 +3412,7 @@ pub(super) mod repo_log {
 
     pub fn change_history(dir: &Path, action: &HistoryAction) -> Result<Option<UndoPoint>, String> {
         match action {
-            HistoryAction::Squash { from, message } => squash(dir, from, message).map(Some),
+            HistoryAction::Squash { from, to, message } => squash(dir, from, to.as_deref(), message).map(Some),
             HistoryAction::Revert { commit } => revert_commit(dir, commit).map(Some),
             HistoryAction::Reset { commit, hard } => reset(dir, commit, *hard).map(Some),
             HistoryAction::Undo { point } => undo(dir, point).map(|()| None),

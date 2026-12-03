@@ -1532,9 +1532,9 @@
     }
   }
 
-  function handleNavigateLink(targetPath: string, fromTab?: string) {
+  function handleNavigateLink(targetPath: string, fromTab?: string, options?: { newTab?: boolean }) {
     if (!targetPath) return;
-    const replace = folderIndexTab(fromTab);
+    const replace = options?.newTab ? undefined : folderIndexTab(fromTab);
     let { path: cleanPath, anchor } = splitNavigationTarget(targetPath);
     // Enlace a una carpeta (`carpeta/`, como en los index.md OKF): se abre el index.md de esa carpeta
     if (cleanPath && cleanPath.endsWith('/')) cleanPath = `${cleanPath}index.md`;
@@ -5103,7 +5103,7 @@
                       readOnly={!paneEditing}
                       {synapseApp}
                       onSwitchToNative={() => switchExcalidrawViewerForTab(tabPath, 'native')}
-                      onNavigate={handleNavigateLink}
+                      onNavigate={(target: string, options?: { newTab?: boolean }) => handleNavigateLink(target, undefined, options)}
                       onChange={(updatedContent) => {
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedContent;
@@ -5210,7 +5210,7 @@
                       isActive={tabPath === activePath}
                       scrollToTerms={pendingScrollTerms[tabPath]}
                       scrollToHeading={pendingScrollHeadings[tabPath]}
-                      onNavigate={(target: string) => handleNavigateLink(target, tabPath)}
+                      onNavigate={(target: string, options?: { newTab?: boolean }) => handleNavigateLink(target, tabPath, options)}
                       onChange={(updatedMarkdown: string) => {
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedMarkdown;

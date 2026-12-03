@@ -5,7 +5,11 @@ import { vaultApi } from '@entities/vault-item';
 import { activeFilePathFacet } from './mermaid-extension';
 import { extractWikilinkTokens, isNoteTarget, type WikilinkToken } from './link-resolver';
 
-export const onNavigateFacet = Facet.define<(path: string) => void, (path: string) => void>({
+import { extractImageTokens } from './image-resolver';
+
+export type NavigateHandler = (path: string, options?: { newTab?: boolean }) => void;
+
+export const onNavigateFacet = Facet.define<NavigateHandler, NavigateHandler>({
   combine: (values) => values[values.length - 1] || (() => {}),
 });
 
@@ -52,9 +56,10 @@ class WikilinkWidget extends WidgetType {
       e.stopPropagation();
 
       const onNav = view.state.facet(onNavigateFacet);
+      const navOpts = e.ctrlKey || e.metaKey ? { newTab: true } : undefined;
       // El de una tarea ya pintada abre su tablero en ella
       if (anchor.dataset.boardTaskId) {
-        onNav(anchor.dataset.internalPath!);
+        onNav(anchor.dataset.internalPath!, navOpts);
         return;
       }
       const targetPath = this.resolvedPath || resolvedLinkCache.get(cacheKey);
@@ -63,12 +68,12 @@ class WikilinkWidget extends WidgetType {
         this.token.anchor && !path.includes('#') ? `${path}#${this.token.anchor}` : path;
 
       if (targetPath) {
-        onNav(withAnchor(targetPath));
+        onNav(withAnchor(targetPath), navOpts);
       } else {
         vaultApi.resolveVaultLink(this.token.target, this.basePath).then((p) => {
           const finalPath = p || this.token.target;
           resolvedLinkCache.set(cacheKey, finalPath);
-          onNav(withAnchor(finalPath));
+          onNav(withAnchor(finalPath), navOpts);
         });
       }
     });
@@ -160,5 +165,53 @@ export const wikilinkLivePreviewField = StateField.define<DecorationSet>({
   },
   provide(field) {
     return EditorView.decorations.from(field);
+  },
+});
+
+const MD_LINK_RE = /(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
+
+/** Permite abrir con Ctrl+clic (Cmd+clic en macOS) enlaces o embeds incluso en texto crudo. */
+export const ctrlClickLinkExtension = EditorView.domEventHandlers({
+  click(event, view) {
+    if (!(event.ctrlKey || event.metaKey)) return false;
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (pos == null) return false;
+    const line = view.state.doc.lineAt(pos);
+    const onNav = view.state.facet(onNavigateFacet);
+
+    const openTarget = (raw: string) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (/^(?:https?:\/\/|mailto:|tel:)/i.test(raw)) {
+        window.open(raw, '_blank', 'noopener,noreferrer');
+      } else {
+        let decoded = raw;
+        try {
+          decoded = decodeURIComponent(raw);
+        } catch {
+          // Mantener original si contiene un `%` literal
+        }
+        onNav(decoded, { newTab: true });
+      }
+      return true;
+    };
+
+    for (const tok of extractImageTokens(line.text, line.from)) {
+      if (pos >= tok.from && pos <= tok.to) return openTarget(tok.src);
+    }
+    for (const tok of extractWikilinkTokens(line.text, line.from)) {
+      if (pos >= tok.from && pos <= tok.to) {
+        const target = tok.anchor && !tok.target.includes('#') ? `${tok.target}#${tok.anchor}` : tok.target;
+        return openTarget(target);
+      }
+    }
+    MD_LINK_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = MD_LINK_RE.exec(line.text)) !== null) {
+      const from = line.from + m.index;
+      const to = from + m[0].length;
+      if (pos >= from && pos <= to) return openTarget(m[1]);
+    }
+    return false;
   },
 });

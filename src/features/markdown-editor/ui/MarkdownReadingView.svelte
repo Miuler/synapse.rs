@@ -25,7 +25,7 @@
     filePath?: string | null;
     scrollToTerms?: string[];
     scrollToHeading?: HeadingTarget;
-    onNavigate?: (path: string) => void;
+    onNavigate?: (path: string, options?: { newTab?: boolean }) => void;
     isActive?: boolean;
     vimMode?: boolean;
     gitStatuses?: Record<string, GitFileStatusKind>;
@@ -742,7 +742,61 @@
     }
   }
 
+  let imageMenu = $state<{
+    x: number;
+    y: number;
+    rawSrc: string;
+    isInternal: boolean;
+    imgEl: HTMLImageElement;
+  } | null>(null);
+
+  $effect(() => {
+    if (!imageMenu) return;
+    const close = () => (imageMenu = null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('click', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  });
+
+  async function copyImageToClipboard(imgEl: HTMLImageElement) {
+    try {
+      const w = imgEl.naturalWidth || imgEl.width;
+      const h = imgEl.naturalHeight || imgEl.height;
+      if (!w || !h) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(imgEl, 0, 0, w, h);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (blob) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      }
+    } catch (err) {
+      console.error('Error al copiar imagen al portapapeles:', err);
+    }
+  }
+
+  function handleContainerContextMenu(event: MouseEvent) {
+    const figure = (event.target as HTMLElement).closest<HTMLElement>('.reading-image-figure');
+    const imgEl = figure?.querySelector<HTMLImageElement>('img.reading-image-el');
+    if (!figure || !imgEl) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rawSrc = figure.getAttribute('data-raw-src') || '';
+    const isInternal = !!rawSrc && !/^(?:https?:\/\/|data:|blob:)/i.test(rawSrc);
+    imageMenu = { x: event.clientX, y: event.clientY, rawSrc, isInternal, imgEl };
+  }
+
   function handleContainerClick(event: MouseEvent) {
+    imageMenu = null;
     const foldButton = (event.target as HTMLElement).closest<HTMLElement>('.reading-fold');
     if (foldButton) {
       toggleFold(event.currentTarget as HTMLElement, filePath, foldButton, event.altKey);
@@ -754,6 +808,19 @@
       event.preventDefault();
       onNavigate?.(ambiguous.dataset.ambiguousTarget ?? '');
       return;
+    }
+    // Ctrl+clic (Cmd+clic en macOS) sobre una imagen incrustada la abre en una nueva pestaña
+    if (event.ctrlKey || event.metaKey) {
+      const figure = (event.target as HTMLElement).closest<HTMLElement>('.reading-image-figure');
+      if (figure) {
+        const rawSrc = figure.getAttribute('data-raw-src') || '';
+        if (rawSrc && !/^(?:https?:\/\/|data:|blob:)/i.test(rawSrc)) {
+          event.preventDefault();
+          event.stopPropagation();
+          onNavigate?.(rawSrc, { newTab: true });
+          return;
+        }
+      }
     }
     const target = (event.target as HTMLElement).closest('a');
     if (!target) return;
@@ -773,7 +840,7 @@
         // Mantener original si contiene un `%` literal
       }
       if (onNavigate) {
-        onNavigate(decoded);
+        onNavigate(decoded, event.ctrlKey || event.metaKey ? { newTab: true } : undefined);
       }
     }
   }
@@ -980,6 +1047,7 @@
   <article
     class="markdown-body"
     onclick={handleContainerClick}
+    oncontextmenu={handleContainerContextMenu}
     oncopy={(e) => {
       // Con casillas de tarea: se copian como ☐ / ✅ para que lleguen a un correo o a Teams
       const out = taskAwareCopy(window.getSelection(), e.currentTarget as HTMLElement);
@@ -1007,9 +1075,74 @@
       <p class="empty-doc">{t('readingView.emptyDoc')}</p>
     {/if}
   </article>
+
+  {#if imageMenu}
+    {@const m = imageMenu}
+    <div
+      class="reading-image-menu"
+      role="menu"
+      style="left: {m.x}px; top: {m.y}px;"
+      onclick={(e) => e.stopPropagation()}
+    >
+      {#if m.isInternal}
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => {
+            imageMenu = null;
+            onNavigate?.(m.rawSrc, { newTab: true });
+          }}
+        >
+          {t('readingView.openInNewTab')}
+        </button>
+      {/if}
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => {
+          const el = m.imgEl;
+          imageMenu = null;
+          void copyImageToClipboard(el);
+        }}
+      >
+        {t('readingView.copyImage')}
+      </button>
+    </div>
+  {/if}
 </div>
 
 <style>
+  .reading-image-menu {
+    position: fixed;
+    z-index: 1200;
+    min-width: 170px;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border-primary);
+    background: var(--bg-primary);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .reading-image-menu button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .reading-image-menu button:hover {
+    background: var(--bg-tertiary);
+  }
   :global(.youtube-thumb-link) {
     display: inline-block;
     max-width: 360px;
