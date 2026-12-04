@@ -194,6 +194,7 @@
     {@const colTasks = tasks.filter((t) => t.status === col.id)}
     {@const dropHere = drag?.moving && drag.over?.column === col.id ? drag.over : null}
     {@const width = resize?.id === col.id ? resize.width : widths[col.id]}
+    {@const wipExceeded = col.wipLimit !== undefined && col.wipLimit > 0 && colTasks.length > col.wipLimit}
     <div
       class="kanban-col"
       class:drag-over={dropHere}
@@ -205,7 +206,6 @@
       <div class="col-header">
         <span class="dot" style="background: {col.color}"></span>
         <span class="col-title">{col.label}</span>
-        {@const wipExceeded = col.wipLimit !== undefined && col.wipLimit > 0 && colTasks.length > col.wipLimit}
         <span class="col-count" class:wip-exceeded={wipExceeded}>
           {colTasks.length}{col.wipLimit ? ` / ${col.wipLimit}` : ''}
         </span>
@@ -217,6 +217,7 @@
           {@const showArea = fields.includes('area') && task.area}
           {@const showParent = fields.includes('parent') && task.parent}
           {@const showDue = fields.includes('dueDate') && task.dueDate}
+          {@const aging = task.status !== 'done' ? daysInState(task.stateChangedAt) : undefined}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
           <div
             class="card"
@@ -276,7 +277,6 @@
                 {/if}
               </div>
             {/if}
-            {@const aging = task.status !== 'done' ? daysInState(task.stateChangedAt) : undefined}
             {#if showIteration || showArea || showParent || showDue || aging !== undefined}
               <div class="card-meta">
                 {#if showIteration}
