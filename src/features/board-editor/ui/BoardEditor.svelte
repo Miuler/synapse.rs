@@ -115,6 +115,20 @@
   let currentView = $derived(activeView ?? doc.defaultView);
   // El orden de la tabla es solo para mirar: dura lo que la pestaña
   let tableSort = $state<TaskSort | null>(null);
+  type QuickFilter = 'unassigned' | 'overdue' | 'recent';
+  let quickFilter = $state<QuickFilter | null>(null);
+  let visibleTasks = $derived.by(() => {
+    if (!quickFilter) return doc.tasks;
+    const today = new Date().toISOString().slice(0, 10);
+    const weekAgo = Date.now() - 7 * 86_400_000;
+    return doc.tasks.filter((task) => {
+      if (quickFilter === 'unassigned') return !task.assignee?.trim();
+      if (quickFilter === 'overdue') return Boolean(task.dueDate && task.status !== 'done' && task.dueDate < today);
+      const iso = doc.source?.links?.[task.id]?.updated ?? task.stateChangedAt ?? task.createdAt;
+      const ms = iso ? Date.parse(iso) : NaN;
+      return !Number.isNaN(ms) && ms >= weekAgo;
+    });
+  });
   let selectedTaskId = $state<string | null>(null);
   // Una nota puede pedir abrir el tablero en una de sus tareas
   let taskRequests = $state(0);
@@ -319,6 +333,21 @@
       </button>
     </div>
 
+    {#if currentView !== 'raw'}
+      <div class="quick-filters">
+        {#each (['unassigned', 'overdue', 'recent'] as const) as key (key)}
+          <button
+            type="button"
+            class="quick-filter"
+            class:active={quickFilter === key}
+            onclick={() => (quickFilter = quickFilter === key ? null : key)}
+          >
+            {t(`board.quickFilters.${key}`)}
+          </button>
+        {/each}
+      </div>
+    {/if}
+
     {#if readOnly}<span class="board-readonly">{t('board.readOnly')}</span>{/if}
     <IssueSync read={() => doc} write={save} {isNew} {readOnly} readTask={folder && store ? (id) => store!.readTask(id) : undefined} />
   </header>
@@ -344,7 +373,7 @@
       {#if currentView === 'table'}
         <TableView
           {readOnly}
-          tasks={doc.tasks}
+          tasks={visibleTasks}
           fields={tableFields}
           {outside}
           sort={tableSort}
@@ -358,7 +387,7 @@
       {:else if currentView === 'kanban'}
         <KanbanView
           {readOnly}
-          tasks={doc.tasks}
+          tasks={visibleTasks}
           fields={cardFields}
           {outside}
           columns={doc.columns}
@@ -376,7 +405,7 @@
       {:else}
         <GanttView
           {readOnly}
-          tasks={doc.tasks}
+          tasks={visibleTasks}
           onUpdateTask={updateTask}
           onSelectComments={(id) => (selectedTaskId = id)}
         />
@@ -512,6 +541,33 @@
   .view-switcher button.active {
     background: var(--accent);
     color: white;
+  }
+
+  .quick-filters {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .quick-filter {
+    padding: 4px 10px;
+    font-size: 12px;
+    border: 1px solid var(--border-primary);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .quick-filter:hover {
+    color: var(--text-primary);
+    border-color: var(--border-secondary);
+  }
+
+  .quick-filter.active {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border-color: var(--accent);
+    color: var(--text-primary);
   }
 
   .board-body {
