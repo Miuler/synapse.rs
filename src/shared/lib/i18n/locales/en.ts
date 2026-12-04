@@ -298,6 +298,13 @@ export const en = {
     iteration: 'Iteration',
     area: 'Area',
     parent: 'Parent',
+    children: 'Children',
+    daysInState: '{days}d in current state',
+    quickFilters: {
+      unassigned: 'Unassigned',
+      overdue: 'Overdue',
+      recent: 'Recent',
+    },
     estimate: 'Estimate',
     dueDate: 'Due date',
     reason: 'Reason',

@@ -10,6 +10,7 @@ export interface BoardColumn {
   id: string;
   label: string;
   color: string;
+  wipLimit?: number;
 }
 
 export interface BoardComment {

@@ -299,6 +299,13 @@ export const es: TranslationSchema = {
     iteration: 'Iteración',
     area: 'Área',
     parent: 'Padre',
+    children: 'Hijos',
+    daysInState: '{days}d en el estado actual',
+    quickFilters: {
+      unassigned: 'Sin asignar',
+      overdue: 'Vencidos',
+      recent: 'Recientes',
+    },
     estimate: 'Estimación',
     dueDate: 'Vencimiento',
     reason: 'Motivo',

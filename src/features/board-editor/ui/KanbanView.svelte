@@ -52,6 +52,13 @@
   let resize = $state<{ id: string; startX: number; startWidth: number; width: number; moved: boolean } | null>(null);
 
   const columnWidth = (handle: EventTarget | null) => (handle as HTMLElement).parentElement!.offsetWidth;
+  const daysInState = (iso?: string): number | undefined => {
+    if (!iso) return undefined;
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return undefined;
+    const days = Math.floor((Date.now() - ms) / 86_400_000);
+    return days >= 0 ? days : undefined;
+  };
 
   function startResize(e: PointerEvent, id: string) {
     if (e.button !== 0) return;
@@ -198,7 +205,10 @@
       <div class="col-header">
         <span class="dot" style="background: {col.color}"></span>
         <span class="col-title">{col.label}</span>
-        <span class="col-count">{colTasks.length}</span>
+        {@const wipExceeded = col.wipLimit !== undefined && col.wipLimit > 0 && colTasks.length > col.wipLimit}
+        <span class="col-count" class:wip-exceeded={wipExceeded}>
+          {colTasks.length}{col.wipLimit ? ` / ${col.wipLimit}` : ''}
+        </span>
       </div>
 
       <div class="col-cards" class:drop-end={dropHere && dropHere.before === null}>
@@ -266,7 +276,8 @@
                 {/if}
               </div>
             {/if}
-            {#if showIteration || showArea || showParent || showDue}
+            {@const aging = task.status !== 'done' ? daysInState(task.stateChangedAt) : undefined}
+            {#if showIteration || showArea || showParent || showDue || aging !== undefined}
               <div class="card-meta">
                 {#if showIteration}
                   <span class="meta-item" title="{t('board.iteration')}: {task.iteration}">{leaf(task.iteration!)}</span>
@@ -282,6 +293,9 @@
                     <Calendar size={10} />
                     <span>{task.dueDate}</span>
                   </span>
+                {/if}
+                {#if aging !== undefined}
+                  <span class="meta-item" title={t('board.daysInState', { days: aging })}>{aging}d</span>
                 {/if}
               </div>
             {/if}
@@ -457,6 +471,12 @@
     background: var(--bg-tertiary);
     padding: 1px 6px;
     border-radius: 10px;
+  }
+
+  .col-count.wip-exceeded {
+    color: #ef4444;
+    background: color-mix(in srgb, #ef4444 15%, transparent);
+    font-weight: 600;
   }
 
   .col-cards {

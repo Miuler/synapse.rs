@@ -83,6 +83,9 @@
   let assigneeHandle = $derived(formatHandle(task.assignee));
   let creatorHandle = $derived(formatHandle(task.createdBy));
   let column = $derived(columns.find((c) => c.id === task.status));
+  let childTasks = $derived(tasks.filter((other) => other.id !== task.id && other.parent && findLinkedTask(other.parent)?.id === task.id));
+  let completedChildren = $derived(childTasks.filter((c) => c.status === 'done' || c.progress === 100 || Boolean(c.closedAt || c.resolvedAt)).length);
+  let childrenProgress = $derived(childTasks.length ? Math.round((completedChildren / childTasks.length) * 100) : 0);
 
   const SIDE_WIDTH_KEY = 'synapse.boardTaskDialog.sideWidth';
   const DEFAULT_SIDE_WIDTH = 340;
@@ -595,6 +598,32 @@
             {/if}
           </dd>
         {/each}
+        {#if childTasks.length}
+          <dt>{t('board.children')}</dt>
+          <dd class="detail-children">
+            <div class="detail-children-progress">
+              <span class="detail-note">{completedChildren}/{childTasks.length}</span>
+              <div class="progress-bar"><div style="width: {childrenProgress}%"></div></div>
+            </div>
+            <div class="detail-tags">
+              {#each childTasks as child (child.id)}
+                {@const label = child.key ?? `#${child.id}`}
+                {#if onSelectTask}
+                  <button
+                    type="button"
+                    class="issue-ref-link"
+                    title={child.title}
+                    onclick={() => onSelectTask(child.id)}
+                  >
+                    {label}
+                  </button>
+                {:else}
+                  <span>{label}</span>
+                {/if}
+              {/each}
+            </div>
+          </dd>
+        {/if}
         {#if task.tags?.length}
           <dt>{t('board.tags')}</dt>
           <dd class="detail-tags">
@@ -927,6 +956,22 @@
   .detail-note {
     display: block;
     color: var(--text-secondary);
+  }
+
+  .detail-children {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .detail-children-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .detail-children-progress .progress-bar {
+    flex: 1;
   }
 
   .issue-ref-link {

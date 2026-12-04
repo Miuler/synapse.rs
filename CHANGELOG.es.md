@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Tableros de tareas: enlaces clicables a los issues hijos con barra de progreso de completados en el diálogo de detalle, indicador de días en el estado actual (aging) en tarjetas Kanban, límites WIP por columna (`wipLimit`) con aviso visual al superarse y filtros rápidos en un clic (Sin asignar, Vencidos, Recientes) en la barra del tablero.
 - Git: añadido el renombre de ramas locales desde el diálogo de ramas (edición en línea) y desde el menú contextual del log del repositorio.
 - Explorador de bóveda: añadido «Mostrar en carpeta» al menú contextual de la raíz del vault (botón del vault y espacio vacío).
 
