@@ -48,7 +48,6 @@ export const systemApi = {
   },
 
   async showItemInFolder(relativePath: string): Promise<void> {
-    if (!relativePath) return;
     try {
       await invokeTauri<void>('show_item_in_folder', { path: relativePath });
     } catch (error) {

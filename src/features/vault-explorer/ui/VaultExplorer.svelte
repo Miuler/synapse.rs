@@ -2537,143 +2537,6 @@
           <span class="context-menu-shortcut">Ctrl+R</span>
         </ContextMenu.Item>
 
-        {#if isGitRepo}
-          {@const isVaultRootGit = !contextMenuNode && selectedNodes.length <= 1}
-          {@const nestedRepoPath = contextMenuNode?.isFolder && nestedRepos.has(contextMenuNode.relativePath) ? contextMenuNode.relativePath : null}
-          {@const hasGitSection = isVaultRootGit || !!nestedRepoPath || canGitCommit || canGitAdd || canGitRestoreStaged || canGitRestore || !!targetFileForDiff}
-          {#if hasGitSection}
-            <ContextMenu.Separator class="context-menu-divider" />
-
-            {#if isVaultRootGit}
-              <!-- Raíz del vault (espacio vacío, nombre del vault o badge de la rama): log y ramas del repositorio -->
-              <ContextMenu.Item class="context-menu-item vault-git-log" onSelect={() => gitDialogState.openRepoLog(activeGitRepo)}>
-                <GitGraph class="context-menu-item-icon" />
-                <span>{t('explorer.menu.gitLog')}</span>
-              </ContextMenu.Item>
-              <ContextMenu.Item class="context-menu-item" onSelect={handleOpenBranchDialog}>
-                <GitBranch class="context-menu-item-icon" />
-                <span>{t('explorer.menu.branches')}</span>
-              </ContextMenu.Item>
-            {/if}
-
-            {#if nestedRepoPath}
-              <ContextMenu.Item class="context-menu-item" onSelect={() => gitDialogState.openBranchDialog(nestedRepoPath)}>
-                <GitBranch class="context-menu-item-icon" />
-                <span>{t('explorer.menu.nestedBranches', { repo: repoLabel(nestedRepoPath) })}</span>
-              </ContextMenu.Item>
-              <ContextMenu.Item class="context-menu-item" onSelect={() => gitDialogState.openRepoLog(nestedRepoPath)}>
-                <GitGraph class="context-menu-item-icon" />
-                <span>{t('explorer.menu.nestedGitLog', { repo: repoLabel(nestedRepoPath) })}</span>
-              </ContextMenu.Item>
-              <ContextMenu.Item class="context-menu-item" onSelect={() => gitDialogState.openCommitDialog([], nestedRepoPath)}>
-                <GitCommitHorizontal class="context-menu-item-icon" />
-                <span>{t('explorer.menu.nestedCommit', { repo: repoLabel(nestedRepoPath) })}</span>
-              </ContextMenu.Item>
-              {#if onGitPush}
-                <ContextMenu.Item class="context-menu-item" onSelect={() => onGitPush?.(nestedRepoPath)}>
-                  <Cloud class="context-menu-item-icon" />
-                  <span>{t('explorer.menu.nestedPush', { repo: repoLabel(nestedRepoPath) })}</span>
-                </ContextMenu.Item>
-              {/if}
-            {/if}
-
-            {#if canGitCommit}
-              <ContextMenu.Item
-                class="context-menu-item"
-                onSelect={handlePromptGitCommit}
-              >
-                <GitCommitHorizontal class="context-menu-item-icon" />
-                <span>
-                  {gitCommitPaths.length > 1
-                    ? t('explorer.menu.commitMultiple', { count: gitCommitPaths.length })
-                    : gitCommitPaths.length === 1
-                      ? t('explorer.menu.commitOne')
-                      : t('explorer.menu.commitAll', { count: allGitChangedFiles.length })}
-                </span>
-              </ContextMenu.Item>
-            {/if}
-
-            {#if filesToCompare && onCompareFiles}
-              <!-- Con dos archivos seleccionados, «Diff» los compara entre sí (no contra Git) -->
-              <ContextMenu.Item
-                class="context-menu-item diff-two-files"
-                onSelect={() => filesToCompare && onCompareFiles?.(filesToCompare[0], filesToCompare[1])}
-              >
-                <GitCompare class="context-menu-item-icon" />
-                <span>{t('explorer.menu.diffTwoFiles')}</span>
-              </ContextMenu.Item>
-            {:else if targetFileForDiff}
-              <ContextMenu.Item
-                class="context-menu-item"
-                disabled={!canGitDiff}
-                onSelect={() => handleOpenDiff(targetFileForDiff!, false)}
-              >
-                {#if isVisualCandidateForDiff}
-                  <Columns class="context-menu-item-icon" />
-                  <span>{t('explorer.menu.visualDiff')}</span>
-                {:else}
-                  <GitCompare class="context-menu-item-icon" />
-                  <span>{t('explorer.menu.diff')}</span>
-                {/if}
-              </ContextMenu.Item>
-
-              <ContextMenu.Item
-                class="context-menu-item"
-                disabled={!canGitDiffStaged}
-                onSelect={() => handleOpenDiff(targetFileForDiff!, true)}
-              >
-                {#if isVisualCandidateForDiff}
-                  <Columns class="context-menu-item-icon" />
-                  <span>{t('explorer.menu.visualDiffStaged')}</span>
-                {:else}
-                  <GitCompareArrows class="context-menu-item-icon" />
-                  <span>{t('explorer.menu.diffStaged')}</span>
-                {/if}
-              </ContextMenu.Item>
-            {/if}
-
-            {#if targetFileForDiff}
-              <ContextMenu.Item
-                class="context-menu-item"
-                onSelect={() => handleOpenFileLog(targetFileForDiff)}
-              >
-                <History class="context-menu-item-icon" />
-                <span>{t('explorer.menu.gitHistory')}</span>
-              </ContextMenu.Item>
-            {/if}
-
-            {#if canGitAdd}
-              <ContextMenu.Item
-                class="context-menu-item"
-                onSelect={handleGitAdd}
-              >
-                <Plus class="context-menu-item-icon" />
-                <span>{gitAddPaths.length > 1 ? t('explorer.menu.gitAddMultiple', { count: gitAddPaths.length }) : t('explorer.menu.gitAdd')}</span>
-              </ContextMenu.Item>
-            {/if}
-
-            {#if canGitRestoreStaged}
-              <ContextMenu.Item
-                class="context-menu-item"
-                onSelect={handleGitRestoreStaged}
-              >
-                <Undo2 class="context-menu-item-icon" />
-                <span>{gitRestoreStagedPaths.length > 1 ? t('explorer.menu.gitRestoreStagedMultiple', { count: gitRestoreStagedPaths.length }) : t('explorer.menu.gitRestoreStaged')}</span>
-              </ContextMenu.Item>
-            {/if}
-
-            {#if canGitRestore}
-              <ContextMenu.Item
-                class="context-menu-item"
-                onSelect={handlePromptGitRestore}
-              >
-                <RotateCcw class="context-menu-item-icon" />
-                <span>{gitRestorePaths.length > 1 ? t('explorer.menu.gitRestoreMultiple', { count: gitRestorePaths.length }) : t('explorer.menu.gitRestore')}</span>
-              </ContextMenu.Item>
-            {/if}
-          {/if}
-        {/if}
-
         {#if filesToCompare && onCompareFiles}
           <ContextMenu.Separator class="context-menu-divider" />
 
@@ -2755,16 +2618,12 @@
               <span>{t('explorer.menu.lockFile')}</span>
             {/if}
           </ContextMenu.Item>
-        {:else if contextMenuNode?.isFolder}
+        {:else}
           <ContextMenu.Separator class="context-menu-divider" />
 
           <ContextMenu.Item
             class="context-menu-item"
-            onSelect={() => {
-              if (contextMenuNode) {
-                handleShowItemInFolder(contextMenuNode.relativePath);
-              }
-            }}
+            onSelect={() => handleShowItemInFolder(contextMenuNode?.relativePath ?? '')}
           >
             <FolderSearch class="context-menu-item-icon" />
             <span>{t('explorer.menu.showInFolder')}</span>
@@ -2972,6 +2831,143 @@
             hasConcreteSelection ? t('explorer.menu.copyFullPath') : t('explorer.menu.copyVaultPath')
           }</span>
         </ContextMenu.Item>
+
+        {#if isGitRepo}
+          {@const isVaultRootGit = !contextMenuNode && selectedNodes.length <= 1}
+          {@const nestedRepoPath = contextMenuNode?.isFolder && nestedRepos.has(contextMenuNode.relativePath) ? contextMenuNode.relativePath : null}
+          {@const hasGitSection = isVaultRootGit || !!nestedRepoPath || canGitCommit || canGitAdd || canGitRestoreStaged || canGitRestore || !!targetFileForDiff}
+          {#if hasGitSection}
+            <ContextMenu.Separator class="context-menu-divider" />
+
+            {#if isVaultRootGit}
+              <!-- Raíz del vault (espacio vacío, nombre del vault o badge de la rama): log y ramas del repositorio -->
+              <ContextMenu.Item class="context-menu-item vault-git-log" onSelect={() => gitDialogState.openRepoLog(activeGitRepo)}>
+                <GitGraph class="context-menu-item-icon" />
+                <span>{t('explorer.menu.gitLog')}</span>
+              </ContextMenu.Item>
+              <ContextMenu.Item class="context-menu-item" onSelect={handleOpenBranchDialog}>
+                <GitBranch class="context-menu-item-icon" />
+                <span>{t('explorer.menu.branches')}</span>
+              </ContextMenu.Item>
+            {/if}
+
+            {#if nestedRepoPath}
+              <ContextMenu.Item class="context-menu-item" onSelect={() => gitDialogState.openBranchDialog(nestedRepoPath)}>
+                <GitBranch class="context-menu-item-icon" />
+                <span>{t('explorer.menu.nestedBranches', { repo: repoLabel(nestedRepoPath) })}</span>
+              </ContextMenu.Item>
+              <ContextMenu.Item class="context-menu-item" onSelect={() => gitDialogState.openRepoLog(nestedRepoPath)}>
+                <GitGraph class="context-menu-item-icon" />
+                <span>{t('explorer.menu.nestedGitLog', { repo: repoLabel(nestedRepoPath) })}</span>
+              </ContextMenu.Item>
+              <ContextMenu.Item class="context-menu-item" onSelect={() => gitDialogState.openCommitDialog([], nestedRepoPath)}>
+                <GitCommitHorizontal class="context-menu-item-icon" />
+                <span>{t('explorer.menu.nestedCommit', { repo: repoLabel(nestedRepoPath) })}</span>
+              </ContextMenu.Item>
+              {#if onGitPush}
+                <ContextMenu.Item class="context-menu-item" onSelect={() => onGitPush?.(nestedRepoPath)}>
+                  <Cloud class="context-menu-item-icon" />
+                  <span>{t('explorer.menu.nestedPush', { repo: repoLabel(nestedRepoPath) })}</span>
+                </ContextMenu.Item>
+              {/if}
+            {/if}
+
+            {#if canGitCommit}
+              <ContextMenu.Item
+                class="context-menu-item"
+                onSelect={handlePromptGitCommit}
+              >
+                <GitCommitHorizontal class="context-menu-item-icon" />
+                <span>
+                  {gitCommitPaths.length > 1
+                    ? t('explorer.menu.commitMultiple', { count: gitCommitPaths.length })
+                    : gitCommitPaths.length === 1
+                      ? t('explorer.menu.commitOne')
+                      : t('explorer.menu.commitAll', { count: allGitChangedFiles.length })}
+                </span>
+              </ContextMenu.Item>
+            {/if}
+
+            {#if filesToCompare && onCompareFiles}
+              <!-- Con dos archivos seleccionados, «Diff» los compara entre sí (no contra Git) -->
+              <ContextMenu.Item
+                class="context-menu-item diff-two-files"
+                onSelect={() => filesToCompare && onCompareFiles?.(filesToCompare[0], filesToCompare[1])}
+              >
+                <GitCompare class="context-menu-item-icon" />
+                <span>{t('explorer.menu.diffTwoFiles')}</span>
+              </ContextMenu.Item>
+            {:else if targetFileForDiff}
+              <ContextMenu.Item
+                class="context-menu-item"
+                disabled={!canGitDiff}
+                onSelect={() => handleOpenDiff(targetFileForDiff!, false)}
+              >
+                {#if isVisualCandidateForDiff}
+                  <Columns class="context-menu-item-icon" />
+                  <span>{t('explorer.menu.visualDiff')}</span>
+                {:else}
+                  <GitCompare class="context-menu-item-icon" />
+                  <span>{t('explorer.menu.diff')}</span>
+                {/if}
+              </ContextMenu.Item>
+
+              <ContextMenu.Item
+                class="context-menu-item"
+                disabled={!canGitDiffStaged}
+                onSelect={() => handleOpenDiff(targetFileForDiff!, true)}
+              >
+                {#if isVisualCandidateForDiff}
+                  <Columns class="context-menu-item-icon" />
+                  <span>{t('explorer.menu.visualDiffStaged')}</span>
+                {:else}
+                  <GitCompareArrows class="context-menu-item-icon" />
+                  <span>{t('explorer.menu.diffStaged')}</span>
+                {/if}
+              </ContextMenu.Item>
+            {/if}
+
+            {#if targetFileForDiff}
+              <ContextMenu.Item
+                class="context-menu-item"
+                onSelect={() => handleOpenFileLog(targetFileForDiff)}
+              >
+                <History class="context-menu-item-icon" />
+                <span>{t('explorer.menu.gitHistory')}</span>
+              </ContextMenu.Item>
+            {/if}
+
+            {#if canGitAdd}
+              <ContextMenu.Item
+                class="context-menu-item"
+                onSelect={handleGitAdd}
+              >
+                <Plus class="context-menu-item-icon" />
+                <span>{gitAddPaths.length > 1 ? t('explorer.menu.gitAddMultiple', { count: gitAddPaths.length }) : t('explorer.menu.gitAdd')}</span>
+              </ContextMenu.Item>
+            {/if}
+
+            {#if canGitRestoreStaged}
+              <ContextMenu.Item
+                class="context-menu-item"
+                onSelect={handleGitRestoreStaged}
+              >
+                <Undo2 class="context-menu-item-icon" />
+                <span>{gitRestoreStagedPaths.length > 1 ? t('explorer.menu.gitRestoreStagedMultiple', { count: gitRestoreStagedPaths.length }) : t('explorer.menu.gitRestoreStaged')}</span>
+              </ContextMenu.Item>
+            {/if}
+
+            {#if canGitRestore}
+              <ContextMenu.Item
+                class="context-menu-item"
+                onSelect={handlePromptGitRestore}
+              >
+                <RotateCcw class="context-menu-item-icon" />
+                <span>{gitRestorePaths.length > 1 ? t('explorer.menu.gitRestoreMultiple', { count: gitRestorePaths.length }) : t('explorer.menu.gitRestore')}</span>
+              </ContextMenu.Item>
+            {/if}
+          {/if}
+        {/if}
 
         {#if (selectedPaths.length > 0 && selectedPaths[0] !== "") || contextMenuNode}
           <ContextMenu.Separator class="context-menu-divider" />

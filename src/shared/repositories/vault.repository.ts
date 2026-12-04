@@ -1515,7 +1515,7 @@ export class TauriVaultRepository implements VaultRepository {
   }
 
   async showItemInFolder(relativePath: string): Promise<void> {
-    if (!this.isConnected() || !relativePath) return;
+    if (!this.isConnected()) return;
     try {
       await invokeTauri<void>('show_item_in_folder', { path: relativePath });
     } catch (error) {
