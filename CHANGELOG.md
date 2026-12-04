@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Git: added local branch renaming from both the branch manager dialog (inline rename) and the Git repository log context menu.
+- Vault explorer: added «Show in folder» to the vault root context menu (vault button and empty space).
+
+### Changed
+
+- Vault explorer: moved the Git section in the context menu below the copy/cut/move/paste/copy-path section.
 
 ## [1.0.0-beta.11] - 2026-12-03
 

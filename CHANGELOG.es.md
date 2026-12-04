@@ -12,6 +12,11 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Añadido
 
 - Git: añadido el renombre de ramas locales desde el diálogo de ramas (edición en línea) y desde el menú contextual del log del repositorio.
+- Explorador de bóveda: añadido «Mostrar en carpeta» al menú contextual de la raíz del vault (botón del vault y espacio vacío).
+
+### Cambiado
+
+- Explorador de bóveda: movida la sección de Git del menú contextual debajo de la sección de copiar, cortar, mover, pegar y copiar rutas.
 
 ## [1.0.0-beta.11] - 2026-12-03
 
