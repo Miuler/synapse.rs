@@ -735,7 +735,7 @@ export function resolveSubpath(cache: any, subpath: string): any {
  */
 export function sanitizeHTMLToDom(html: string): DocumentFragment {
   if (typeof document !== 'undefined') {
-    return DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+    return DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }) ?? document.createDocumentFragment();
   }
   return {} as DocumentFragment;
 }
