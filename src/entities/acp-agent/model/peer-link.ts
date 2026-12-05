@@ -34,6 +34,8 @@ export interface PeerRequest {
   message: string;
   expectsReply?: boolean;
   hops: number;
+  /** `true` si Rust ya despachó el prompt en segundo plano y solo falta reflejar la burbuja en la UI. */
+  handledInBackend?: boolean;
 }
 
 /** Lado de esta ventana en las conversaciones con otras bóvedas. */
@@ -103,6 +105,35 @@ export class PeerLink {
       .sort((a, b) => a.vault.localeCompare(b.vault));
   }
 
+  /** Sincroniza conversaciones activas y permisos peer hacia el registro de Rust. */
+  async syncToBackend(): Promise<void> {
+    const cwd = this.#store.cwd;
+    const identity = await this.me();
+    const acceptedVaults = cwd
+      ? (JSON.parse(load(`synapse.agent.accept.${cwd}`) ?? '{}') as Record<string, boolean>)
+      : {};
+    const conversations = this.#store.conversations.map((c) => ({
+      id: c.id,
+      number: c.number,
+      handle: c.handle,
+      agentId: c.agentId,
+      agent: c.agent?.name ?? c.agentId,
+      model: c.session?.models.find((m) => m.id === c.currentModel)?.name ?? c.currentModel ?? undefined,
+      title: c.title || t('acp.store.newConversation'),
+      status: c.status,
+      sessionId: c.session?.id ?? null,
+      incomingFrom: c.incoming ? `${c.incoming.vault}${c.incoming.handle}` : undefined,
+    }));
+    await agentApi
+      .peerSyncState({
+        vaultName: identity?.vault ?? null,
+        vaultPath: identity?.path ?? cwd ?? null,
+        conversations,
+        acceptedVaults,
+      })
+      .catch(() => {});
+  }
+
   /** Olvida la decisión sobre `path`: la próxima vez que escriba se vuelve a preguntar. */
   forget(path: string) {
     const cwd = this.#store.cwd;
@@ -111,6 +142,7 @@ export class PeerLink {
     const saved = JSON.parse(load(key) ?? '{}') as Record<string, boolean>;
     delete saved[path];
     save(key, Object.keys(saved).length ? JSON.stringify(saved) : null);
+    void this.syncToBackend();
   }
 
   async me() {
@@ -197,10 +229,19 @@ export class PeerLink {
       const c = this.#store.byId(req.to as string);
       if (!c) throw new Error(t('acp.peer.askingConvClosed'));
       c.waitingFor = c.waitingFor.filter((h) => !h.startsWith(from.vault));
-      c.receive({ from: sender, text: req.message, hops: req.hops, replyTo: null });
+      if (req.handledInBackend) {
+        c.push({ type: 'user', text: req.message, attachments: [], from: sender });
+      } else {
+        c.receive({ from: sender, text: req.message, hops: req.hops, replyTo: null });
+      }
       return { status: 'delivered' };
     }
     if (req.action !== 'send') throw new Error(t('acp.peer.unknownRequest', { action: req.action }));
+    if (req.handledInBackend) {
+      const c = typeof req.to === 'number' ? this.#store.conversations.find((x) => x.number === req.to) : null;
+      if (c) c.push({ type: 'user', text: req.message, attachments: [], from: sender });
+      return { status: 'delivered' };
+    }
     if (!(await this.#acceptsFrom(cwd, from))) throw new Error(t('acp.peer.vaultDeclinedConv', { vault: (await this.me())?.vault ?? '' }));
     const c = await this.#incomingConversation(cwd, req);
     const me = await this.me();
@@ -250,6 +291,7 @@ export class PeerLink {
     );
     saved[from.path] = allowed;
     save(key, JSON.stringify(saved));
+    void this.syncToBackend();
     return allowed;
   }
   /** Conversación que atiende a `from`: la pedida, la de su hilo, o una nueva y limpia. */

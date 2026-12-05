@@ -66,6 +66,24 @@ export const agentApi = {
   peerSend: (vault: string, request: unknown) => invokeTauri<unknown>('peer_send', { vault, request }),
   /** Extrae los mensajes peer encolados en el buzón de memoria de Rust. */
   peerInboxDrain: () => invokeTauri<unknown[]>('peer_inbox_drain'),
+  /** Sincroniza conversaciones abiertas y permisos peer hacia el registro en Rust. */
+  peerSyncState: (snapshot: {
+    vaultName: string | null;
+    vaultPath: string | null;
+    conversations: {
+      id: string;
+      number: number;
+      handle: string;
+      agentId: string;
+      agent: string;
+      model?: string;
+      title: string;
+      status: string;
+      sessionId: string | null;
+      incomingFrom?: string;
+    }[];
+    acceptedVaults: Record<string, boolean>;
+  }) => invokeTauri<void>('peer_sync_state', { snapshot }),
   /** Bóveda de esta instancia, para presentarse ante las demás. */
   peerIdentity: () => invokeTauri<{ vault: string; path: string } | null>('peer_identity'),
   setProcessLimit: (agentId: string, limit: number) => invokeTauri<void>('agent_set_process_limit', { agentId, limit }),

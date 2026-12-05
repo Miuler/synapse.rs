@@ -119,6 +119,15 @@ pub fn peer_inbox_drain(state: State<'_, AppState>) -> Vec<serde_json::Value> {
     state.conversation_hub.drain_peer_inbox()
 }
 
+/// Sincroniza el estado de conversaciones activas y permisos peer desde el WebView hacia Rust.
+#[tauri::command]
+pub fn peer_sync_state(
+    state: State<'_, AppState>,
+    snapshot: crate::infrastructure::integration::service::webview_conversation_hub_impl::PeerSyncSnapshot,
+) {
+    state.conversation_hub.sync_peer_state(snapshot);
+}
+
 /// Nombre y ruta de la bóveda de esta instancia (para presentarse ante las demás).
 #[tauri::command]
 pub fn peer_identity(state: State<'_, AppState>) -> Option<serde_json::Value> {
