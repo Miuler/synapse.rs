@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Tableros de tareas: añadido el proveedor de GitHub Issues (`github`) con soporte para repositorios (`owner/repo`), búsqueda, creación/edición de issues, cambio de estado (`open`/`closed`), comentarios y resolución de token mediante llavero de conexión, 1Password (`op://`) o `GITHUB_TOKEN`.
 - Tableros de tareas: enlaces clicables a los issues hijos con barra de progreso de completados en el diálogo de detalle, indicador de días en el estado actual (aging) en tarjetas Kanban, límites WIP por columna (`wipLimit`) con aviso visual al superarse y filtros rápidos en un clic (Sin asignar, Vencidos, Recientes) en la barra del tablero.
 - Git: añadido el renombre de ramas locales desde el diálogo de ramas (edición en línea) y desde el menú contextual del log del repositorio.
 - Explorador de bóveda: añadido «Mostrar en carpeta» al menú contextual de la raíz del vault (botón del vault y espacio vacío).
@@ -18,6 +19,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- macOS: activada la barra de título nativa `Overlay` (semáforos nativos, esquinas redondeadas y marco nativo) para la ventana principal y ventanas secundarias, ocultando los controles de ventana personalizados y ajustando el espaciado superior izquierdo.
 - Explorador de bóveda: movida la sección de Git del menú contextual debajo de la sección de copiar, cortar, mover, pegar y copiar rutas.
 
 ## [1.0.0-beta.11] - 2026-12-03

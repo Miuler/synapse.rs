@@ -103,6 +103,7 @@ tokio = { version = "1", features = [
   "io-util",
   "sync",
   "time",
+  "signal",
 ] }
 calamine = { version = "0.38", default-features = false }
 # Beta fijada: la 3.x estable arrastra zip 8, con vulnerabilidades conocidas (RUSTSEC-2026-0548 y otras)

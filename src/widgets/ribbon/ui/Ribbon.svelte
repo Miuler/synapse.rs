@@ -20,7 +20,7 @@
   } from 'lucide-svelte';
   import { appSettings, shortcutsConfig } from '@entities/settings';
   import { t } from '@shared/lib/i18n';
-  import { primaryShortcutText } from '@shared/lib/shortcuts';
+  import { primaryShortcutText, isMacPlatform } from '@shared/lib/shortcuts';
 
   interface Props {
     activeTab?: string;
@@ -28,6 +28,7 @@
   }
 
   let { activeTab = $bindable('files'), onAction }: Props = $props();
+  const isMac = isMacPlatform();
 
   const topTools = $derived([
     {
@@ -100,7 +101,7 @@
 </script>
 
 <Tooltip.Provider delayDuration={200}>
-  <Toolbar.Root class="ribbon synapse-ribbon" orientation="vertical" aria-label={t('ribbon.sidebarAria')}>
+  <Toolbar.Root class="ribbon synapse-ribbon {isMac ? 'macos' : ''}" orientation="vertical" aria-label={t('ribbon.sidebarAria')}>
     <div class="top-actions">
       {#each topTools as tool}
         <Tooltip.Root>
@@ -274,6 +275,10 @@
     user-select: none;
     z-index: 10;
     flex-shrink: 0;
+  }
+
+  :global(.ribbon.macos) {
+    padding-top: 38px;
   }
 
   .top-actions,

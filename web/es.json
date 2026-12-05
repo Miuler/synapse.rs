@@ -195,5 +195,6 @@
   "Project": "Proyecto",
   "Security policy": "Política de seguridad",
   "Report a vulnerability": "Reportar una vulnerabilidad",
-  "Verify a download": "Verificar una descarga"
+  "Verify a download": "Verificar una descarga",
+  "minisign public key": "Clave pública minisign"
 }

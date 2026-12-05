@@ -7,11 +7,12 @@ use crate::domain::issue::issue_error::{IssueError, IssueErrorKind};
 use crate::domain::issue::provider_descriptor::ProviderDescriptor;
 use crate::infrastructure::repository::file::connection_repository_impl::ConnectionRepositoryImpl;
 use crate::infrastructure::service::http::azure_devops_client::{self, AzureDevOpsClient};
+use crate::infrastructure::service::http::github_client::{self, GitHubClient};
 use std::path::Path;
 
 /// Los proveedores que admite esta versión.
 pub fn descriptors() -> Vec<ProviderDescriptor> {
-    vec![AzureDevOpsClient::descriptor()]
+    vec![AzureDevOpsClient::descriptor(), GitHubClient::descriptor()]
 }
 
 /// El proveedor de un tablero, con la configuración de este momento. `connection` es la que pide el
@@ -22,12 +23,18 @@ pub fn connect(
     scope: &str,
     config_dir: &Path,
 ) -> Result<Box<dyn IssueProvider>, IssueError> {
-    if provider != azure_devops_client::PROVIDER {
+    if provider != azure_devops_client::PROVIDER && provider != github_client::PROVIDER {
         return Err(IssueError::new(IssueErrorKind::UnknownProvider, provider));
     }
     let connections = ConnectionRepositoryImpl::new(config_dir.into()).list()?;
     let chosen = connection::choose(&connections, provider, connection, scope)?;
-    Ok(Box::new(AzureDevOpsClient::configured(config_dir, chosen)))
+    match provider {
+        azure_devops_client::PROVIDER => {
+            Ok(Box::new(AzureDevOpsClient::configured(config_dir, chosen)))
+        }
+        github_client::PROVIDER => Ok(Box::new(GitHubClient::configured(config_dir, chosen))),
+        _ => Err(IssueError::new(IssueErrorKind::UnknownProvider, provider)),
+    }
 }
 
 #[cfg(test)]

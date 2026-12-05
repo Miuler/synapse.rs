@@ -3,12 +3,14 @@
   import { isTauriEnvironment } from '@shared/repositories';
   import { Minus, Square, X } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
+  import { isMacPlatform } from '@shared/lib/shortcuts';
 
   interface Props {
     class?: string;
   }
 
   let { class: className = '' }: Props = $props();
+  const isMac = isMacPlatform();
 
   async function handleWindowControl(action: 'minimize' | 'maximize' | 'close') {
     if (!isTauriEnvironment()) {
@@ -30,6 +32,7 @@
   }
 </script>
 
+{#if !isMac}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="window-controls {className}"
@@ -73,6 +76,7 @@
     <X size={13} class="win-icon" />
   </button>
 </div>
+{/if}
 
 <style>
   .window-controls {

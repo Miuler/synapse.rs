@@ -252,6 +252,6 @@ it('abrir y leer la nota no pide nada al proveedor; «Actualizar» sí, y se ve 
   await until(async () => (await blocks())[3].includes('Traído: 1 nuevas'), 'no se actualizó');
   await until(async () => (await blocks())[3].includes('Hecho (3)') && (await blocks())[3].includes('Traído de Azure'), 'no se ve lo traído');
   expect(requests.some((path) => path.endsWith('/_apis/wit/wiql'))).toBe(true);
-  expect(readFileSync(join(s.vault, 'Equipo.board/ado-9.md'), 'utf8')).toContain('# Traído de Azure');
+  expect(readFileSync(join(s.vault, 'Equipo.board/9.md'), 'utf8')).toContain('# Traído de Azure');
   if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/referencias-actualizar.png`);
 }, 90_000);

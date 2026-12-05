@@ -120,7 +120,7 @@ it('después se trabaja sobre los archivos', async () => {
   await s.browser.$('.task-dialog .resizable-dialog-close').click();
   await s.browser.$('.task-dialog').waitForExist({ reverse: true, timeout: 5_000 });
   await s.browser.$(`${pane} .add-card-btn`).click();
-  await until(() => existsSync(join(s.vault, 'Equipo.board/t3.md')), 'no se creó el archivo');
+  await until(() => readdirSync(join(s.vault, 'Equipo.board')).filter((f) => f.endsWith('.md')).length === 3, 'no se creó el archivo');
   await s.browser.$(`${pane} .view-raw`).click();
   await until(
     () =>

@@ -1,6 +1,6 @@
 // Con la interfaz en inglés el editor de tableros no muestra textos en español: se revisan lo visible
 // y los atributos que se leen (título, etiqueta accesible, marcador) en cada vista.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { startApp, type Session } from './harness';
@@ -123,8 +123,12 @@ it('un tablero y una tarea nuevos nacen con nombres en inglés', async () => {
   // Al crearlo puede preguntar de dónde salen las tareas
   if (await s.browser.$('.source-panel').isExisting()) await s.browser.$('.source-panel button.cancel').click();
   await s.browser.execute(() => (document.querySelector('.tab-pane:not(.hidden) .add-card-btn') as HTMLElement).click());
-  await until(() => existsSync(join(s.vault, 'Board.board/t1.md')), 'no se creó la tarea');
-  expect(readFileSync(join(s.vault, 'Board.board/t1.md'), 'utf8')).toContain('# New task\n');
+  const createdTask = () =>
+    existsSync(join(s.vault, 'Board.board'))
+      ? readdirSync(join(s.vault, 'Board.board')).find((f) => f.endsWith('.md'))
+      : undefined;
+  await until(() => !!createdTask(), 'no se creó la tarea');
+  expect(readFileSync(join(s.vault, 'Board.board', createdTask()!), 'utf8')).toContain('# New task\n');
   expect(await spanish(`${pane} .board-editor`)).toEqual([]);
 }, 90_000);
 
@@ -164,9 +168,11 @@ it('el rechazo del explorador a tocar un archivo del tablero sale en inglés', a
   await s.browser.$(task).waitForExist({ timeout: 10_000 });
   await s.browser.$(task).click({ button: 'right' });
   await s.browser.$('.context-menu-item').waitForExist({ timeout: 5_000 });
-  // El menú del explorador todavía está en español
   await s.browser.execute(() =>
-    ([...document.querySelectorAll('.context-menu-item')].find((i) => i.textContent?.trim().startsWith('Borrar')) as HTMLElement).click(),
+    ([...document.querySelectorAll('.context-menu-item')].find((i) => {
+      const t = i.textContent?.trim() ?? '';
+      return t.startsWith('Delete') || t.startsWith('Borrar');
+    }) as HTMLElement).click(),
   );
   await s.browser.$('.confirm-dialog-btn.confirm').waitForExist({ timeout: 10_000 });
   await s.browser.$('.confirm-dialog-btn.confirm').click();

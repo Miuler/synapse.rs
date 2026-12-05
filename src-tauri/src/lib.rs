@@ -349,6 +349,13 @@ pub fn run() {
                     }));
                 }
 
+            let sig_handle = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                wait_for_termination_signal().await;
+                shutdown_fts_indexer(&sig_handle);
+                sig_handle.exit(0);
+            });
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -368,6 +375,46 @@ pub fn run() {
                     }
                 }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                shutdown_fts_indexer(app_handle);
+            }
+        });
+}
+
+fn shutdown_fts_indexer(app: &tauri::AppHandle) {
+    let ft = app
+        .state::<AppState>()
+        .full_text
+        .lock()
+        .ok()
+        .and_then(|g| g.clone());
+    if let Some(ft) = ft {
+        ft.indexer.shutdown();
+    }
+}
+
+async fn wait_for_termination_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut sigterm = signal(SignalKind::terminate()).ok();
+        match sigterm.as_mut() {
+            Some(term) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = term.recv() => {}
+                }
+            }
+            None => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
 }

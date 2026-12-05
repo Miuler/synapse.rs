@@ -480,18 +480,26 @@ pub fn open_workspace_in_new_window(app: tauri::AppHandle, path: String) -> Resu
     let encoded_path = path.replace('\\', "/");
     let url = format!("index.html?vault={}", encoded_path);
 
-    tauri::WebviewWindowBuilder::new(
+    let builder = tauri::WebviewWindowBuilder::new(
         &app,
         &window_label,
         tauri::WebviewUrl::App(PathBuf::from(url)),
     )
     .title(format!("Synapse - {}", name))
     .inner_size(1100.0, 760.0)
-    .decorations(false)
     .resizable(true)
-    .center()
-    .build()
-    .map_err(|e| format!("Failed to create new workspace window: {}", e))?;
+    .center();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .decorations(true)
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
+
+    builder
+        .build()
+        .map_err(|e| format!("Failed to create new workspace window: {}", e))?;
 
     Ok(())
 }

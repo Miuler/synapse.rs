@@ -80,8 +80,8 @@ it('sobre un archivo no aparece «Git Log…» y las opciones de Git salen junta
   expect(diffIdx).toBeGreaterThan(0);
   expect(diffStagedIdx).toBe(diffIdx + 1);
   expect(historyIdx).toBe(diffStagedIdx + 1);
-  expect(historyIdx).toBeLessThan(openWinIdx);
   expect(openWinIdx).toBeLessThan(newFolderIdx);
+  expect(diffIdx).toBeGreaterThan(newFolderIdx);
   await s.browser.keys('Escape');
 });
 
@@ -119,6 +119,6 @@ it('en la raíz con cambios sin commitear las opciones de Git aparecen juntas ar
   expect(logIdx).toBeGreaterThan(0);
   expect(branchesIdx).toBe(logIdx + 1);
   expect(commitIdx).toBe(branchesIdx + 1);
-  expect(commitIdx).toBeLessThan(newFolderIdx);
+  expect(logIdx).toBeGreaterThan(newFolderIdx);
   await s.browser.keys('Escape');
 });

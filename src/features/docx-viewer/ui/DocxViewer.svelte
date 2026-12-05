@@ -5,7 +5,7 @@
   import { vaultRepository } from '@shared/repositories';
   import { systemApi } from '@shared/api';
   import { renderDocx } from '@shared/lib/docx-render';
-  import { ExternalLink, TriangleAlert } from 'lucide-svelte';
+  import { ExternalLink, MessageSquare, TriangleAlert } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
   import { DomFindBar } from '@shared/ui/find-bar';
   import { appSettings } from '@entities/settings';
@@ -25,18 +25,22 @@
   let scroller = $state<HTMLDivElement | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
+  let commentCount = $state(0);
+  const showComments = $derived(appSettings.docxShowComments);
   let generation = 0;
 
   async function render() {
     if (!body || !styles) return;
     const gen = ++generation;
+    const comments = showComments;
     loading = true;
     error = null;
     try {
       const data = await vaultRepository.readBinary(path);
       if (gen !== generation || !body || !styles) return;
       if (!data.byteLength) throw new Error(t('docxViewer.readError'));
-      await renderDocx(data, body, styles);
+      const res = await renderDocx(data, body, styles, 'docx', comments);
+      if (gen === generation) commentCount = res.commentCount;
     } catch (e) {
       if (gen === generation) error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -47,6 +51,7 @@
   $effect(() => {
     void path;
     void reloadKey;
+    void showComments;
     if (body && styles) render();
   });
 
@@ -108,7 +113,17 @@
       {#if loading}{t('docxViewer.loading')}{:else if error}<TriangleAlert size={14} /> {error}{:else}{t('docxViewer.readOnly')}{/if}
     </span>
     <ZoomControl {zoom} onChange={setZoom} onFit={fitWidth} />
-    <button type="button" class="open-external" title={t('docxViewer.openExternalTitle')} onclick={openExternal}>
+    <button
+      type="button"
+      class="toolbar-btn comments-toggle"
+      class:active={showComments}
+      aria-pressed={showComments}
+      title={t('docxViewer.commentsTitle')}
+      onclick={() => appSettings.setDocxShowComments(!showComments)}
+    >
+      <MessageSquare size={14} /> {t('docxViewer.comments')} ({commentCount})
+    </button>
+    <button type="button" class="toolbar-btn open-external" title={t('docxViewer.openExternalTitle')} onclick={openExternal}>
       <ExternalLink size={14} /> {t('docxViewer.openExternal')}
     </button>
   </div>
@@ -148,7 +163,7 @@
     gap: 6px;
     color: var(--text-secondary);
   }
-  .open-external {
+  .toolbar-btn {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -161,9 +176,13 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  .open-external:hover {
+  .toolbar-btn:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
+  }
+  .toolbar-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .docx-scroll:focus {
     outline: none;

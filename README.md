@@ -36,6 +36,23 @@ Combina un backend en **Rust** (con Arquitectura Cebolla) y una interfaz en **Sv
 
 Línea de comandos, formatos, configuración y servidor MCP: [referencia de la interfaz](docs/reference.md) (en inglés).
 
+### 🔐 Verificación manual de firma (`minisign`)
+
+Clave pública del proyecto:
+
+```text
+RWQeDPNOAk7T8jjbacJhPsEyhwduR5/JtD0E8FhlmuHeL0M7MKj+1DzJ
+```
+
+Para verificar un paquete descargado junto a su archivo `.sig`:
+
+```bash
+base64 -d synapsers-linux-x86_64.tar.gz.sig > synapsers.minisig
+minisign -Vm synapsers-linux-x86_64.tar.gz -x synapsers.minisig -P RWQeDPNOAk7T8jjbacJhPsEyhwduR5/JtD0E8FhlmuHeL0M7MKj+1DzJ
+```
+
+Más opciones de verificación (`sha256sum`, `gh attestation verify`) en [SECURITY.md](SECURITY.md).
+
 ---
 
 ## ⚡ Capacidades Principales

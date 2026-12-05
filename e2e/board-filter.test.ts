@@ -93,7 +93,7 @@ const tasks = (name: string) => {
   const folder = join(s.vault, name.slice(0, -'.md'.length));
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
-    .filter((f) => /^ado-\d+\.md$/.test(f))
+    .filter((f) => /^\d+\.md$/.test(f))
     .map((f) => ({ id: f.slice(0, -'.md'.length), text: readFileSync(join(folder, f), 'utf8') }));
 };
 const rows = (name: string) => tasks(name).map((t) => t.id);
@@ -169,7 +169,7 @@ it('al crear un tablero se pide el origen y su filtro, y trae solo lo que lo cum
 
   await pull();
   await until(() => rows('Tablero.board.md').length === 2, 'no se guardó lo traído');
-  expect(rows('Tablero.board.md').sort()).toEqual(['ado-2', 'ado-3']);
+  expect(rows('Tablero.board.md').sort()).toEqual(['2', '3']);
 }, 120_000);
 
 it('otro tablero del mismo proyecto, filtrado por persona, trae las suyas', async () => {
@@ -183,8 +183,8 @@ it('otro tablero del mismo proyecto, filtrado por persona, trae las suyas', asyn
   await dialog().waitForExist({ reverse: true, timeout: 15_000 });
   await pull();
   await until(() => rows('Tablero 1.board.md').length === 2, 'no se guardó lo traído');
-  expect(rows('Tablero 1.board.md').sort()).toEqual(['ado-1', 'ado-3']);
-  expect(rows('Tablero.board.md').sort()).toEqual(['ado-2', 'ado-3']);
+  expect(rows('Tablero 1.board.md').sort()).toEqual(['1', '3']);
+  expect(rows('Tablero.board.md').sort()).toEqual(['2', '3']);
 }, 120_000);
 
 it('al cambiar el filtro, lo que ya no lo cumple sigue en el tablero y queda marcado', async () => {
@@ -200,7 +200,7 @@ it('al cambiar el filtro, lo que ya no lo cumple sigue en el tablero y queda mar
   await pull();
   await until(async () => (await status()).includes('Fuera del filtro: '), 'no se avisó');
   await until(() => rows('Tablero.board.md').length === 3, 'no se añadió la nueva');
-  expect(rows('Tablero.board.md').sort()).toEqual(['ado-1', 'ado-2', 'ado-3']);
+  expect(rows('Tablero.board.md').sort()).toEqual(['1', '2', '3']);
   await until(() => tasks('Tablero.board.md').filter((t) => t.text.includes('"outside":true')).length === 2, 'no se guardó la marca');
   const marked = () =>
     s.browser.execute(() =>
@@ -209,7 +209,7 @@ it('al cambiar el filtro, lo que ya no lo cumple sigue en el tablero y queda mar
         .map((c) => (c as HTMLElement).dataset.task)
         .sort(),
     ) as Promise<string[]>;
-  await until(async () => (await marked()).join() === 'ado-2,ado-3', 'no se marcaron las tarjetas');
+  await until(async () => (await marked()).join() === '2,3', 'no se marcaron las tarjetas');
   await shot('filtro-fuera');
 }, 120_000);
 
