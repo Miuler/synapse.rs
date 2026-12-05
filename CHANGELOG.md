@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP (`write_note`, `patch_note`): added cross-vault `vault` parameter support backed by a separate write permission in `.synapse/vault-access.json` with user confirmation on first write.
 - Indexing: added `cpy` (COBOL copybooks) and `asm` (Assembly) to default `supported_files.code` extensions so they are indexed in Tantivy and searchable via `full_text_search`.
 
+### Changed
+
+- Breadcrumb: reordered the file context menu to match the vault explorer (open/external actions, copy paths, Git actions, and rename at the end).
+
 ### Fixed
 
 - MCP (`full_text_search`): shortened tool description below 1,024 characters so MCP clients with strict schema description limits no longer drop `full_text_search` from their tool catalog.

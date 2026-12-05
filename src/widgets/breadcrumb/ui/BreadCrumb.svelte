@@ -387,8 +387,61 @@
 
                 <ContextMenu.Portal>
                   <ContextMenu.Content class="breadcrumb-context-menu">
+                    {#if onOpenInNewWindow}
+                      <ContextMenu.Item
+                        class="context-menu-item"
+                        onSelect={() => onOpenInNewWindow(cleanPath)}
+                      >
+                        <ExternalLink size={14} class="context-menu-item-icon" />
+                        <span>{t('breadcrumb.openInNewWindow')}</span>
+                      </ContextMenu.Item>
+                    {/if}
+
+                    {#if onOpenFileWithDefaultApp}
+                      <ContextMenu.Item
+                        class="context-menu-item"
+                        onSelect={() => onOpenFileWithDefaultApp(cleanPath)}
+                      >
+                        <ExternalLink size={14} class="context-menu-item-icon" />
+                        <span>{t('breadcrumb.openDefault')}</span>
+                      </ContextMenu.Item>
+                    {/if}
+
+                    {#if onShowItemInFolder}
+                      <ContextMenu.Item
+                        class="context-menu-item"
+                        onSelect={() => onShowItemInFolder(cleanPath)}
+                      >
+                        <FolderSearch size={14} class="context-menu-item-icon" />
+                        <span>{t('breadcrumb.showInFolder')}</span>
+                      </ContextMenu.Item>
+                    {/if}
+
+                    {#if onOpenInNewWindow || onOpenFileWithDefaultApp || onShowItemInFolder}
+                      <ContextMenu.Separator class="context-menu-divider" />
+                    {/if}
+
+                    <ContextMenu.Item
+                      class="context-menu-item"
+                      onSelect={handleCopyPath}
+                    >
+                      <Copy size={14} class="context-menu-item-icon" />
+                      <span>{t('breadcrumb.copyRelativePath')}</span>
+                    </ContextMenu.Item>
+                    {#if fullPath}
+                      <ContextMenu.Item
+                        class="context-menu-item"
+                        onSelect={() => navigator.clipboard.writeText(fullPath)}
+                      >
+                        <Copy size={14} class="context-menu-item-icon" />
+                        <span>{t('breadcrumb.copyFullPath')}</span>
+                      </ContextMenu.Item>
+                    {/if}
+
                     <!-- Opciones de Git -->
                     {#if isGitRepo}
+                      <ContextMenu.Separator class="context-menu-divider" />
+
                       {#if canGitCommit}
                         <ContextMenu.Item
                           class="context-menu-item"
@@ -466,68 +519,17 @@
                           <span>Git Restore</span>
                         </ContextMenu.Item>
                       {/if}
-
-                      {#if onOpenInNewWindow || onOpenFileWithDefaultApp || onShowItemInFolder}
-                        <ContextMenu.Separator class="context-menu-divider" />
-                      {/if}
                     {/if}
-
-                    {#if onOpenInNewWindow}
-                      <ContextMenu.Item
-                        class="context-menu-item"
-                        onSelect={() => onOpenInNewWindow(cleanPath)}
-                      >
-                        <ExternalLink size={14} class="context-menu-item-icon" />
-                        <span>{t('breadcrumb.openInNewWindow')}</span>
-                      </ContextMenu.Item>
-                    {/if}
-
-                    {#if onOpenFileWithDefaultApp}
-                      <ContextMenu.Item
-                        class="context-menu-item"
-                        onSelect={() => onOpenFileWithDefaultApp(cleanPath)}
-                      >
-                        <ExternalLink size={14} class="context-menu-item-icon" />
-                        <span>{t('breadcrumb.openDefault')}</span>
-                      </ContextMenu.Item>
-                    {/if}
-
-                    {#if onShowItemInFolder}
-                      <ContextMenu.Item
-                        class="context-menu-item"
-                        onSelect={() => onShowItemInFolder(cleanPath)}
-                      >
-                        <FolderSearch size={14} class="context-menu-item-icon" />
-                        <span>{t('breadcrumb.showInFolder')}</span>
-                      </ContextMenu.Item>
-                    {/if}
-
-                    <ContextMenu.Separator class="context-menu-divider" />
 
                     {#if !readOnly}
+                      <ContextMenu.Separator class="context-menu-divider" />
+
                       <ContextMenu.Item
                         class="context-menu-item"
                         onSelect={startEditing}
                       >
                         <Edit2 size={14} class="context-menu-item-icon" />
                         <span>{t('breadcrumb.renameFile')}</span>
-                      </ContextMenu.Item>
-                    {/if}
-
-                    <ContextMenu.Item
-                      class="context-menu-item"
-                      onSelect={handleCopyPath}
-                    >
-                      <Copy size={14} class="context-menu-item-icon" />
-                      <span>{t('breadcrumb.copyRelativePath')}</span>
-                    </ContextMenu.Item>
-                    {#if fullPath}
-                      <ContextMenu.Item
-                        class="context-menu-item"
-                        onSelect={() => navigator.clipboard.writeText(fullPath)}
-                      >
-                        <Copy size={14} class="context-menu-item-icon" />
-                        <span>{t('breadcrumb.copyFullPath')}</span>
                       </ContextMenu.Item>
                     {/if}
                   </ContextMenu.Content>
