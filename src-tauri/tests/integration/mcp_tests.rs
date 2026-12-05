@@ -889,6 +889,82 @@ A[Cliente ACP] --> B[Servidor MCP]
             .unwrap()
             .contains("- [ ] Tarea agregada automáticamente")
     );
+
+    // 12. Probar read_note con include_toc: false e include_index: false
+    fs::write(
+        vault_path.join("index.md"),
+        "<!-- synapse:okf-index -->\n# Indice raiz\n- [[arquitectura]]\n",
+    )
+    .unwrap();
+    let req_with_defaults = json!({
+        "jsonrpc": "2.0",
+        "id": 13,
+        "method": "tools/call",
+        "params": {
+            "name": "read_note",
+            "arguments": {
+                "relative_path": "arquitectura.md",
+                "mode": "chunk",
+                "start_line": 1,
+                "line_count": 5
+            }
+        }
+    })
+    .to_string();
+    let resp_defaults: serde_json::Value =
+        serde_json::from_str(&server.handle_line(&req_with_defaults).unwrap()).unwrap();
+    let content_items_defaults = resp_defaults["result"]["content"].as_array().unwrap();
+    assert_eq!(content_items_defaults.len(), 2); // nota + OKF index
+    let obj_defaults: serde_json::Value =
+        serde_json::from_str(content_items_defaults[0]["text"].as_str().unwrap()).unwrap();
+    assert!(obj_defaults.get("toc").is_some());
+
+    let req_compact = json!({
+        "jsonrpc": "2.0",
+        "id": 14,
+        "method": "tools/call",
+        "params": {
+            "name": "read_note",
+            "arguments": {
+                "relative_path": "arquitectura.md",
+                "mode": "chunk",
+                "start_line": 1,
+                "line_count": 5,
+                "include_toc": false,
+                "include_index": false
+            }
+        }
+    })
+    .to_string();
+    let resp_compact: serde_json::Value =
+        serde_json::from_str(&server.handle_line(&req_compact).unwrap()).unwrap();
+    let content_items_compact = resp_compact["result"]["content"].as_array().unwrap();
+    assert_eq!(content_items_compact.len(), 1); // sin OKF index
+    let obj_compact: serde_json::Value =
+        serde_json::from_str(content_items_compact[0]["text"].as_str().unwrap()).unwrap();
+    assert!(obj_compact.get("toc").is_none());
+
+    // 13. Verificar que todas las herramientas MCP tienen descripciones <= 1024 caracteres
+    // (clientes como OpenAI/Codex descartan herramientas que exceden ese límite)
+    let req_list = json!({
+        "jsonrpc": "2.0",
+        "id": 15,
+        "method": "tools/list"
+    })
+    .to_string();
+    let resp_list: serde_json::Value =
+        serde_json::from_str(&server.handle_line(&req_list).unwrap()).unwrap();
+    let tools = resp_list["result"]["tools"].as_array().unwrap();
+    assert!(tools.iter().any(|t| t["name"] == "full_text_search"));
+    for tool in tools {
+        let name = tool["name"].as_str().unwrap();
+        let desc = tool["description"].as_str().unwrap();
+        assert!(
+            desc.chars().count() <= 1024,
+            "MCP tool '{name}' description exceeds 1024 chars ({} chars)",
+            desc.chars().count()
+        );
+    }
 }
 
 /// Proveedor con una ventana simulada que atiende los pedidos de otras instancias.

@@ -5,7 +5,7 @@ import { playAgentCompletionSound } from '@shared/lib/sound';
 import { completionNotice } from './completion-notice';
 import { PeerLink, type PeerRequest, type RemoteRef } from './peer-link';
 import { load, save } from './storage';
-import { agentApi, listenAgentEvents, listenConversationRequests } from '../api/agent.api';
+import { agentApi, listenAgentEvents, listenConversationRequests, listenPeerInbox } from '../api/agent.api';
 import { feedbackPrompt } from './feedback-prompt';
 import { savedModelChoice } from './legacy-model';
 import { replayText } from './replay-text';
@@ -1205,6 +1205,19 @@ export class AgentStore {
   }
 
   #listen() {
+    if (!this.#listening) {
+      const drain = () => {
+        void this.peers.drainInbox();
+      };
+      void listenPeerInbox(drain);
+      if (typeof window !== 'undefined') {
+        window.addEventListener('focus', drain);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) drain();
+        });
+      }
+      drain();
+    }
     this.#listening ??= (void onNotificationClicked((id) => this.reveal(id)), listenConversationRequests((req) => this.handleConversationRequest(req)), listenAgentEvents({
       onPlan: (e) => {
         const c = this.#bySession(e.sessionId);

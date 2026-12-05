@@ -64,6 +64,8 @@ export const agentApi = {
     invokeTauri<{ vault: string; path: string; result: unknown; error: string | null }[]>('peer_list', { request }),
   /** Pedido a la instancia de otra bóveda (por nombre o ruta). */
   peerSend: (vault: string, request: unknown) => invokeTauri<unknown>('peer_send', { vault, request }),
+  /** Extrae los mensajes peer encolados en el buzón de memoria de Rust. */
+  peerInboxDrain: () => invokeTauri<unknown[]>('peer_inbox_drain'),
   /** Bóveda de esta instancia, para presentarse ante las demás. */
   peerIdentity: () => invokeTauri<{ vault: string; path: string } | null>('peer_identity'),
   setProcessLimit: (agentId: string, limit: number) => invokeTauri<void>('agent_set_process_limit', { agentId, limit }),
@@ -128,4 +130,9 @@ export function listenConversationRequests(handle: (req: ConversationRequest) =>
     }
     invokeTauri('mcp_conversations_reply', { requestId: payload.requestId, result, error }).catch(() => {});
   });
+}
+
+/** Avisa que llegaron mensajes al buzón peer en memoria (para drenarlos con `peerInboxDrain`). */
+export function listenPeerInbox(onNotify: () => void): Promise<UnlistenFn> {
+  return listen('mcp://peer-inbox', () => onNotify());
 }

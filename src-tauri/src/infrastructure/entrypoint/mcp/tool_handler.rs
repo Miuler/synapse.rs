@@ -176,21 +176,28 @@ fn vault_access_path(vault: &std::path::Path) -> PathBuf {
     vault.join(".synapse").join("vault-access.json")
 }
 
-/// Permisos de esta bóveda para consultar otras: ruta → permitido.
-fn read_vault_access(vault: &std::path::Path) -> std::collections::BTreeMap<String, bool> {
+/// Permisos de esta bóveda sobre otras: lectura (`consult`) y escritura (`write`) por separado.
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct VaultAccess {
+    #[serde(default)]
+    consult: std::collections::BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    write: std::collections::BTreeMap<String, bool>,
+}
+
+fn read_vault_access(vault: &std::path::Path) -> VaultAccess {
     std::fs::read_to_string(vault_access_path(vault))
         .ok()
-        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-        .and_then(|v| serde_json::from_value(v["consult"].clone()).ok())
+        .and_then(|s| serde_json::from_str::<VaultAccess>(&s).ok())
         .unwrap_or_default()
 }
 
-fn write_vault_access(vault: &std::path::Path, access: &std::collections::BTreeMap<String, bool>) {
+fn write_vault_access(vault: &std::path::Path, access: &VaultAccess) {
     let path = vault_access_path(vault);
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Ok(text) = serde_json::to_string_pretty(&json!({ "consult": access })) {
+    if let Ok(text) = serde_json::to_string_pretty(access) {
         let _ = std::fs::write(path, text);
     }
 }
@@ -234,6 +241,9 @@ pub const CROSS_VAULT_TOOLS: &[&str] = &[
     "git_diff_revisions",
     "git_read_revision",
 ];
+
+/// Herramientas de escritura que aceptan `vault` para editar otra bóveda (con permiso de escritura aparte).
+pub const CROSS_VAULT_WRITE_TOOLS: &[&str] = &["write_note", "patch_note"];
 
 /// Líneas máximas de un diff o de un archivo histórico devueltas al agente de una vez.
 const GIT_MAX_LINES: usize = 1500;
@@ -369,7 +379,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                 // 2. full_text_search
                 McpTool {
                     name: "full_text_search".to_string(),
-                    description: "Deep full-text search (BM25) across the body of all indexed documents (Markdown, diagrams, code, PDF, Word, draw.io —including inside .drawio.png/.drawio.svg images—, ArchiMate .archimate models, and BPMN .bpmn processes), with folder, extension, tag filters, and token telemetry. Syntax: words use AND by default; multiple alternatives in one query with `|` or `OR` (`TIEL|QTI1|QTI3`, `(TIEL|QTI1) sender`); `\"exact phrase\"`; `-exclude`; `prefix*` (`BCTITP*`); fields `title:`, `hs:` (headings), `path:`, `kind:` (`kind:archimate`). With `lines: true` each hit includes matching lines with their location, like `rg -n`: `{line}` (1-based line number) in Markdown, code, and text diagrams; `{page}` in PDF (read with read_pdf_document start_page/end_page); `{section, paragraph}` in Word (section title and non-empty paragraph number); `{sheet, row, column}` in spreadsheets; `{diagram}` (page) in draw.io; `{element, type}` in ArchiMate and BPMN; `null` in Excalidraw. Long lines are trimmed around the match. Results with `truncated: true` were truncated when indexed (very large document): more matches may exist beyond the cut. With `exact: true`, the query is literal strings separated by `|` (`outbounds-ach|/ach-operations/`) and only documents containing them verbatim (case-insensitive) match, useful for endpoints, IDs, or codes with punctuation; matched against indexed text (in Markdown, stripped of formatting: link URLs do not count).".to_string(),
+                    description: "Deep full-text search (BM25) across all indexed documents (Markdown, code, diagrams, PDF, Word, Excel, draw.io, ArchiMate, BPMN) with folder, extension, and tag filters. Syntax: AND by default; alternatives with `|` or `OR`; `\"exact phrase\"`; `-exclude`; `prefix*`; fields `title:`, `hs:`, `path:`, `kind:`. Set `lines: true` for matching lines and locations (`{line}`, `{page}`, `{section, paragraph}`, `{sheet, row, column}`, `{diagram}`, `{element, type}`), like `rg -n`. Set `exact: true` for literal `|`-separated matches (endpoints, IDs, codes).".to_string(),
                     annotations: Some(McpToolAnnotations::read_only()),
                     input_schema: json!({
                         "type": "object",
@@ -627,6 +637,16 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                                 "type": "boolean",
                                 "default": false,
                                 "description": "Prefix each returned line with its line number (e.g. '42: text') to assist patch_note."
+                            },
+                            "include_toc": {
+                                "type": "boolean",
+                                "default": true,
+                                "description": "Include the heading TOC in the response (default true). Set to false on chunk/section reads after outline_only to save tokens."
+                            },
+                            "include_index": {
+                                "type": "boolean",
+                                "default": true,
+                                "description": "Append the root and folder OKF index.md files (default true). Set to false on partial reads to keep responses compact."
                             }
                         },
                         "required": ["relative_path"]
@@ -1103,20 +1123,24 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                 },
             ],
         };
-        // Las herramientas de lectura aceptan `vault` para consultar otra bóveda
-        for tool in result
-            .tools
-            .iter_mut()
-            .filter(|t| CROSS_VAULT_TOOLS.contains(&t.name.as_str()))
-        {
-            if let Some(props) = tool
-                .input_schema
-                .get_mut("properties")
-                .and_then(|p| p.as_object_mut())
+        // Las herramientas de lectura y escritura compatibles aceptan `vault` para operar en otra bóveda
+        for tool in result.tools.iter_mut() {
+            let desc = if CROSS_VAULT_TOOLS.contains(&tool.name.as_str()) {
+                Some("Another vault to query (its name, see list_vaults); empty = this vault")
+            } else if CROSS_VAULT_WRITE_TOOLS.contains(&tool.name.as_str()) {
+                Some("Another vault to write to (its name, see list_vaults); empty = this vault. The first write to another vault asks the user for permission.")
+            } else {
+                None
+            };
+            if let Some(desc) = desc
+                && let Some(props) = tool
+                    .input_schema
+                    .get_mut("properties")
+                    .and_then(|p| p.as_object_mut())
             {
                 props.insert(
                     "vault".into(),
-                    json!({"type": "string", "description": "Another vault to query (its name, see list_vaults); empty = this vault"}),
+                    json!({"type": "string", "description": desc}),
                 );
             }
         }
@@ -1230,6 +1254,13 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
     /// (cada uno hasta ~4 KB; si es más largo se corta y se indica la ruta para leerlo entero)
     fn with_okf_indexes(&self, args: &Value, mut result: McpCallToolResult) -> McpCallToolResult {
         const MAX: usize = 4096;
+        if !args
+            .get("include_index")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true)
+        {
+            return result;
+        }
         let Some(rel) = args.get("relative_path").and_then(|v| v.as_str()) else {
             return result;
         };
@@ -1848,6 +1879,10 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             .get("include_line_numbers")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
+        let include_toc = args
+            .get("include_toc")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
 
         // Si se especificó outline_only o section_heading, inferir el modo automáticamente si mode es el predeterminado
         if outline_only || mode == "outline_only" {
@@ -1974,6 +2009,9 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             }
         };
         let mut payload = payload;
+        if !include_toc && let Some(obj) = payload.as_object_mut() {
+            obj.remove("toc");
+        }
         // Marca de diagrama: el agente puede pedirlo como imagen con `render_diagram`
         if let (Some(kind), Some(obj)) = (diagram_kind(rel_path_str), payload.as_object_mut()) {
             obj.insert(
@@ -2192,7 +2230,8 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                     "path": key,
                     "open": v.open,
                     "is_this": v.path == here,
-                    "allowed": access.get(&key).copied(),
+                    "allowed": access.consult.get(&key).copied(),
+                    "write_allowed": access.write.get(&key).copied(),
                 })
             })
             .collect();
@@ -2218,20 +2257,27 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         if name == "render_diagram" {
             return self.render_in_other_vault(&here, &target, &args);
         }
-        if !CROSS_VAULT_TOOLS.contains(&name) {
+        let is_read = CROSS_VAULT_TOOLS.contains(&name);
+        let is_write = CROSS_VAULT_WRITE_TOOLS.contains(&name);
+        if !is_read && !is_write {
             return McpCallToolResult::error(format!(
-                "'{name}' cannot be used on another vault: only read tools are allowed ({})",
-                CROSS_VAULT_TOOLS.join(", ")
+                "'{name}' cannot be used on another vault: allowed read tools ({}) and write tools ({})",
+                CROSS_VAULT_TOOLS.join(", "),
+                CROSS_VAULT_WRITE_TOOLS.join(", "),
             ));
         }
-        if let Err(e) = self.ensure_vault_access(&here, &target) {
+        if let Err(e) = self.ensure_vault_access(&here, &target, is_write) {
             return McpCallToolResult::error(e);
         }
-        let fts = crate::infrastructure::repository::tantivy::full_text_index_impl::FullTextIndexImpl::open_read_only(
-            &target.path.join(".synapse").join("fts"),
-        )
-        .ok()
-        .map(Arc::new);
+        let fts = if is_read {
+            crate::infrastructure::repository::tantivy::full_text_index_impl::FullTextIndexImpl::open_read_only(
+                &target.path.join(".synapse").join("fts"),
+            )
+            .ok()
+            .map(Arc::new)
+        } else {
+            None
+        };
         let other = McpToolHandler::new(
             target.path.clone(),
             crate::infrastructure::repository::file::note_repository_impl::NoteRepositoryImpl::new(
@@ -2244,10 +2290,12 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             Arc::clone(&self.pdf_document_repository),
         );
         let mut result = other.call_tool(name, Some(args));
-        result.content.insert(
-            0,
-            McpContentItem::text(format!("📚 Vault «{}» (read-only)", target.name)),
-        );
+        let banner = if is_write {
+            format!("📝 Vault «{}»", target.name)
+        } else {
+            format!("📚 Vault «{}» (read-only)", target.name)
+        };
+        result.content.insert(0, McpContentItem::text(banner));
         result
     }
 
@@ -2326,7 +2374,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                 "Rendering diagrams requires the Synapse window to be open",
             );
         };
-        if let Err(e) = self.ensure_vault_access(here, target) {
+        if let Err(e) = self.ensure_vault_access(here, target, false) {
             return McpCallToolResult::error(e);
         }
         let file = target.path.join(rel);
@@ -2359,41 +2407,85 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         }
     }
 
-    /// Permiso de esta bóveda para consultar `target`: guardado, o se pregunta al usuario la primera vez.
-    fn ensure_vault_access(&self, here: &std::path::Path, target: &VaultRef) -> Result<(), String> {
+    /// Permiso de esta bóveda para consultar o escribir en `target`: guardado, o se pregunta al usuario la primera vez.
+    fn ensure_vault_access(
+        &self,
+        here: &std::path::Path,
+        target: &VaultRef,
+        write: bool,
+    ) -> Result<(), String> {
         let key = target.path.to_string_lossy().into_owned();
         let mut access = read_vault_access(here);
-        match access.get(&key) {
+        let saved = if write {
+            access.write.get(&key).copied()
+        } else {
+            access.consult.get(&key).copied()
+        };
+        match saved {
             Some(true) => return Ok(()),
             Some(false) => {
-                return Err(format!(
-                    "The user did not allow this vault to query «{}».",
-                    target.name
-                ));
+                return Err(if write {
+                    format!(
+                        "The user did not allow this vault to write to «{}».",
+                        target.name
+                    )
+                } else {
+                    format!(
+                        "The user did not allow this vault to query «{}».",
+                        target.name
+                    )
+                });
             }
             None => {}
         }
         let Some(prompter) = &self.prompter else {
-            return Err(format!(
-                "Querying «{}» requires user permission; open it from Synapse with the window open.",
-                target.name
-            ));
+            return Err(if write {
+                format!(
+                    "Writing to «{}» requires user permission; open it from Synapse with the window open.",
+                    target.name
+                )
+            } else {
+                format!(
+                    "Querying «{}» requires user permission; open it from Synapse with the window open.",
+                    target.name
+                )
+            });
         };
         let here_name = here
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let allowed = prompter.confirm(
-            "Query another vault",
-            &format!(
-                "An agent from «{here_name}» wants to read notes in «{}» (read-only). Allow?",
-                target.name
-            ),
-        )?;
-        access.insert(key, allowed);
+        let (title, msg) = if write {
+            (
+                "Write to another vault",
+                format!(
+                    "An agent from «{here_name}» wants to create or edit notes in «{}». Allow?",
+                    target.name
+                ),
+            )
+        } else {
+            (
+                "Query another vault",
+                format!(
+                    "An agent from «{here_name}» wants to read notes in «{}» (read-only). Allow?",
+                    target.name
+                ),
+            )
+        };
+        let allowed = prompter.confirm(title, &msg)?;
+        if write {
+            access.write.insert(key, allowed);
+        } else {
+            access.consult.insert(key, allowed);
+        }
         write_vault_access(here, &access);
         if allowed {
             Ok(())
+        } else if write {
+            Err(format!(
+                "The user did not allow writing to «{}».",
+                target.name
+            ))
         } else {
             Err(format!(
                 "The user did not allow querying «{}».",

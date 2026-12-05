@@ -9,6 +9,17 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- MCP (`read_note`): añadidos los flags opcionales `include_toc` e `include_index` (ambos `true` por defecto) para omitir el TOC de encabezados y los índices OKF de carpeta en lecturas parciales (`chunk`/`section`).
+- MCP (`write_note`, `patch_note`): añadido soporte del parámetro `vault` para escribir en otra bóveda con un permiso de escritura separado en `.synapse/vault-access.json` y confirmación del usuario la primera vez.
+- Indexación: añadidas las extensiones `cpy` (copybooks COBOL) y `asm` (ensamblador) a `supported_files.code` por defecto para que se indexen en Tantivy y puedan buscarse con `full_text_search`.
+
+### Corregido
+
+- MCP (`full_text_search`): acortada la descripción de la herramienta por debajo de 1024 caracteres para que clientes MCP con límites estrictos de descripción no descarten `full_text_search` del catálogo.
+- Mensajería entre instancias (`/peer`): añadido un buzón en memoria en Rust (`peer_inbox_drain`) para que `send` y `deliver` respondan al instante sin bloquearse esperando a un WebView dormido o en segundo plano, `ping` ahora responde directo desde Rust y los timeouts de socket muestran un mensaje claro en lugar de `os error 11`.
+
 ## [1.0.0-beta.12] - 2026-12-05
 
 ### Añadido

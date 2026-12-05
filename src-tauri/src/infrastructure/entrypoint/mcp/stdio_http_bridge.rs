@@ -48,19 +48,30 @@ pub fn post_with(
          Accept: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    stream
-        .write_all(request.as_bytes())
-        .map_err(|e| e.to_string())?;
+    let map_io = |e: std::io::Error| {
+        if matches!(
+            e.kind(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+        ) {
+            format!(
+                "Timed out waiting for response from {addr} after {}s (the target Synapse window may be busy or waiting for confirmation)",
+                timeout.as_secs()
+            )
+        } else {
+            e.to_string()
+        }
+    };
+    stream.write_all(request.as_bytes()).map_err(map_io)?;
     let mut reader = BufReader::new(stream);
     let mut length = 0usize;
     let mut status = String::new();
-    reader.read_line(&mut status).map_err(|e| e.to_string())?;
+    reader.read_line(&mut status).map_err(map_io)?;
     if !status.contains(" 200 ") && !status.contains(" 202 ") {
         return Err(format!("Respuesta MCP inesperada: {}", status.trim()));
     }
     loop {
         let mut line = String::new();
-        if reader.read_line(&mut line).map_err(|e| e.to_string())? == 0 || line.trim().is_empty() {
+        if reader.read_line(&mut line).map_err(map_io)? == 0 || line.trim().is_empty() {
             break;
         }
         if let Some((k, v)) = line.split_once(':')
@@ -70,7 +81,7 @@ pub fn post_with(
         }
     }
     let mut buf = vec![0u8; length];
-    reader.read_exact(&mut buf).map_err(|e| e.to_string())?;
+    reader.read_exact(&mut buf).map_err(map_io)?;
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 

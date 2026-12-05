@@ -45,6 +45,54 @@ export class PeerLink {
     this.#store = store;
   }
 
+  #draining = false;
+  #drainAgain = false;
+
+  /** Drena el buzón peer de Rust en orden FIFO; seguro ante múltiples avisos concurrentes. */
+  async drainInbox(): Promise<void> {
+    if (this.#draining) {
+      this.#drainAgain = true;
+      return;
+    }
+    this.#draining = true;
+    try {
+      do {
+        this.#drainAgain = false;
+        const batch = await agentApi.peerInboxDrain().catch(() => []);
+        for (const raw of batch) {
+          const req = raw as PeerRequest;
+          try {
+            await this.handlePeer(req);
+          } catch (e) {
+            const detail = e instanceof Error ? e.message : String(e);
+            console.warn('[peer-inbox] error procesando mensaje entrante:', detail);
+            // Si fue un `send` rechazado o con conversación inexistente, avisar de vuelta al emisor
+            if (req?.action === 'send' && req.from?.path && req.from?.convId) {
+              const me = await this.me();
+              await agentApi
+                .peerSend(req.from.path, {
+                  action: 'deliver',
+                  to: req.from.convId,
+                  from: {
+                    handle: `${me?.vault ?? ''}`,
+                    agent: 'Synapse',
+                    title: '',
+                    vault: me?.vault ?? '',
+                    path: me?.path ?? '',
+                  },
+                  message: `[Error from ${me?.vault ?? 'remote vault'}]: ${detail}`,
+                  hops: (req.hops ?? 0) + 1,
+                })
+                .catch(() => {});
+            }
+          }
+        }
+      } while (this.#drainAgain);
+    } finally {
+      this.#draining = false;
+    }
+  }
+
   /** Bóvedas a las que esta bóveda ya respondió «Permitir» o «No permitir» (Ajustes). */
   decisions(): { path: string; vault: string; allowed: boolean }[] {
     const cwd = this.#store.cwd;
@@ -91,6 +139,7 @@ export class PeerLink {
       if (to.includes('#')) throw new Error(t('acp.peer.vaultNotOpenRemote', { vault }));
       return null;
     }
+    if (peer.error) throw new Error(peer.error);
     const n = m[2];
     return { vault: peer.path, number: n && /^\d+$/.test(n) ? Number(n) : null, fresh: /^(?:nueva|new)$/i.test(n ?? '') };
   }
