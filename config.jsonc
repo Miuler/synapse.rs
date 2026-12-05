@@ -92,6 +92,8 @@
       "csv",
       "cbl",
       "cob",
+      "cpy",
+      "asm",
       "sql"
     ]
   },

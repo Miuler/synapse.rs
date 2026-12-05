@@ -113,6 +113,12 @@ pub fn peer_send(vault: String, request: serde_json::Value) -> Result<serde_json
         .send(&vault, request)
 }
 
+/// Extrae los mensajes peer encolados en memoria para que el WebView los procese en orden FIFO.
+#[tauri::command]
+pub fn peer_inbox_drain(state: State<'_, AppState>) -> Vec<serde_json::Value> {
+    state.conversation_hub.drain_peer_inbox()
+}
+
 /// Nombre y ruta de la bóveda de esta instancia (para presentarse ante las demás).
 #[tauri::command]
 pub fn peer_identity(state: State<'_, AppState>) -> Option<serde_json::Value> {

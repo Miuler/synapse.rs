@@ -105,6 +105,14 @@ impl PeerInstances for PeerInstancesImpl {
                 }
             )
         })?;
-        call(peer, &request, Duration::from_secs(20))
+        let mut res = call(peer, &request, Duration::from_secs(65))?;
+        // El buzón asíncrono devuelve `to` como `#3` o vacío; completamos con el nombre de la bóveda
+        if let Some(obj) = res.as_object_mut()
+            && let Some(to) = obj.get("to").and_then(Value::as_str)
+            && (to.is_empty() || to.starts_with('#'))
+        {
+            obj.insert("to".into(), json!(format!("{}{to}", peer.vault_name)));
+        }
+        Ok(res)
     }
 }

@@ -122,14 +122,56 @@ fn lee_otra_boveda_con_permiso_preguntado_una_vez() {
     assert_eq!(prompter.asked.load(Ordering::SeqCst), 1);
     assert!(diagramas.join(".synapse/vault-access.json").exists());
 
-    // Escribir en otra bóveda no se permite
+    // Eliminar en otra bóveda no se permite
+    let del = call(
+        &h,
+        "delete_note",
+        json!({"vault": "mainframe", "relative_path": "copybook.md"}),
+    );
+    assert_eq!(del["isError"], true);
+    assert!(mainframe.join("copybook.md").exists());
+
+    // Escribir en otra bóveda pide un permiso de escritura aparte (distinto del de lectura)
     let write = call(
         &h,
         "write_note",
-        json!({"vault": "mainframe", "relative_path": "x.md", "content": "x"}),
+        json!({"vault": "mainframe", "relative_path": "nueva.md", "content": "# Nueva\nLinea 1\n"}),
     );
-    assert_eq!(write["isError"], true);
-    assert!(!mainframe.join("x.md").exists());
+    assert_eq!(write["isError"], false, "{write}");
+    assert!(
+        write["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("📝 Vault «mainframe»")
+    );
+    assert!(mainframe.join("nueva.md").exists());
+    assert_eq!(prompter.asked.load(Ordering::SeqCst), 2);
+
+    // La segunda escritura (patch_note) reutiliza el permiso de escritura guardado sin volver a preguntar
+    let patch = call(
+        &h,
+        "patch_note",
+        json!({
+            "vault": "mainframe",
+            "relative_path": "nueva.md",
+            "old_text": "Linea 1",
+            "new_text": "Linea 1 editada"
+        }),
+    );
+    assert_eq!(patch["isError"], false, "{patch}");
+    assert_eq!(prompter.asked.load(Ordering::SeqCst), 2);
+    assert!(
+        std::fs::read_to_string(mainframe.join("nueva.md"))
+            .unwrap()
+            .contains("Linea 1 editada")
+    );
+
+    // list_vaults reporta ambos permisos (lectura y escritura)
+    let list_after = call(&h, "list_vaults", json!({}));
+    let list_after: Value =
+        serde_json::from_str(list_after["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(list_after[1]["allowed"], true);
+    assert_eq!(list_after[1]["write_allowed"], true);
 
     // Una bóveda que no existe
     let none = call(
@@ -203,6 +245,23 @@ fn sin_permiso_o_sin_ventana_no_lee() {
             .unwrap()
             .contains("permission")
     );
+
+    // Escritura denegada por el usuario o sin ventana tampoco modifica la otra bóveda
+    let w_denied = call(
+        &h,
+        "write_note",
+        json!({"vault": "b", "relative_path": "bloqueada.md", "content": "no"}),
+    );
+    assert_eq!(w_denied["isError"], true);
+    assert!(!b.join("bloqueada.md").exists());
+
+    let w_headless = call(
+        &h2,
+        "patch_note",
+        json!({"vault": "b", "relative_path": "n.md", "old_text": "# N", "new_text": "# X"}),
+    );
+    assert_eq!(w_headless["isError"], true);
+    assert_eq!(std::fs::read_to_string(b.join("n.md")).unwrap(), "# N\n");
 }
 
 #[test]
