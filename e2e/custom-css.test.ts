@@ -177,7 +177,7 @@ it('Ctrl+` abre la lista de temas y aplica el elegido', async () => {
       ((await s.browser.execute(() => document.documentElement.dataset.theme)) === 'dark' ? '#7ee787' : '#1a7f37'),
     { timeout: 5_000, timeoutMsg: 'no se aplicó el tema GitHub' },
   );
-  expect(await s.browser.$('.theme-picker').isExisting()).toBe(false);
+  await s.browser.waitUntil(async () => !(await s.browser.$('.theme-picker').isExisting()), { timeout: 5_000 });
   // Búsqueda literal: «rosa» no resalta otro tema (y Neón se encuentra sin tilde)
   await openPicker();
   for (const [q, id] of [['rosa', 'rosa'], ['neon', 'neon'], ['stad', 'willemstad']]) {

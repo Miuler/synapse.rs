@@ -24,6 +24,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Explorador: restringido `isExportableDiagram` a las extensiones reales de diagramas (`.excalidraw*`, `.mmd`, `.mermaid`, `.d2`, `.puml`, `.plantuml`) para no ofrecer exportación de diagramas en archivos `.svg`.
 - MCP (`list_vaults`): canonicalizadas las rutas del catálogo e incluidas las bóvedas recién creadas para que `is_this` identifique siempre correctamente la bóveda de la ventana actual (`syna-ng5v`).
 - MCP (`full_text_search`): acortada la descripción de la herramienta por debajo de 1024 caracteres para que clientes MCP con límites estrictos de descripción no descarten `full_text_search` del catálogo.
 - Mensajería entre instancias (`/peer`): movidos al backend Rust los permisos peer (`peer` y `peer_threads` en `.synapse/vault-access.json` con migración automática desde `localStorage`), la confirmación asíncrona de primera vez con `UserPrompter`, la creación de sesiones ACP `#new` en segundo plano, el registro de conversaciones (`peer_sync_state`), el buzón UI idempotente (`eventId`) y el despacho directo a `AgentRunnerImpl` con reenvío automático de respuestas; `ping` y `list` responden directo desde Rust y los timeouts de socket muestran un mensaje claro en lugar de `os error 11`.
