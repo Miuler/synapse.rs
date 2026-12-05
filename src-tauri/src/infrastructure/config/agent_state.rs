@@ -34,6 +34,7 @@ use crate::infrastructure::repository::file::agent_transcript_repository_impl::A
 use crate::infrastructure::service::os::system_shell_impl::SystemShellImpl;
 
 pub struct AgentState {
+    pub runner: AgentRunnerImpl,
     pub list_agents: ListAgentsUseCase<AgentCatalogImpl, AgentProfileRepositoryImpl>,
     pub get_agent_quota: GetAgentQuotaUseCase<AgentProfileRepositoryImpl, AgentQuotaSourceImpl>,
     pub install_agent: InstallAgentUseCase<AgentInstallerImpl>,
@@ -73,6 +74,7 @@ impl AgentState {
         let transcripts = AgentTranscriptRepositoryImpl;
         let telemetry = AgentTelemetryRepositoryImpl::default();
         Self {
+            runner: runner.clone(),
             list_agents: ListAgentsUseCase::new(catalog, profiles.clone()),
             get_agent_quota: GetAgentQuotaUseCase::new(
                 profiles.clone(),

@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - MCP (`full_text_search`): shortened tool description below 1,024 characters so MCP clients with strict schema description limits no longer drop `full_text_search` from their tool catalog.
-- Cross-instance agent messaging (`/peer`): added an in-memory Rust inbox (`peer_inbox_drain`) so `send` and `deliver` acknowledge immediately without blocking on a sleeping/background WebView, handled `ping` directly in Rust, and replaced raw `os error 11` socket timeouts with clear error messages.
+- Cross-instance agent messaging (`/peer`): added an in-memory Rust inbox (`peer_inbox_drain`), backend conversation registry (`peer_sync_state`), and direct background dispatch to `AgentRunnerImpl` with automatic reply delivery so agents can converse and reply across vaults even when the target WebView is minimized or inactive; `ping` and `list` respond directly from Rust, and socket timeouts report clear error messages instead of `os error 11`.
 
 ## [1.0.0-beta.12] - 2026-12-05
 

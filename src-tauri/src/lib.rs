@@ -24,7 +24,7 @@ use infrastructure::entrypoint::tauri::commands::{
     install_community_plugin, list_global_themes, list_vault_directory, mcp_confirm_reply,
     mcp_config_changed, mcp_config_draft, mcp_conversations_reply, mcp_diagram_rendered, move_vault_items, open_file_with_default_app,
     open_tab_in_new_window, open_workspace_in_new_window, parse_startup_args, peer_identity,
-    peer_inbox_drain, peer_list, peer_send, pick_image_file, notify_if_unfocused, request_attention, read_asset_data_url, read_binary_file,
+    peer_inbox_drain, peer_list, peer_send, peer_sync_state, pick_image_file, notify_if_unfocused, request_attention, read_asset_data_url, read_binary_file,
     read_note_content, rebuild_full_text_index, record_note_opened, reload_vault_items,
     remove_recent_workspace, rename_vault_item, render_markdown_wikilinks, reorder_pinned_workspaces, resolve_asset_file_path,
     resolve_vault_link, resolve_vault_links, resolve_vault_link_detailed, save_binary_asset, save_note_content,
@@ -251,6 +251,7 @@ pub fn run() {
             peer_inbox_drain,
             peer_list,
             peer_send,
+            peer_sync_state,
             peer_identity,
             get_mcp_port_registry,
             toggle_mcp_server,
@@ -309,17 +310,21 @@ pub fn run() {
             }
 
             let handle = app.handle().clone();
+            let state = app.state::<AppState>();
             {
-                // Agentes externos: sus eventos van a la interfaz
+                // Agentes externos: sus eventos van a la interfaz y al hub de conversaciones peer
                 use tauri::Emitter;
                 let h = handle.clone();
-                app.manage(infrastructure::config::agent_state::AgentState::new(
+                let hub_for_events = std::sync::Arc::clone(&state.conversation_hub);
+                let agent_state = infrastructure::config::agent_state::AgentState::new(
                     std::sync::Arc::new(move |name: &str, payload: serde_json::Value| {
+                        hub_for_events.on_agent_event(name, &payload);
                         let _ = h.emit(name, payload);
                     }),
-                ));
+                );
+                state.conversation_hub.attach_runner(agent_state.runner.clone());
+                app.manage(agent_state);
             }
-            let state = app.state::<AppState>();
             if let Ok(mut h) = state.app_handle.lock() {
                 *h = Some(handle.clone());
             }

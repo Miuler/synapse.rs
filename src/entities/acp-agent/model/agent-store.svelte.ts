@@ -1216,6 +1216,21 @@ export class AgentStore {
           if (!document.hidden) drain();
         });
       }
+      $effect.root(() => {
+        $effect(() => {
+          // Leer propiedades reactivas para sincronizar el registro de conversaciones en Rust
+          void this.cwd;
+          for (const c of this.conversations) {
+            void c.number;
+            void c.title;
+            void c.status;
+            void c.session?.id;
+            void c.currentModel;
+            void c.incoming;
+          }
+          void this.peers.syncToBackend();
+        });
+      });
       drain();
     }
     this.#listening ??= (void onNotificationClicked((id) => this.reveal(id)), listenConversationRequests((req) => this.handleConversationRequest(req)), listenAgentEvents({
