@@ -5,7 +5,18 @@ import { fetchActivity, fetchIssues, filterQuery, type IssueError } from '../api
 import { changedIssues, receive } from './activity';
 import type { BoardDocument } from './board.svelte';
 import type { TaskFile } from './folder-board';
-import { applyPull, usesFilter, type IssueProvider, type IssueSource } from './issue-sync';
+import { applyPull, columnOf, usesFilter, type IssueProvider, type IssueSource } from './issue-sync';
+
+export interface PullConflict {
+  taskId: string;
+  remoteId: string;
+  localTitle: string;
+  remoteTitle: string;
+  localStatus: string;
+  remoteStatus: string;
+  remoteStateName: string;
+  remoteRev: string;
+}
 
 export interface PulledBoard {
   /** El tablero tal como está ahora: se vuelve a leer después de cada llamada. */
@@ -13,6 +24,8 @@ export interface PulledBoard {
   write: (next: BoardDocument) => void;
   /** Solo en los tableros de carpeta. */
   readTask?: (id: string) => Promise<{ task: TaskFile }>;
+  /** Si hay conflictos al traer, los entrega para resolverlos en la interfaz. */
+  onConflicts?: (conflicts: PullConflict[]) => void;
 }
 
 export function issueErrorText(error: unknown, provider: string): string {
@@ -30,7 +43,7 @@ export function linkedIds(doc: BoardDocument): string[] {
 export async function pullIssues(
   source: IssueSource,
   declared: IssueProvider,
-  { read, write, readTask }: PulledBoard,
+  { read, write, readTask, onConflicts }: PulledBoard,
 ): Promise<string[]> {
   let query = source.query?.trim() || declared.default_query;
   // «La iteración en curso» cambia con los días: la consulta del filtro se rehace al traer
@@ -71,6 +84,27 @@ export async function pullIssues(
     conflicts = [...new Set([...conflicts, ...received.conflicts])];
   }
   write(doc);
+  if (conflicts.length && onConflicts) {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const list: PullConflict[] = [];
+    for (const taskId of conflicts) {
+      const task = doc.tasks.find((t) => t.id === taskId);
+      const link = doc.source?.links?.[taskId];
+      const item = link ? byId.get(link.id) : undefined;
+      if (!task || !link || !item) continue;
+      list.push({
+        taskId,
+        remoteId: item.id,
+        localTitle: task.title,
+        remoteTitle: item.title,
+        localStatus: task.status,
+        remoteStatus: columnOf(doc, declared, item.state) ?? task.status,
+        remoteStateName: item.state.name,
+        remoteRev: item.revision ?? '',
+      });
+    }
+    if (list.length) onConflicts(list);
+  }
   const failed = activity?.failed ?? [];
   return [
     t('issues.pulled', { added: result.added, updated: changed.length }),

@@ -12,6 +12,11 @@ pub struct VaultRef {
 /// Bóvedas del usuario que un agente puede consultar desde otra bóveda.
 pub trait VaultCatalog: Send + Sync {
     fn list(&self) -> Vec<VaultRef>;
+
+    /// Despierta una bóveda cerrada abriéndola en una nueva ventana de Synapse.
+    fn open(&self, _path: &std::path::Path) -> Result<(), String> {
+        Err("Opening vaults is not supported in this mode".into())
+    }
 }
 
 /// Pregunta al usuario y devuelve su respuesta (por ejemplo, si una bóveda puede consultar otra).

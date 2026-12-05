@@ -114,7 +114,7 @@ function statesOf(source: IssueSource, provider: IssueProvider, column: string):
  * La columna de un estado remoto: la que lo tenga configurado en el tablero; si no, la de la categoría
  * que declara el proveedor; y, como respaldo, la que lo tenga entre sus nombres habituales.
  */
-function columnOf(doc: BoardDocument, provider: IssueProvider, state: Issue['state']): string | undefined {
+export function columnOf(doc: BoardDocument, provider: IssueProvider, state: Issue['state']): string | undefined {
   const wanted = state.name.toLowerCase();
   const listing = (states: (column: string) => string[] | undefined) =>
     doc.columns.find((c) => states(c.id)?.some((s) => s.toLowerCase() === wanted))?.id;

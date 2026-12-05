@@ -1034,12 +1034,31 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                     annotations: Some(McpToolAnnotations::read_only()),
                     input_schema: json!({"type": "object", "properties": {}}),
                 },
+                // 23. open_vault
+                McpTool {
+                    name: "open_vault".to_string(),
+                    description: "Wakes up a closed Synapse vault by opening it in a new window (after asking the user for confirmation). Use before send_to_conversation when targeting a closed vault.".to_string(),
+                    annotations: Some(McpToolAnnotations::write(false, false)),
+                    input_schema: json!({
+                        "type": "object",
+                        "properties": {
+                            "vault": {"type": "string", "description": "Name or path of the vault to open"}
+                        },
+                        "required": ["vault"]
+                    }),
+                },
                 // 20. list_conversations
                 McpTool {
                     name: "list_conversations".to_string(),
-                    description: "Lists open agent conversations in the Synapse panel (including other agents: Claude, Gemini…), both in this window (#1, #2…) and in other vaults open in other windows (mainframe#1…, or mainframe#new if none exists). Yours is marked `is_you`. Call before send_to_conversation to pick the target.".to_string(),
+                    description: "Lists open agent conversations in the Synapse panel (including other agents: Claude, Gemini…), both in this window (#1, #2…) and in other vaults open in other windows (mainframe#1…, or mainframe#new if none exists). Pass `vault` or `include_closed: true` to also list saved conversations from closed vaults (read-only, respecting vault permissions). Yours is marked `is_you`. Call before send_to_conversation to pick the target.".to_string(),
                     annotations: Some(McpToolAnnotations::read_only()),
-                    input_schema: json!({"type": "object", "properties": {}}),
+                    input_schema: json!({
+                        "type": "object",
+                        "properties": {
+                            "vault": {"type": "string", "description": "Optional vault name or path to list its saved conversations (including when closed)"},
+                            "include_closed": {"type": "boolean", "description": "When true, also includes saved conversations from permitted closed vaults", "default": false}
+                        }
+                    }),
                 },
                 // 21. send_to_conversation
                 McpTool {
@@ -1177,8 +1196,9 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             "extract_note_diagrams" => self.execute_extract_note_diagrams(args),
             "inspect_archimate_element" => self.execute_inspect_archimate(args),
             "render_diagram" => self.execute_render_diagram(args),
-            "list_conversations" => self.execute_list_conversations(),
+            "list_conversations" => self.execute_list_conversations(args),
             "list_vaults" => self.execute_list_vaults(),
+            "open_vault" => self.execute_open_vault(args),
             "git_file_history" => self.execute_git_file_history(args),
             "git_diff_revisions" => self.execute_git_diff_revisions(args),
             "git_read_revision" => self.execute_git_read_revision(args),
@@ -2194,22 +2214,116 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         };
         let here = self.vault().canonicalize().unwrap_or_else(|_| self.vault());
         let access = read_vault_access(&here);
-        let list: Vec<Value> = catalog
+        let mut seen_here = false;
+        let mut list: Vec<Value> = catalog
             .list()
             .into_iter()
             .map(|v| {
-                let key = v.path.to_string_lossy().into_owned();
+                let canon = v.path.canonicalize().unwrap_or_else(|_| v.path.clone());
+                let key = canon.to_string_lossy().into_owned();
+                let is_this = canon == here;
+                if is_this {
+                    seen_here = true;
+                }
                 json!({
                     "name": v.name,
                     "path": key,
-                    "open": v.open,
-                    "is_this": v.path == here,
+                    "open": v.open || is_this,
+                    "is_this": is_this,
                     "allowed": access.consult.get(&key).copied(),
                     "write_allowed": access.write.get(&key).copied(),
                 })
             })
             .collect();
+        // Bóveda recién creada que aún no aparece en workspaces.json ni en el registro
+        if !seen_here && here.is_dir() {
+            let name = here
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| here.to_string_lossy().into_owned());
+            let key = here.to_string_lossy().into_owned();
+            list.push(json!({
+                "name": name,
+                "path": key,
+                "open": true,
+                "is_this": true,
+                "allowed": Value::Null,
+                "write_allowed": Value::Null,
+            }));
+        }
         to_text(&list, "")
+    }
+
+    fn execute_open_vault(&self, args: &Value) -> McpCallToolResult {
+        let Some(vault) = args
+            .get("vault")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+        else {
+            return McpCallToolResult::error("Argument 'vault' is required");
+        };
+        let Some(catalog) = &self.vault_catalog else {
+            return McpCallToolResult::error(
+                "Opening other vaults is not available in this mode",
+            );
+        };
+        let here = self.vault().canonicalize().unwrap_or_else(|_| self.vault());
+        let vaults = catalog.list();
+        let target = match resolve_vault(&vaults, vault) {
+            Ok(v) => v,
+            Err(e) => return McpCallToolResult::error(e),
+        };
+        let target_canon = target
+            .path
+            .canonicalize()
+            .unwrap_or_else(|_| target.path.clone());
+        if target_canon == here || target.open {
+            return to_text(
+                &json!({
+                    "name": target.name,
+                    "path": target_canon.to_string_lossy(),
+                    "open": true,
+                    "already_open": true,
+                }),
+                "",
+            );
+        }
+        let Some(prompter) = &self.prompter else {
+            return McpCallToolResult::error(format!(
+                "Opening «{}» requires user permission; open it from Synapse with the window open.",
+                target.name
+            ));
+        };
+        let here_name = here
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let msg = format!(
+            "An agent from «{here_name}» wants to open vault «{}» in a new Synapse window. Allow?",
+            target.name
+        );
+        match prompter.confirm("Open vault", &msg) {
+            Ok(true) => {}
+            Ok(false) => {
+                return McpCallToolResult::error(format!(
+                    "The user did not allow opening «{}».",
+                    target.name
+                ));
+            }
+            Err(e) => return McpCallToolResult::error(e),
+        }
+        match catalog.open(&target_canon) {
+            Ok(()) => to_text(
+                &json!({
+                    "name": target.name,
+                    "path": target_canon.to_string_lossy(),
+                    "open": true,
+                    "already_open": false,
+                }),
+                "",
+            ),
+            Err(e) => McpCallToolResult::error(e),
+        }
     }
 
     /// Ejecuta una herramienta de lectura sobre otra bóveda, con el permiso de esta para consultarla.
@@ -2476,15 +2590,125 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         })
     }
 
-    fn execute_list_conversations(&self) -> McpCallToolResult {
+    fn saved_conversations_for(vault_name: &str, vault_path: &std::path::Path, open: bool) -> Vec<Value> {
+        use crate::domain::agent::AgentTranscriptRepository;
+        use crate::infrastructure::repository::file::agent_transcript_repository_impl::AgentTranscriptRepositoryImpl;
+        let cwd = vault_path.to_string_lossy().into_owned();
+        let Ok(list) = AgentTranscriptRepositoryImpl.list(&cwd) else {
+            return Vec::new();
+        };
+        list.into_iter()
+            .map(|t| {
+                let to = match t.number {
+                    Some(n) => format!("{vault_name}#{n}"),
+                    None => format!("{vault_name}#{}", t.id),
+                };
+                json!({
+                    "id": t.id,
+                    "title": t.title,
+                    "agent": t.agent_name,
+                    "agent_id": t.agent_id,
+                    "updated_at": t.updated_at,
+                    "archived": t.number.is_none(),
+                    "vault": vault_name,
+                    "open": open,
+                    "to": to,
+                })
+            })
+            .collect()
+    }
+
+    fn execute_list_conversations(&self, args: &Value) -> McpCallToolResult {
+        let vault_arg = args
+            .get("vault")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let include_closed = args
+            .get("include_closed")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let here = self.vault().canonicalize().unwrap_or_else(|_| self.vault());
+
+        if let Some(vault_name) = vault_arg {
+            let Some(catalog) = &self.vault_catalog else {
+                return McpCallToolResult::error(
+                    "Querying other vaults is not available in this mode",
+                );
+            };
+            let vaults = catalog.list();
+            let target = match resolve_vault(&vaults, vault_name) {
+                Ok(v) => v,
+                Err(e) => return McpCallToolResult::error(e),
+            };
+            let target_canon = target
+                .path
+                .canonicalize()
+                .unwrap_or_else(|_| target.path.clone());
+            if target_canon != here {
+                if let Err(e) = self.ensure_vault_access(&here, &target, false) {
+                    return McpCallToolResult::error(e);
+                }
+            }
+            if target.open || target_canon == here {
+                if let Ok(hub) = self.conversations() {
+                    if let Ok(Value::Array(items)) = hub.list(self.caller.as_deref()) {
+                        let filtered: Vec<Value> = items
+                            .into_iter()
+                            .filter(|item| {
+                                let same_path = item
+                                    .get("path")
+                                    .and_then(|v| v.as_str())
+                                    .map(|p| {
+                                        std::path::Path::new(p)
+                                            .canonicalize()
+                                            .unwrap_or_else(|_| p.into())
+                                            == target_canon
+                                    })
+                                    .unwrap_or(false);
+                                let same_name = item
+                                    .get("vault")
+                                    .and_then(|v| v.as_str())
+                                    .map(|n| n.eq_ignore_ascii_case(&target.name))
+                                    .unwrap_or(false);
+                                same_path || same_name || (target_canon == here && item.get("vault").is_none())
+                            })
+                            .collect();
+                        if !filtered.is_empty() {
+                            return to_text(&filtered, "");
+                        }
+                    }
+                }
+            }
+            let saved = Self::saved_conversations_for(&target.name, &target_canon, target.open);
+            return to_text(&saved, "");
+        }
+
         let hub = match self.conversations() {
             Ok(h) => h,
             Err(e) => return e,
         };
-        match hub.list(self.caller.as_deref()) {
-            Ok(list) => to_text(&list, ""),
-            Err(e) => McpCallToolResult::error(e),
+        let mut live = match hub.list(self.caller.as_deref()) {
+            Ok(Value::Array(arr)) => arr,
+            Ok(other) => return to_text(&other, ""),
+            Err(e) => return McpCallToolResult::error(e),
+        };
+        if include_closed {
+            if let Some(catalog) = &self.vault_catalog {
+                let access = read_vault_access(&here);
+                for v in catalog.list() {
+                    if v.open {
+                        continue;
+                    }
+                    let canon = v.path.canonicalize().unwrap_or_else(|_| v.path.clone());
+                    let key = canon.to_string_lossy().into_owned();
+                    if access.consult.get(&key) == Some(&true) {
+                        live.extend(Self::saved_conversations_for(&v.name, &canon, false));
+                    }
+                }
+            }
         }
+        to_text(&live, "")
     }
 
     fn execute_send_to_conversation(&self, args: &Value) -> McpCallToolResult {
@@ -3456,5 +3680,177 @@ mod date_tests {
         assert_eq!(utc_date(1_794_989_944), "2026-11-18 08:19:04 UTC");
         // 29 de febrero de un año bisiesto
         assert_eq!(utc_date(951_782_400), "2000-02-29 00:00:00 UTC");
+    }
+}
+
+#[cfg(test)]
+mod cross_vault_tests {
+    use super::*;
+    use crate::application::service::conversation_hub::ConversationHub;
+    use crate::application::service::vault_catalog::{UserPrompter, VaultCatalog, VaultRef};
+    use crate::domain::agent::{AgentTranscript, AgentTranscriptRepository};
+    use crate::infrastructure::repository::file::agent_transcript_repository_impl::AgentTranscriptRepositoryImpl;
+    use crate::infrastructure::repository::file::vault_item_repository_impl::VaultItemRepositoryImpl;
+    use std::sync::Mutex;
+
+    struct FakeCatalog {
+        vaults: Vec<VaultRef>,
+        opened: Mutex<Vec<PathBuf>>,
+    }
+    impl VaultCatalog for FakeCatalog {
+        fn list(&self) -> Vec<VaultRef> {
+            self.vaults.clone()
+        }
+        fn open(&self, path: &std::path::Path) -> Result<(), String> {
+            self.opened.lock().unwrap().push(path.to_path_buf());
+            Ok(())
+        }
+    }
+
+    struct FakePrompter(bool);
+    impl UserPrompter for FakePrompter {
+        fn confirm(&self, _title: &str, _message: &str) -> Result<bool, String> {
+            Ok(self.0)
+        }
+    }
+
+    struct FakeHub;
+    impl ConversationHub for FakeHub {
+        fn list(&self, _caller: Option<&str>) -> Result<Value, String> {
+            Ok(json!([{"to": "#1", "title": "Live", "is_you": true}]))
+        }
+        fn send(&self, _caller: Option<&str>, _to: &str, _msg: &str, _r: bool) -> Result<Value, String> {
+            Ok(json!({"sent": true}))
+        }
+        fn replies(&self) -> Result<Value, String> {
+            Ok(json!([]))
+        }
+    }
+
+    fn dummy_handler(
+        vault: &std::path::Path,
+        catalog: Arc<dyn VaultCatalog>,
+        prompter: Option<Arc<dyn UserPrompter>>,
+    ) -> McpToolHandler<
+        crate::infrastructure::repository::file::note_repository_impl::NoteRepositoryImpl,
+        crate::infrastructure::repository::tantivy::full_text_index_impl::FullTextIndexImpl,
+        crate::infrastructure::repository::git::version_control_impl::VersionControlImpl,
+    > {
+        let mut h = McpToolHandler::new(
+            vault.to_path_buf(),
+            crate::infrastructure::repository::file::note_repository_impl::NoteRepositoryImpl,
+            None,
+            None,
+            Arc::new(VaultItemRepositoryImpl),
+            Arc::new(crate::infrastructure::repository::file::pdf_document_repository_impl::PdfDocumentRepositoryImpl),
+        )
+        .with_conversations(Some(Arc::new(FakeHub)), None)
+        .with_vaults(Some(catalog), prompter);
+        let _ = &mut h;
+        h
+    }
+
+    #[test]
+    fn list_vaults_marks_is_this_even_for_new_vault_not_in_catalog() {
+        let dir = tempfile::tempdir().unwrap();
+        let new_vault = dir.path().join("BCP-APIs");
+        let other = dir.path().join("MisNotas");
+        std::fs::create_dir_all(&new_vault).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        let catalog = Arc::new(FakeCatalog {
+            vaults: vec![VaultRef {
+                name: "MisNotas".into(),
+                path: other.clone(),
+                open: true,
+            }],
+            opened: Mutex::new(vec![]),
+        });
+        let handler = dummy_handler(&new_vault, catalog, None);
+        let res = handler.execute_list_vaults();
+        assert!(!res.is_error);
+        let text = res.content[0].text.as_deref().unwrap();
+        let list: Vec<Value> = serde_json::from_str(text).unwrap();
+        let this_entry = list.iter().find(|v| v["name"] == "BCP-APIs").unwrap();
+        assert_eq!(this_entry["is_this"], true);
+        let other_entry = list.iter().find(|v| v["name"] == "MisNotas").unwrap();
+        assert_eq!(other_entry["is_this"], false);
+    }
+
+    #[test]
+    fn list_conversations_reads_closed_vault_respecting_permission() {
+        let dir = tempfile::tempdir().unwrap();
+        let here = dir.path().join("Here");
+        let closed = dir.path().join("Closed");
+        std::fs::create_dir_all(&here).unwrap();
+        std::fs::create_dir_all(&closed).unwrap();
+        let transcript = AgentTranscript {
+            id: "conv-1".into(),
+            agent_id: "claude".into(),
+            agent_name: "Claude".into(),
+            cwd: closed.to_string_lossy().into_owned(),
+            title: "Previous chat".into(),
+            acp_session_id: None,
+            created_at: 100,
+            updated_at: 200,
+            usage: Value::Null,
+            items: json!([]),
+            native_title: None,
+            asides: Value::Null,
+            number: None,
+        };
+        AgentTranscriptRepositoryImpl
+            .save(transcript)
+            .unwrap();
+        let catalog = Arc::new(FakeCatalog {
+            vaults: vec![
+                VaultRef { name: "Here".into(), path: here.clone(), open: true },
+                VaultRef { name: "Closed".into(), path: closed.clone(), open: false },
+            ],
+            opened: Mutex::new(vec![]),
+        });
+
+        // Sin permiso -> error
+        let denied = dummy_handler(&here, catalog.clone(), Some(Arc::new(FakePrompter(false))));
+        let res = denied.execute_list_conversations(&json!({"vault": "Closed"}));
+        assert!(res.is_error);
+
+        // Con permiso -> lista la conversación guardada (en una bóveda sin rechazo guardado)
+        let here_ok = dir.path().join("HereOk");
+        std::fs::create_dir_all(&here_ok).unwrap();
+        let allowed = dummy_handler(&here_ok, catalog, Some(Arc::new(FakePrompter(true))));
+        let res = allowed.execute_list_conversations(&json!({"vault": "Closed"}));
+        assert!(!res.is_error);
+        let text = res.content[0].text.as_deref().unwrap();
+        let items: Vec<Value> = serde_json::from_str(text).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0]["title"], "Previous chat");
+        assert_eq!(items[0]["archived"], true);
+        assert_eq!(items[0]["open"], false);
+    }
+
+    #[test]
+    fn open_vault_requires_confirmation_and_wakes_closed_vault() {
+        let dir = tempfile::tempdir().unwrap();
+        let here = dir.path().join("Here");
+        let closed = dir.path().join("Closed");
+        std::fs::create_dir_all(&here).unwrap();
+        std::fs::create_dir_all(&closed).unwrap();
+        let catalog = Arc::new(FakeCatalog {
+            vaults: vec![
+                VaultRef { name: "Here".into(), path: here.clone(), open: true },
+                VaultRef { name: "Closed".into(), path: closed.clone(), open: false },
+            ],
+            opened: Mutex::new(vec![]),
+        });
+
+        let denied = dummy_handler(&here, catalog.clone(), Some(Arc::new(FakePrompter(false))));
+        let res = denied.execute_open_vault(&json!({"vault": "Closed"}));
+        assert!(res.is_error);
+        assert!(catalog.opened.lock().unwrap().is_empty());
+
+        let allowed = dummy_handler(&here, catalog.clone(), Some(Arc::new(FakePrompter(true))));
+        let res = allowed.execute_open_vault(&json!({"vault": "Closed"}));
+        assert!(!res.is_error);
+        assert_eq!(catalog.opened.lock().unwrap().len(), 1);
     }
 }

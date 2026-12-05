@@ -11,6 +11,9 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Tableros: añadido diálogo gráfico de resolución de conflictos («Resolver conflictos») al traer cambios de proveedores remotos, mostrando ambos valores (local y remoto) para elegir qué versión conservar (`syna-j2ef`).
+- Tableros: añadido adaptador de Jira REST API v3 (`jira_client.rs`) con filtrado JQL, búsqueda, lectura, creación, actualización con transiciones y comentarios (`syna-k7o5`).
+- MCP (`open_vault`, `list_conversations`): añadida la herramienta `open_vault` con confirmación del usuario para despertar una bóveda cerrada en una nueva ventana de Synapse, y añadidos los parámetros `vault` e `include_closed` a `list_conversations` para listar conversaciones guardadas de bóvedas cerradas respetando los permisos de `.synapse/vault-access.json` (`syna-ng5v`).
 - MCP (`read_note`): añadidos los flags opcionales `include_toc` e `include_index` (ambos `true` por defecto) para omitir el TOC de encabezados y los índices OKF de carpeta en lecturas parciales (`chunk`/`section`).
 - MCP (`write_note`, `patch_note`): añadido soporte del parámetro `vault` para escribir en otra bóveda con un permiso de escritura separado en `.synapse/vault-access.json` y confirmación del usuario la primera vez.
 - Indexación: añadidas las extensiones `cpy` (copybooks COBOL) y `asm` (ensamblador) a `supported_files.code` por defecto para que se indexen en Tantivy y puedan buscarse con `full_text_search`.
@@ -21,6 +24,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- MCP (`list_vaults`): canonicalizadas las rutas del catálogo e incluidas las bóvedas recién creadas para que `is_this` identifique siempre correctamente la bóveda de la ventana actual (`syna-ng5v`).
 - MCP (`full_text_search`): acortada la descripción de la herramienta por debajo de 1024 caracteres para que clientes MCP con límites estrictos de descripción no descarten `full_text_search` del catálogo.
 - Mensajería entre instancias (`/peer`): movidos al backend Rust los permisos peer (`peer` y `peer_threads` en `.synapse/vault-access.json` con migración automática desde `localStorage`), la confirmación asíncrona de primera vez con `UserPrompter`, la creación de sesiones ACP `#new` en segundo plano, el registro de conversaciones (`peer_sync_state`), el buzón UI idempotente (`eventId`) y el despacho directo a `AgentRunnerImpl` con reenvío automático de respuestas; `ping` y `list` responden directo desde Rust y los timeouts de socket muestran un mensaje claro en lugar de `os error 11`.
 

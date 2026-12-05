@@ -3,13 +3,14 @@ schema_version: 9
 id: syna-ng5v
 title: 'MCP: colaboración entre bóvedas (instancia correcta, conversaciones de bóvedas cerradas, despertar bóveda)'
 priority: P2
-status: open
+status: done
 deps: []
 tags:
 - mcp
 - agente
 owner: null
 created_at: 2026-11-22T06:08:26.709148897Z
+completed_at: 2026-12-05T17:11:21.094927074Z
 acceptance:
 - 'is_this/instancia: el agente usa el MCP de su ventana y is_this es correcto, con pruebas'
 - list_conversations puede listar conversaciones de bóvedas cerradas respetando el permiso
