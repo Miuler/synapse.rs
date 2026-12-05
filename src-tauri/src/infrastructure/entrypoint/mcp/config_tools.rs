@@ -550,7 +550,7 @@ mod tests {
             "persona-privada",
             "llavero",
         ] {
-            assert!(!text.contains(secret), "{secret} en {text}");
+            assert!(!text.contains(secret), "credential leaked in output");
         }
     }
 
