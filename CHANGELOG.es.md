@@ -22,6 +22,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 - macOS: activada la barra de título nativa `Overlay` (semáforos nativos, esquinas redondeadas y marco nativo) para la ventana principal y ventanas secundarias, ocultando los controles de ventana personalizados y ajustando el espaciado superior izquierdo.
 - Explorador de bóveda: movida la sección de Git del menú contextual debajo de la sección de copiar, cortar, mover, pegar y copiar rutas.
+- Interfaz: ampliados los tiradores de redimensionamiento del explorador de bóveda y del panel del agente a `16px` centrados sobre el borde con resaltado de `3px` al pasar el cursor para facilitar el arrastre.
 
 ## [1.0.0-beta.11] - 2026-12-03
 

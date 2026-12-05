@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - macOS: enabled native `Overlay` window title bar (native traffic lights, rounded corners, and window chrome) for main and secondary windows, hiding custom window controls and adjusting top-left spacing.
 - Vault explorer: moved the Git section in the context menu below the copy/cut/move/paste/copy-path section.
+- UI: widened the resize handles of the vault explorer and agent panel to `16px` centered on the border with a `3px` hover highlight for easier dragging.
 
 ## [1.0.0-beta.11] - 2026-12-03
 

@@ -3645,8 +3645,8 @@
   .sidebar-resizer {
     position: absolute;
     top: 0;
-    right: -5px;
-    width: 10px;
+    right: -8px;
+    width: 16px;
     height: 100%;
     cursor: col-resize;
     z-index: 50;
@@ -3658,8 +3658,8 @@
     content: '';
     position: absolute;
     top: 0;
-    left: 4px;
-    width: 2px;
+    left: 7px;
+    width: 3px;
     height: 100%;
     background-color: transparent;
     transition: background-color 0.15s ease;
