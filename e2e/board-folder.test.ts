@@ -76,7 +76,9 @@ const shot = async (name: string) => {
 
 it('muestra las tareas de sus archivos con referencia, tipo y asignado', async () => {
   expect(await columns()).toEqual([['Primera', 'Segunda'], []]);
-  const card = await s.browser.$(`${pane} .card[data-task="ado-1"]`).getText();
+  const card = (await s.browser.execute(
+    () => document.querySelector('.tab-pane:not(.hidden) .card[data-task="ado-1"]')?.textContent ?? '',
+  )) as string;
   for (const text of ['AB#1', 'Bug', 'Ana']) expect(card).toContain(text);
   await shot('carpeta-kanban');
 }, 60_000);
