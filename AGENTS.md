@@ -193,7 +193,8 @@ las máquinas de macOS; además, un fallo de compilación se ve en `main` antes 
 
 ### Pruebas E2E (siempre en la pantalla embebida)
 
-Si el cambio toca la interfaz o un flujo que tiene prueba E2E en `e2e/`, **ejecutar los archivos afectados** antes de dar la tarea por terminada (y añadir cobertura si se agrega comportamiento nuevo).
+1. **Durante el desarrollo**: siempre ejecutar los archivos E2E en `e2e/` afectados por los cambios (y añadir cobertura si se agrega comportamiento nuevo).
+2. **Como último paso (cuando todo esté bien)**: antes de dar la tarea por terminada, ejecutar **todos los tests**, incluyendo la suite completa de pruebas E2E (`bun run test:e2e:embedded:run`).
 
 Las e2e abren la app real; **nunca** se ejecutan en el escritorio del usuario, sino en la pantalla
 embebida Xephyr `:100`:

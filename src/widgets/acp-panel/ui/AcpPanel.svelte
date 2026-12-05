@@ -630,12 +630,28 @@
   }
   .acp-resizer {
     position: absolute;
-    left: 0;
+    left: -8px;
     top: 0;
     bottom: 0;
-    width: 6px;
-    cursor: ew-resize;
-    z-index: 2;
+    width: 16px;
+    cursor: col-resize;
+    z-index: 50;
+    user-select: none;
+    touch-action: none;
+  }
+  .acp-resizer::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 7px;
+    width: 3px;
+    height: 100%;
+    background-color: transparent;
+    transition: background-color 0.15s ease;
+  }
+  .acp-resizer:hover::after,
+  .acp-resizer:active::after {
+    background-color: var(--accent, #0969da);
   }
   .acp-header {
     /* Misma altura que la barra de pestañas, para que sus líneas inferiores coincidan */
