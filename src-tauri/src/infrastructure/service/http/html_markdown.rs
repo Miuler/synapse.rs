@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn el_texto_que_parece_html_no_lo_es() {
         let found = from_html("<p>a &lt;img src=x onerror=1&gt; b</p>");
-        assert_eq!(found, "a \\<img src=x onerror=1\\> b");
+        assert_eq!(found, "a \\<img src=x onerror=1> b");
         let fenced = from_html("<pre><code>```\n&lt;img src=x&gt;</code></pre>");
         assert_eq!(fenced.matches("```").count(), 2, "{fenced}");
     }
