@@ -56,6 +56,11 @@ pub fn get_vault_directory_children(
         return Ok(Vec::new());
     };
 
+    let ignore_matcher =
+        crate::infrastructure::entrypoint::subscriber::vault_watcher::build_vault_ignore_matcher(
+            vault_path,
+        );
+
     let clean_parent = parent_path
         .map(|p| p.trim_matches('/').replace('\\', "/"))
         .unwrap_or_default();
@@ -71,9 +76,14 @@ pub fn get_vault_directory_children(
 
     for item in engine.notes.iter() {
         let rel_path = item.value().path.as_str();
+        if ignore_matcher.should_ignore(std::path::Path::new(rel_path), false) {
+            continue;
+        }
         if prefix.is_empty() {
             if let Some((folder, _)) = rel_path.split_once('/') {
-                folders.insert(folder.to_string());
+                if !ignore_matcher.should_ignore(std::path::Path::new(folder), true) {
+                    folders.insert(folder.to_string());
+                }
             } else {
                 files.insert(
                     rel_path.to_string(),
@@ -89,7 +99,9 @@ pub fn get_vault_directory_children(
         } else if let Some(sub) = rel_path.strip_prefix(&prefix) {
             if let Some((folder, _)) = sub.split_once('/') {
                 let full_folder_rel = format!("{}/{}", clean_parent, folder);
-                folders.insert(full_folder_rel);
+                if !ignore_matcher.should_ignore(std::path::Path::new(&full_folder_rel), true) {
+                    folders.insert(full_folder_rel);
+                }
             } else {
                 files.insert(
                     rel_path.to_string(),
@@ -121,19 +133,17 @@ pub fn get_vault_directory_children(
                 continue; // Skip hidden dirs and build/dependency folders
             }
             if let Ok(ft) = entry.file_type() {
+                let full_rel = if clean_parent.is_empty() {
+                    file_name.clone()
+                } else {
+                    format!("{}/{}", clean_parent, file_name)
+                };
+                if ignore_matcher.should_ignore(std::path::Path::new(&full_rel), ft.is_dir()) {
+                    continue;
+                }
                 if ft.is_dir() {
-                    let full_rel = if clean_parent.is_empty() {
-                        file_name
-                    } else {
-                        format!("{}/{}", clean_parent, file_name)
-                    };
                     folders.insert(full_rel);
                 } else if ft.is_file() && state.file_types.is_supported_file(&file_name) {
-                    let full_rel = if clean_parent.is_empty() {
-                        file_name.clone()
-                    } else {
-                        format!("{}/{}", clean_parent, file_name)
-                    };
                     files
                         .entry(full_rel.clone())
                         .or_insert_with(|| VaultEntryNode {
@@ -448,4 +458,57 @@ pub async fn spreadsheet_find(
     tauri::async_runtime::spawn_blocking(move || use_case.find(&vault_path, &path, text, hidden_sheets, formulas))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Obtiene la configuración de archivos/carpetas ignorados de la bóveda activa.
+#[tauri::command]
+pub async fn get_vault_ignore_config(
+    state: State<'_, AppState>,
+) -> Result<crate::domain::config::VaultIgnoreConfig, String> {
+    let vault_path = active_vault(&state)?;
+    Ok(crate::infrastructure::entrypoint::subscriber::vault_watcher::load_vault_ignore_config(&vault_path))
+}
+
+fn trigger_vault_rescan(state: &AppState) {
+    let nav_engine = state.navigation_engine.lock().ok().and_then(|g| g.clone());
+    if let Some(engine) = nav_engine {
+        tauri::async_runtime::spawn_blocking(move || {
+            let _ = engine.reconcile_sync();
+        });
+    }
+}
+
+/// Guarda la configuración de archivos/carpetas ignorados de la bóveda activa y re-escanea el índice.
+#[tauri::command]
+pub async fn save_vault_ignore_config(
+    state: State<'_, AppState>,
+    config: crate::domain::config::VaultIgnoreConfig,
+) -> Result<crate::domain::config::VaultIgnoreConfig, String> {
+    let vault_path = active_vault(&state)?;
+    let saved = crate::infrastructure::entrypoint::subscriber::vault_watcher::save_vault_ignore_config(
+        &vault_path,
+        &config,
+    )?;
+    trigger_vault_rescan(&state);
+    Ok(saved)
+}
+
+/// Agrega una ruta o patrón a la lista de ignorados de la bóveda activa y re-escanea el índice.
+#[tauri::command]
+pub async fn add_vault_ignore_pattern(
+    state: State<'_, AppState>,
+    pattern: String,
+) -> Result<crate::domain::config::VaultIgnoreConfig, String> {
+    let vault_path = active_vault(&state)?;
+    let mut cfg =
+        crate::infrastructure::entrypoint::subscriber::vault_watcher::load_vault_ignore_config(
+            &vault_path,
+        );
+    cfg.add_pattern(&pattern);
+    let saved = crate::infrastructure::entrypoint::subscriber::vault_watcher::save_vault_ignore_config(
+        &vault_path,
+        &cfg,
+    )?;
+    trigger_vault_rescan(&state);
+    Ok(saved)
 }

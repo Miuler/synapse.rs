@@ -299,17 +299,31 @@ impl NavigationEngine {
             }
         };
 
+        let ignore_matcher = Arc::new(
+            crate::infrastructure::entrypoint::subscriber::vault_watcher::build_vault_ignore_matcher(
+                &self.vault_path,
+            ),
+        );
+        let vault_root_for_walk = self.vault_path.clone();
+        let matcher_for_walk = Arc::clone(&ignore_matcher);
+
         // Parallel walk using jwalk, pruning ignored directories immediately
         for entry_res in jwalk::WalkDir::new(&self.vault_path)
             .skip_hidden(true)
-            .process_read_dir(|depth, _path, _state, children| {
+            .process_read_dir(move |depth, _path, _state, children| {
                 if depth.is_none() {
                     return;
                 }
                 children.retain(|entry_res| {
                     if let Ok(entry) = entry_res {
                         let name = entry.file_name.to_string_lossy();
-                        !crate::infrastructure::entrypoint::subscriber::vault_watcher::is_ignored_dir_or_file(&name)
+                        if crate::infrastructure::entrypoint::subscriber::vault_watcher::is_ignored_dir_or_file(&name) {
+                            return false;
+                        }
+                        if let Ok(rel) = entry.path().strip_prefix(&vault_root_for_walk) {
+                            return !matcher_for_walk.should_ignore(rel, entry.file_type.is_dir());
+                        }
+                        true
                     } else {
                         true
                     }
