@@ -128,6 +128,20 @@ pub fn peer_sync_state(
     state.conversation_hub.sync_peer_state(snapshot);
 }
 
+/// Lista las decisiones de permiso peer guardadas en `.synapse/vault-access.json`.
+#[tauri::command]
+pub fn peer_decisions(
+    state: State<'_, AppState>,
+) -> Vec<crate::infrastructure::integration::service::webview_conversation_hub_impl::PeerDecision> {
+    state.conversation_hub.peer_decisions()
+}
+
+/// Olvida el permiso peer de una bóveda en `.synapse/vault-access.json`.
+#[tauri::command]
+pub fn peer_forget_decision(state: State<'_, AppState>, path: String) {
+    state.conversation_hub.forget_peer_decision(&path);
+}
+
 /// Nombre y ruta de la bóveda de esta instancia (para presentarse ante las demás).
 #[tauri::command]
 pub fn peer_identity(state: State<'_, AppState>) -> Option<serde_json::Value> {

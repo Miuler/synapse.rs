@@ -75,7 +75,7 @@ pub fn agent_delete_profile(state: State<'_, AgentState>, id: String) -> Result<
 /// con la ventana). Se arranca si estaba apagado. Los agentes con MCP por HTTP se conectan directo;
 /// los que solo usan stdio, a través de `synapsers --mcp-proxy <url>`, que reenvía a la misma instancia.
 /// Devuelve también el token de sesión que abre las herramientas privadas.
-fn synapse_tools(
+pub(crate) fn synapse_tools(
     app: &AppState,
     conversation: Option<&str>,
 ) -> Result<(Vec<ToolServer>, String), String> {

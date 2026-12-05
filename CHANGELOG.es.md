@@ -22,7 +22,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Corregido
 
 - MCP (`full_text_search`): acortada la descripción de la herramienta por debajo de 1024 caracteres para que clientes MCP con límites estrictos de descripción no descarten `full_text_search` del catálogo.
-- Mensajería entre instancias (`/peer`): añadidos buzón en memoria en Rust (`peer_inbox_drain`), registro de conversaciones en el backend (`peer_sync_state`) y despacho directo en segundo plano a `AgentRunnerImpl` con reenvío automático de respuestas para que los agentes conversen entre bóvedas aunque el WebView destino esté minimizado o inactivo; `ping` y `list` responden directo desde Rust y los timeouts de socket muestran un mensaje claro en lugar de `os error 11`.
+- Mensajería entre instancias (`/peer`): movidos al backend Rust los permisos peer (`peer` y `peer_threads` en `.synapse/vault-access.json` con migración automática desde `localStorage`), la confirmación asíncrona de primera vez con `UserPrompter`, la creación de sesiones ACP `#new` en segundo plano, el registro de conversaciones (`peer_sync_state`), el buzón UI idempotente (`eventId`) y el despacho directo a `AgentRunnerImpl` con reenvío automático de respuestas; `ping` y `list` responden directo desde Rust y los timeouts de socket muestran un mensaje claro en lugar de `os error 11`.
 
 ## [1.0.0-beta.12] - 2026-12-05
 

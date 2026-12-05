@@ -389,6 +389,19 @@ export class Conversation {
     }
   }
 
+  /** Adopta una sesión ACP ya iniciada en segundo plano por Rust sin relanzarla. */
+  adoptSession(session: AgentSession) {
+    this.session = session;
+    this.#acpSessionId = session.id;
+    const title = this.#store.takeEarlyTitle(session.id);
+    if (title) this.nativeTitle = title;
+    this.currentMode = session.current_mode;
+    this.currentModel = session.current_model;
+    this.currentEffort = session.current_effort;
+    this.commands = this.#store.takeEarlyCommands(session.id);
+    this.connection = 'ready';
+  }
+
   /** El agente puso o cambió el nombre de la sesión. */
   setNativeTitle(title: string) {
     if (!title || title === this.nativeTitle) return;
@@ -1699,6 +1712,35 @@ export class AgentStore {
     for (const a of this.#waiting.splice(0)) c.attach(a);
     this.conversations = [c, ...this.conversations];
     this.expand(c.id);
+  }
+
+  /** Adopta una conversación peer iniciada en segundo plano por Rust (idempotente por `convId`). */
+  adoptBackgroundConversation(opts: {
+    convId: string;
+    number: number;
+    agentId: string;
+    session: AgentSession;
+    incoming: { vault: string; handle: string; title: string };
+    from: Sender;
+    message: string;
+  }) {
+    const existing = this.byId(opts.convId);
+    if (existing) {
+      if (!existing.session) existing.adoptSession(opts.session);
+      return existing;
+    }
+    const cwd = this.#cwd ?? '';
+    const c = new Conversation(this, opts.agentId, cwd, opts.convId);
+    c.number = opts.number;
+    if (opts.number >= this.#nextNumber) this.#nextNumber = opts.number + 1;
+    c.incoming = opts.incoming;
+    c.adoptSession(opts.session);
+    if (opts.message) {
+      c.push({ type: 'user', text: opts.message, attachments: [], from: opts.from });
+    }
+    this.conversations = [c, ...this.conversations];
+    this.expanded = [c.id, ...this.expanded];
+    return c;
   }
 
   /** Abre una conversación nueva con `agentId` y la despliega arriba del acordeón. */
