@@ -7,7 +7,7 @@
   import { azureToken } from '../api/azure-devops.api';
   import { connectionsApi, type Connection } from '../api/connections.api';
   import { fetchIssues, issueProviders, issueWriter, type IssueError } from '../api/issues.api';
-  import { issueErrorText, linkedIds, pullIssues } from '../model/pull';
+  import { issueErrorText, linkedIds, pullIssues, type PullConflict } from '../model/pull';
   import type { TaskFile } from '../model/folder-board';
   import {
     buildPushPlan,
@@ -116,8 +116,44 @@
 
   const pull = () =>
     sync(async (source, declared) => {
-      messages = await pullIssues(source, declared, { read, write, readTask });
+      pullConflicts = null;
+      resolvingConflicts = false;
+      messages = await pullIssues(source, declared, {
+        read,
+        write,
+        readTask,
+        onConflicts: (list) => {
+          conflictChoice = Object.fromEntries(list.map((c) => [c.taskId, 'local']));
+          pullConflicts = list;
+        },
+      });
     });
+
+  let pullConflicts = $state<PullConflict[] | null>(null);
+  let resolvingConflicts = $state(false);
+  let conflictChoice = $state<Record<string, 'local' | 'remote'>>({});
+
+  function applyConflictResolution() {
+    const list = pullConflicts;
+    resolvingConflicts = false;
+    pullConflicts = null;
+    if (!list) return;
+    const doc = read();
+    if (!doc.source) return;
+    const links = { ...doc.source.links };
+    const remoteMap = new Map(list.filter((c) => conflictChoice[c.taskId] === 'remote').map((c) => [c.taskId, c]));
+    if (remoteMap.size === 0) return;
+    const tasks = doc.tasks.map((task) => {
+      const c = remoteMap.get(task.id);
+      if (!c) return task;
+      const link = links[task.id];
+      if (link) {
+        links[task.id] = { ...link, title: c.remoteTitle, column: c.remoteStatus, state: c.remoteStateName, rev: c.remoteRev };
+      }
+      return { ...task, title: c.remoteTitle, status: c.remoteStatus };
+    });
+    write({ ...doc, tasks, source: { ...doc.source, links } });
+  }
 
   const preparePush = () =>
     sync(async (source, declared) => {
@@ -218,9 +254,14 @@
     <div>
       {#if busy}<p>{t('issues.syncing')}</p>{/if}
       {#each messages as message, i (i)}<p>{message}</p>{/each}
+      {#if !busy && pullConflicts?.length}
+        <button type="button" class="issues-resolve-conflicts" onclick={() => (resolvingConflicts = true)}>
+          {t('issues.resolveConflicts')}
+        </button>
+      {/if}
     </div>
     {#if !busy}
-      <button type="button" title={t('common.close')} aria-label={t('common.close')} onclick={() => (messages = [])}><X size={13} /></button>
+      <button type="button" title={t('common.close')} aria-label={t('common.close')} onclick={() => { messages = []; pullConflicts = null; }}><X size={13} /></button>
     {/if}
   </div>
 {/if}
@@ -301,6 +342,52 @@
           <button type="button" class="primary issues-confirm" disabled={selection === 0} onclick={send}>
             {t('issues.confirm', { count: selection })}
           </button>
+        </div>
+      {/if}
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
+
+<Dialog.Root
+  open={resolvingConflicts && pullConflicts !== null}
+  onOpenChange={(open) => {
+    if (!open) resolvingConflicts = false;
+  }}
+>
+  <Dialog.Portal>
+    <Dialog.Overlay class="dialog-overlay" />
+    <Dialog.Content class="dialog-content issues-dialog">
+      <Dialog.Title class="issues-title">{t('issues.resolveTitle', { provider: provider?.name ?? '' })}</Dialog.Title>
+      {#if pullConflicts}
+        <p class="issues-note">{t('issues.resolveNote')}</p>
+        <div class="issues-list">
+          {#each pullConflicts as c (c.taskId)}
+            <div class="issues-change" data-conflict-task={c.taskId}>
+              <strong>#{c.remoteId} ({c.taskId})</strong>
+              {#if c.localTitle !== c.remoteTitle}
+                <small>{t('issues.localValue', { value: c.localTitle })}</small>
+                <small>{t('issues.remoteValue', { provider: provider?.name ?? '', value: c.remoteTitle })}</small>
+              {/if}
+              {#if c.localStatus !== c.remoteStatus}
+                <small>{t('issues.localValue', { value: c.localStatus })}</small>
+                <small>{t('issues.remoteValue', { provider: provider?.name ?? '', value: `${c.remoteStatus} (${c.remoteStateName})` })}</small>
+              {/if}
+              <div class="issues-actions">
+                <label>
+                  <input type="radio" name="conflict-{c.taskId}" value="local" bind:group={conflictChoice[c.taskId]} />
+                  {t('issues.keepLocal')}
+                </label>
+                <label>
+                  <input type="radio" name="conflict-{c.taskId}" value="remote" bind:group={conflictChoice[c.taskId]} />
+                  {t('issues.useRemote')}
+                </label>
+              </div>
+            </div>
+          {/each}
+        </div>
+        <div class="issues-actions">
+          <button type="button" onclick={() => (resolvingConflicts = false)}>{t('common.cancel')}</button>
+          <button type="button" class="primary" onclick={applyConflictResolution}>{t('issues.applyResolution')}</button>
         </div>
       {/if}
     </Dialog.Content>

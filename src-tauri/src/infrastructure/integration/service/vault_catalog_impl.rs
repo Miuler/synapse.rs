@@ -48,4 +48,41 @@ impl VaultCatalog for VaultCatalogImpl {
         }
         out
     }
+
+    fn open(&self, path: &std::path::Path) -> Result<(), String> {
+        let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let is_live = || {
+            port_registry::live_peers().into_iter().any(|p| {
+                PathBuf::from(&p.vault_path)
+                    .canonicalize()
+                    .unwrap_or_else(|_| PathBuf::from(&p.vault_path))
+                    == target
+            })
+        };
+        if is_live() {
+            return Ok(());
+        }
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        std::process::Command::new(exe)
+            .arg("--vault")
+            .arg(&target)
+            .env("SYNAPSE_START_MCP", "1")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Could not open vault in another window: {e}"))?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            if is_live() {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "Timed out waiting for vault «{}» to start",
+            target.display()
+        ))
+    }
 }

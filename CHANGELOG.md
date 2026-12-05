@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards: added UI conflict resolution dialog ("Resolve conflicts") when pulling changes from remote issue providers, showing both local and remote values and letting the user choose which version to keep (`syna-j2ef`).
+- Boards: added Jira REST API v3 issue provider adapter (`jira_client.rs`) with JQL filtering, search, get, create, update with transitions, and comments (`syna-k7o5`).
+- MCP (`open_vault`, `list_conversations`): added `open_vault` tool with user confirmation to wake a closed vault in a new Synapse window, and added `vault` / `include_closed` parameters to `list_conversations` to list saved conversations from closed vaults respecting `.synapse/vault-access.json` permissions (`syna-ng5v`).
 - MCP (`read_note`): added optional `include_toc` and `include_index` boolean flags (both `true` by default) to omit the heading TOC and OKF folder indexes on partial `chunk`/`section` reads.
 - MCP (`write_note`, `patch_note`): added cross-vault `vault` parameter support backed by a separate write permission in `.synapse/vault-access.json` with user confirmation on first write.
 - Indexing: added `cpy` (COBOL copybooks) and `asm` (Assembly) to default `supported_files.code` extensions so they are indexed in Tantivy and searchable via `full_text_search`.
@@ -21,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- MCP (`list_vaults`): canonicalize catalog paths and include newly created vaults so `is_this` always accurately identifies the current window's vault (`syna-ng5v`).
 - MCP (`full_text_search`): shortened tool description below 1,024 characters so MCP clients with strict schema description limits no longer drop `full_text_search` from their tool catalog.
 - Cross-instance agent messaging (`/peer`): moved peer permissions (`peer`, `peer_threads` in `.synapse/vault-access.json` with automatic migration from `localStorage`), async first-time confirmation via `UserPrompter`, background `#new` ACP session creation, conversation registry (`peer_sync_state`), idempotent UI inbox (`eventId`), and direct dispatch to `AgentRunnerImpl` with automatic reply delivery into Rust; `ping` and `list` respond directly from Rust, and socket timeouts report clear error messages instead of `os error 11`.
 
