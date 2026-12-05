@@ -215,7 +215,7 @@ export function parseBoardMarkdown(raw: string): BoardDocument {
     const cells = lines[i]
       .split(/(?<!\\)\|/)
       .slice(1, -1)
-      .map((c) => c.trim().replace(/\\\|/g, '|'));
+      .map((c) => c.trim().replace(/\\([\\|])/g, '$1'));
     if (cells.length < 7) continue;
 
     const id = cells[0] || `t-${i - 1}`;
@@ -245,7 +245,7 @@ export function parseBoardMarkdown(raw: string): BoardDocument {
 
 export function serializeBoardMarkdown(doc: BoardDocument): string {
   const colsYaml = doc.columns
-    .map((c) => `  - { id: ${c.id}, label: "${c.label.replace(/"/g, '\\"')}", color: "${c.color}" }`)
+    .map((c) => `  - { id: ${c.id}, label: ${JSON.stringify(c.label)}, color: "${c.color}" }`)
     .join('\n');
 
   const sourceYaml = doc.source && stringifyYaml(writeLegacySource(doc.source), { lineWidth: 0 }).trimEnd();
@@ -272,7 +272,7 @@ export function serializeBoardMarkdown(doc: BoardDocument): string {
   ];
 
   const tableRows = doc.tasks.map((t) => {
-    const safeTitle = t.title.replace(/\|/g, '\\|');
+    const safeTitle = t.title.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
     const dep = t.dependsOn.trim() || '-';
     return `| ${t.id} | ${safeTitle} | ${t.status} | ${t.start} | ${t.duration}d | ${dep} | ${t.progress}% |`;
   });
