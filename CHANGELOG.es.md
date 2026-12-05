@@ -9,6 +9,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+## [1.0.0-beta.13] - 2026-12-05
+
 ### Añadido
 
 - Tableros: añadido diálogo gráfico de resolución de conflictos («Resolver conflictos») al traer cambios de proveedores remotos, mostrando ambos valores (local y remoto) para elegir qué versión conservar (`syna-j2ef`).
@@ -1296,6 +1298,7 @@ No requieren instalación de dependencias pesadas; simplemente descarga y ejecut
 > [!NOTE]
 > Esta es una versión **Alpha**. Si encuentras algún comportamiento inesperado o tienes sugerencias, eres bienvenido a abrir un issue en el repositorio.
 
+[1.0.0-beta.13]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.13
 [1.0.0-beta.12]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.12
 [1.0.0-beta.11]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.11
 [1.0.0-beta.10]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.10
