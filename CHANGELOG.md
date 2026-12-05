@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Task boards: added clickable child issue links with a completion progress bar in the task detail dialog, days-in-state (aging) badge on Kanban cards, column WIP limits (`wipLimit`) with exceeded indicator, and one-click quick filters (Unassigned, Overdue, Recent) in the board toolbar.
 - Git: added local branch renaming from both the branch manager dialog (inline rename) and the Git repository log context menu.
 - Vault explorer: added «Show in folder» to the vault root context menu (vault button and empty space).
+- Vault explorer: added «Close vault» to the vault root context menu.
 
 ### Changed
 

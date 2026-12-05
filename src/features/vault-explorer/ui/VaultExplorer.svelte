@@ -16,7 +16,7 @@
   import { createCanonicalExcalidrawContent } from '@shared/obsidian-api';
   import { boardFolder } from '@shared/lib/board-protection';
   import { t } from '@shared/lib/i18n';
-  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban } from 'lucide-svelte';
+  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut } from 'lucide-svelte';
   import VaultDeleteDialog, { type ItemToDelete } from './VaultDeleteDialog.svelte';
   import VaultRestoreDialog from './VaultRestoreDialog.svelte';
   import { measured } from '@shared/lib/perf-probe';
@@ -37,6 +37,7 @@
     onGitPush?: (repo: string) => void;
     onSelectTab: (path: string, viewerPreference?: 'native' | 'obsidian') => void;
     onOpenVaultFolder: () => void;
+    onCloseVault?: () => void;
     onDeleteItem?: (relativePath: string, isFolder: boolean) => Promise<void> | void;
     onDeleteItems?: (items: Array<{ relativePath: string; isFolder: boolean }>) => Promise<void> | void;
     onRenameItem?: (relativePath: string, newName: string) => Promise<string> | string | void;
@@ -93,6 +94,7 @@
     boardLocks,
     onSelectTab,
     onOpenVaultFolder,
+    onCloseVault,
     onDeleteItem,
     onDeleteItems,
     onRenameItem,
@@ -2989,6 +2991,17 @@
             <Trash2 class="context-menu-item-icon" />
             <span>{selectedPaths.length > 1 ? t('explorer.menu.deleteMultiple', { count: selectedPaths.length }) : t('explorer.menu.delete')}</span>
             <span class="context-menu-shortcut">{t('explorer.menu.deleteShortcut')}</span>
+          </ContextMenu.Item>
+        {/if}
+
+        {#if !contextMenuNode && selectedNodes.length <= 1 && onCloseVault && !isStandalone}
+          <ContextMenu.Separator class="context-menu-divider" />
+          <ContextMenu.Item
+            class="context-menu-item vault-close"
+            onSelect={() => onCloseVault?.()}
+          >
+            <LogOut class="context-menu-item-icon" />
+            <span>{t('explorer.menu.closeVault')}</span>
           </ContextMenu.Item>
         {/if}
       </ContextMenu.Content>

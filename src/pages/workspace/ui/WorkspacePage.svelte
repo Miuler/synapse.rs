@@ -4669,6 +4669,19 @@
     }
   }
 
+  function handleCloseVault() {
+    isStandaloneMode = false;
+    hasActiveWorkspaceLoaded = false;
+    showWelcomeScreen = true;
+    vaultItemStore.set([]);
+    openTabPaths = [];
+    activeTabPath = null;
+    openedNotes = {};
+    tabSelections = {};
+    recentFiles = [];
+    tabHistory.clear();
+  }
+
   function toggleExplorer() {
     if (activeRibbonTab === 'files') {
       activeRibbonTab = '';
@@ -4769,6 +4782,7 @@
       isOpenInTab={(p) => openTabPaths.includes(p) || splitTabPaths.includes(p)}
       onOpenReadOnlyCopy={openReadOnlyCopy}
       onOpenVaultFolder={handleOpenVaultFolder}
+      onCloseVault={handleCloseVault}
       onDeleteItem={handleDeleteItem}
       onDeleteItems={handleDeleteItems}
       onRenameItem={handleRenameItem}
