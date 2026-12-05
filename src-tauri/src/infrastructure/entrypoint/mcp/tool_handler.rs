@@ -172,35 +172,9 @@ fn resolve_vault(vaults: &[VaultRef], wanted: &str) -> Result<VaultRef, String> 
     }
 }
 
-fn vault_access_path(vault: &std::path::Path) -> PathBuf {
-    vault.join(".synapse").join("vault-access.json")
-}
-
-/// Permisos de esta bóveda sobre otras: lectura (`consult`) y escritura (`write`) por separado.
-#[derive(Default, serde::Serialize, serde::Deserialize)]
-struct VaultAccess {
-    #[serde(default)]
-    consult: std::collections::BTreeMap<String, bool>,
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    write: std::collections::BTreeMap<String, bool>,
-}
-
-fn read_vault_access(vault: &std::path::Path) -> VaultAccess {
-    std::fs::read_to_string(vault_access_path(vault))
-        .ok()
-        .and_then(|s| serde_json::from_str::<VaultAccess>(&s).ok())
-        .unwrap_or_default()
-}
-
-fn write_vault_access(vault: &std::path::Path, access: &VaultAccess) {
-    let path = vault_access_path(vault);
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    if let Ok(text) = serde_json::to_string_pretty(access) {
-        let _ = std::fs::write(path, text);
-    }
-}
+use crate::infrastructure::integration::service::vault_access_store::{
+    read_vault_access, write_vault_access,
+};
 
 /// Traduce las herramientas MCP (JSON-RPC) a casos de uso. No contiene reglas de negocio.
 pub struct McpToolHandler<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> {

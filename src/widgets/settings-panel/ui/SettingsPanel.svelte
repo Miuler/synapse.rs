@@ -26,8 +26,12 @@
   import { ConnectionsSettings } from '@features/board-editor';
   import { vaultIgnoreApi, type VaultIgnoreConfig } from '@shared/api';
 
-  // Bóvedas aceptadas o rechazadas por esta (se leen al abrir Ajustes)
-  let peerDecisions = $state(agentStore.peers.decisions());
+  // Bóvedas aceptadas o rechazadas por esta (se leen desde `.synapse/vault-access.json` en Rust)
+  let peerDecisions = $state<{ path: string; vault: string; allowed: boolean }[]>([]);
+  agentStore.peers
+    .decisions()
+    .then((d) => (peerDecisions = d))
+    .catch(() => {});
 
   // El modo feedback solo existe en compilaciones con la feature `develop`
   let feedbackAvailable = $state(false);
@@ -720,9 +724,9 @@
                     <button
                       type="button"
                       aria-label="{t('settings.appearance.remove')} {d.vault}"
-                      onclick={() => {
-                        agentStore.peers.forget(d.path);
-                        peerDecisions = agentStore.peers.decisions();
+                      onclick={async () => {
+                        await agentStore.peers.forget(d.path);
+                        peerDecisions = await agentStore.peers.decisions();
                       }}>{t('settings.appearance.remove')}</button
                     >
                   </li>

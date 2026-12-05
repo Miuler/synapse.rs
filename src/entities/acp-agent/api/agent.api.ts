@@ -70,6 +70,8 @@ export const agentApi = {
   peerSyncState: (snapshot: {
     vaultName: string | null;
     vaultPath: string | null;
+    defaultAgentId?: string | null;
+    defaultAgentName?: string | null;
     conversations: {
       id: string;
       number: number;
@@ -84,6 +86,10 @@ export const agentApi = {
     }[];
     acceptedVaults: Record<string, boolean>;
   }) => invokeTauri<void>('peer_sync_state', { snapshot }),
+  /** Decisiones de permiso peer guardadas en `.synapse/vault-access.json`. */
+  peerDecisions: () => invokeTauri<{ path: string; vault: string; allowed: boolean }[]>('peer_decisions'),
+  /** Olvida el permiso peer de una bóveda en `.synapse/vault-access.json`. */
+  peerForgetDecision: (path: string) => invokeTauri<void>('peer_forget_decision', { path }),
   /** Bóveda de esta instancia, para presentarse ante las demás. */
   peerIdentity: () => invokeTauri<{ vault: string; path: string } | null>('peer_identity'),
   setProcessLimit: (agentId: string, limit: number) => invokeTauri<void>('agent_set_process_limit', { agentId, limit }),

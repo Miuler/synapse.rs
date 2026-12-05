@@ -24,7 +24,7 @@ use infrastructure::entrypoint::tauri::commands::{
     install_community_plugin, list_global_themes, list_vault_directory, mcp_confirm_reply,
     mcp_config_changed, mcp_config_draft, mcp_conversations_reply, mcp_diagram_rendered, move_vault_items, open_file_with_default_app,
     open_tab_in_new_window, open_workspace_in_new_window, parse_startup_args, peer_identity,
-    peer_inbox_drain, peer_list, peer_send, peer_sync_state, pick_image_file, notify_if_unfocused, request_attention, read_asset_data_url, read_binary_file,
+    peer_decisions, peer_forget_decision, peer_inbox_drain, peer_list, peer_send, peer_sync_state, pick_image_file, notify_if_unfocused, request_attention, read_asset_data_url, read_binary_file,
     read_note_content, rebuild_full_text_index, record_note_opened, reload_vault_items,
     remove_recent_workspace, rename_vault_item, render_markdown_wikilinks, reorder_pinned_workspaces, resolve_asset_file_path,
     resolve_vault_link, resolve_vault_links, resolve_vault_link_detailed, save_binary_asset, save_note_content,
@@ -248,6 +248,8 @@ pub fn run() {
             mcp_diagram_rendered,
             mcp_conversations_reply,
             mcp_confirm_reply,
+            peer_decisions,
+            peer_forget_decision,
             peer_inbox_drain,
             peer_list,
             peer_send,
@@ -323,6 +325,48 @@ pub fn run() {
                     }),
                 );
                 state.conversation_hub.attach_runner(agent_state.runner.clone());
+                state.conversation_hub.attach_prompter(
+                    std::sync::Arc::clone(&state.user_prompter)
+                        as std::sync::Arc<dyn application::service::vault_catalog::UserPrompter>,
+                );
+                {
+                    let start_uc = agent_state.start_agent_session.clone();
+                    let app_for_starter = handle.clone();
+                    state.conversation_hub.attach_session_starter(std::sync::Arc::new(
+                        move |agent_id: String, cwd: String, conv_id: String| {
+                            let start_uc = start_uc.clone();
+                            let app_handle = app_for_starter.clone();
+                            Box::pin(async move {
+                                let app_state = app_handle.state::<AppState>();
+                                let (tools, token) =
+                                    infrastructure::entrypoint::controller::tauri::agent_controller::synapse_tools(
+                                        &app_state,
+                                        Some(conv_id.as_str()),
+                                    )?;
+                                let instructions = Some(
+                                    infrastructure::entrypoint::controller::tauri::agent_controller::session_instructions(false),
+                                );
+                                let started = start_uc
+                                    .execute(application::dto::agent::StartAgentSessionCommand {
+                                        agent_id,
+                                        cwd,
+                                        tools,
+                                        instructions,
+                                        resume: None,
+                                        fork: false,
+                                    })
+                                    .await;
+                                match &started {
+                                    Ok(session) => infrastructure::entrypoint::mcp::server::session_tokens()
+                                        .bind(&token, &session.id),
+                                    Err(_) => infrastructure::entrypoint::mcp::server::session_tokens()
+                                        .revoke(&token),
+                                }
+                                started
+                            })
+                        },
+                    ));
+                }
                 app.manage(agent_state);
             }
             if let Ok(mut h) = state.app_handle.lock() {

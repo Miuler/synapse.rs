@@ -1,12 +1,19 @@
 use crate::application::integration::service::AgentRunner;
 use crate::application::service::conversation_hub::ConversationHub;
 use crate::application::service::peer_instances::PeerInstances;
-use crate::domain::agent::PromptBlock;
+use crate::application::service::vault_catalog::UserPrompter;
+use crate::domain::agent::{AgentSession, PromptBlock};
 use crate::infrastructure::integration::service::acp::AgentRunnerImpl;
 use crate::infrastructure::integration::service::peer_instances_impl::PeerInstancesImpl;
+use crate::infrastructure::integration::service::vault_access_store::{
+    read_vault_access, write_vault_access,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::future::Future;
+use std::path::Path;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -18,6 +25,13 @@ use tauri::Emitter;
 const TIMEOUT: Duration = Duration::from_secs(60);
 
 type Pending = Arc<Mutex<HashMap<String, mpsc::Sender<Result<Value, String>>>>>;
+
+/// Fábrica asíncrona de sesiones ACP en segundo plano: `(agent_id, cwd, conversation_id) -> AgentSession`.
+pub type PeerSessionStarter = Arc<
+    dyn Fn(String, String, String) -> Pin<Box<dyn Future<Output = Result<AgentSession, String>> + Send>>
+        + Send
+        + Sync,
+>;
 
 /// Resumen de una conversación abierta en esta ventana, sincronizado desde el frontend para que
 /// Rust pueda responder `list` y despachar prompts peer en segundo plano sin despertar al WebView.
@@ -39,6 +53,15 @@ pub struct RegisteredConversation {
     pub incoming_from: Option<String>,
 }
 
+/// Decisión de permiso peer guardada en `.synapse/vault-access.json` (para Ajustes).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeerDecision {
+    pub path: String,
+    pub vault: String,
+    pub allowed: bool,
+}
+
 /// Instantánea del estado de conversaciones y permisos peer sincronizada desde el WebView.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,7 +71,12 @@ pub struct PeerSyncSnapshot {
     #[serde(default)]
     pub vault_path: Option<String>,
     #[serde(default)]
+    pub default_agent_id: Option<String>,
+    #[serde(default)]
+    pub default_agent_name: Option<String>,
+    #[serde(default)]
     pub conversations: Vec<RegisteredConversation>,
+    /// Decisiones heredadas de `localStorage` (se fusionan una sola vez en `.synapse/vault-access.json`).
     #[serde(default)]
     pub accepted_vaults: HashMap<String, bool>,
 }
@@ -76,8 +104,11 @@ struct PeerRegistry {
     synced: bool,
     vault_name: String,
     vault_path: String,
+    default_agent_id: Option<String>,
+    default_agent_name: Option<String>,
     conversations: Vec<RegisteredConversation>,
-    accepted_vaults: HashMap<String, bool>,
+    accepted_vaults: BTreeMap<String, bool>,
+    peer_threads: BTreeMap<String, String>,
     /// Texto acumulado de respuesta del asistente mientras corre un turno peer en segundo plano.
     active_output: HashMap<String, String>,
     /// Cola de turnos peer pendientes por `session_id`.
@@ -116,6 +147,15 @@ impl PeerRegistry {
             .collect();
         Value::Array(items)
     }
+
+    fn next_number(&self) -> u32 {
+        self.conversations
+            .iter()
+            .map(|c| c.number)
+            .max()
+            .unwrap_or(0)
+            + 1
+    }
 }
 
 /// Formatea un mensaje peer entrante con el mismo estilo que usa `Conversation.deliverNext()`.
@@ -144,16 +184,44 @@ fn format_peer_prompt(request: &Value, expects_reply: bool) -> String {
     format!("[Message from {origin} · {agent} ({handle}{title_part})]{note}{message}")
 }
 
+/// Envía un aviso de error de vuelta a la conversación remota que originó un `send`.
+fn notify_remote_error(vault_name: &str, vault_path: &str, request: &Value, detail: &str) {
+    let from = &request["from"];
+    let Some(remote_path) = from.get("path").and_then(Value::as_str) else {
+        return;
+    };
+    let Some(remote_conv_id) = from.get("convId").and_then(Value::as_str) else {
+        return;
+    };
+    let hops = request.get("hops").and_then(Value::as_u64).unwrap_or(1) as u32;
+    let payload = json!({
+        "action": "deliver",
+        "to": remote_conv_id,
+        "from": {
+            "handle": vault_name,
+            "agent": "Synapse",
+            "title": "",
+            "vault": vault_name,
+            "path": vault_path,
+        },
+        "message": format!("[Error from {vault_name}]: {detail}"),
+        "hops": hops + 1,
+    });
+    let remote = remote_path.to_string();
+    let _ = std::thread::spawn(move || {
+        let _ = PeerInstancesImpl.send(&remote, payload);
+    });
+}
+
 /// Pregunta a la ventana (evento `mcp://conversations`) y espera su respuesta, que llega con el
 /// comando `mcp_conversations_reply`.
 ///
 /// Para mensajería entre instancias (`/peer`):
 /// - `ping`: responde directo desde Rust (< 1 ms).
 /// - `list`: responde directo desde `PeerRegistry` en Rust si ya está sincronizado.
-/// - `send`/`deliver`: si la conversación destino ya tiene sesión ACP activa y permiso concedido,
-///   despacha el turno directamente a `AgentRunnerImpl` en segundo plano (y envía la respuesta
-///   automática de vuelta al terminar) aunque el WebView esté dormido; si no, encola en `inbox`
-///   y responde `200 OK` al instante para que el WebView lo drene al despertar.
+/// - `send`/`deliver`: gestiona permisos en `.synapse/vault-access.json` (`peer`), crea sesiones
+///   ACP en segundo plano si hace falta (`#new`), despacha el turno directo a `AgentRunnerImpl`,
+///   reenvía la respuesta automática al emisor y encola eventos UI idempotentes (con `eventId`).
 #[derive(Clone)]
 pub struct WebviewConversationHubImpl {
     app_handle: Arc<Mutex<Option<tauri::AppHandle>>>,
@@ -161,7 +229,10 @@ pub struct WebviewConversationHubImpl {
     inbox: Arc<Mutex<VecDeque<Value>>>,
     registry: Arc<Mutex<PeerRegistry>>,
     runner: Arc<Mutex<Option<AgentRunnerImpl>>>,
+    session_starter: Arc<Mutex<Option<PeerSessionStarter>>>,
+    prompter: Arc<Mutex<Option<Arc<dyn UserPrompter>>>>,
     next_id: Arc<AtomicU64>,
+    next_event_id: Arc<AtomicU64>,
 }
 
 impl WebviewConversationHubImpl {
@@ -172,7 +243,10 @@ impl WebviewConversationHubImpl {
             inbox: Arc::default(),
             registry: Arc::default(),
             runner: Arc::default(),
+            session_starter: Arc::default(),
+            prompter: Arc::default(),
             next_id: Arc::default(),
+            next_event_id: Arc::new(AtomicU64::new(1)),
         }
     }
 
@@ -183,18 +257,130 @@ impl WebviewConversationHubImpl {
         }
     }
 
-    /// Actualiza la instantánea de conversaciones y permisos peer sincronizada desde el WebView.
+    /// Conecta la fábrica de sesiones ACP para abrir conversaciones `#new` en segundo plano.
+    pub fn attach_session_starter(&self, starter: PeerSessionStarter) {
+        if let Ok(mut guard) = self.session_starter.lock() {
+            *guard = Some(starter);
+        }
+    }
+
+    /// Conecta el `UserPrompter` para confirmar permisos peer de primera vez sin bloquear `/peer`.
+    pub fn attach_prompter(&self, prompter: Arc<dyn UserPrompter>) {
+        if let Ok(mut guard) = self.prompter.lock() {
+            *guard = Some(prompter);
+        }
+    }
+
+    /// Actualiza la instantánea de conversaciones y fusiona permisos peer con `.synapse/vault-access.json`.
     pub fn sync_peer_state(&self, snapshot: PeerSyncSnapshot) {
+        let vault_path_str = snapshot.vault_path.clone().unwrap_or_default();
+        // Leer/fusionar con `.synapse/vault-access.json` fuera del lock de `registry`
+        let disk_access = if !vault_path_str.is_empty() {
+            let vp = Path::new(&vault_path_str);
+            let mut access = read_vault_access(vp);
+            let mut changed = false;
+            for (k, v) in &snapshot.accepted_vaults {
+                if !access.peer.contains_key(k) {
+                    access.peer.insert(k.clone(), *v);
+                    changed = true;
+                }
+            }
+            if changed {
+                write_vault_access(vp, &access);
+            }
+            Some(access)
+        } else {
+            None
+        };
+
         if let Ok(mut reg) = self.registry.lock() {
             reg.synced = true;
             if let Some(name) = snapshot.vault_name {
                 reg.vault_name = name;
             }
-            if let Some(path) = snapshot.vault_path {
-                reg.vault_path = path;
+            if !vault_path_str.is_empty() {
+                reg.vault_path = vault_path_str;
+            }
+            if snapshot.default_agent_id.is_some() {
+                reg.default_agent_id = snapshot.default_agent_id;
+            }
+            if snapshot.default_agent_name.is_some() {
+                reg.default_agent_name = snapshot.default_agent_name;
             }
             reg.conversations = snapshot.conversations;
-            reg.accepted_vaults = snapshot.accepted_vaults;
+            if let Some(access) = disk_access {
+                reg.accepted_vaults = access.peer;
+                reg.peer_threads = access.peer_threads;
+            } else {
+                reg.accepted_vaults = snapshot.accepted_vaults.into_iter().collect();
+            }
+        }
+    }
+
+    /// Lista las decisiones peer guardadas en `.synapse/vault-access.json` para la bóveda activa.
+    pub fn peer_decisions(&self) -> Vec<PeerDecision> {
+        let vault_path = self
+            .registry
+            .lock()
+            .ok()
+            .map(|r| r.vault_path.clone())
+            .unwrap_or_default();
+        let map = if !vault_path.is_empty() {
+            read_vault_access(Path::new(&vault_path)).peer
+        } else {
+            self.registry
+                .lock()
+                .ok()
+                .map(|r| r.accepted_vaults.clone())
+                .unwrap_or_default()
+        };
+        let mut out: Vec<PeerDecision> = map
+            .into_iter()
+            .map(|(path, allowed)| {
+                let vault = Path::new(&path)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.clone());
+                PeerDecision {
+                    path,
+                    vault,
+                    allowed,
+                }
+            })
+            .collect();
+        out.sort_by(|a, b| a.vault.to_lowercase().cmp(&b.vault.to_lowercase()));
+        out
+    }
+
+    /// Olvida la decisión peer sobre `target_path` en disco y en memoria.
+    pub fn forget_peer_decision(&self, target_path: &str) {
+        let vault_path = if let Ok(mut reg) = self.registry.lock() {
+            reg.accepted_vaults.remove(target_path);
+            reg.vault_path.clone()
+        } else {
+            return;
+        };
+        if !vault_path.is_empty() {
+            let vp = Path::new(&vault_path);
+            let mut access = read_vault_access(vp);
+            if access.peer.remove(target_path).is_some() {
+                write_vault_access(vp, &access);
+            }
+        }
+    }
+
+    /// Encola un evento UI en `inbox` asignándole un `eventId` monotónico para idempotencia.
+    fn push_ui_event(&self, mut event: Value) {
+        let id = self.next_event_id.fetch_add(1, Ordering::Relaxed);
+        if let Some(obj) = event.as_object_mut() {
+            obj.insert("eventId".into(), json!(id));
+        }
+        if let Ok(mut q) = self.inbox.lock() {
+            q.push_back(event);
+        }
+        let handle = self.app_handle.lock().ok().and_then(|g| g.clone());
+        if let Some(h) = handle {
+            let _ = h.emit("mcp://peer-inbox", json!({}));
         }
     }
 
@@ -261,112 +447,360 @@ impl WebviewConversationHubImpl {
             .unwrap_or_default()
     }
 
-    /// Intenta despachar `send`/`deliver` directamente en Rust contra `AgentRunnerImpl`.
-    /// Devuelve `None` si el pedido requiere al WebView (ej. primer permiso `askConfirm` o abrir
-    /// conversación nueva/del historial), para que caiga al buzón `PeerInbox`.
-    fn try_dispatch_in_backend(&self, action: &str, request: &Value) -> Option<Result<Value, String>> {
-        let has_runner = self.runner.lock().ok().is_some_and(|g| g.is_some());
-        if !has_runner {
-            return None;
-        }
-        let mut reg = self.registry.lock().ok()?;
-        if !reg.synced {
-            return None;
-        }
-
-        let target = if action == "deliver" {
-            let conv_id = request.get("to").and_then(Value::as_str)?;
-            reg.conversations.iter().find(|c| c.id == conv_id)?.clone()
-        } else {
-            // `send`: requiere permiso previo confirmado y número de conversación con sesión activa
-            let from_path = request
-                .get("from")
-                .and_then(|f| f.get("path"))
-                .and_then(Value::as_str)?;
-            match reg.accepted_vaults.get(from_path).copied() {
-                Some(false) => {
-                    return Some(Err(format!(
-                        "Vault «{}» declined conversations from this vault",
-                        reg.vault_name
-                    )));
-                }
-                None => return None, // Primera vez: el WebView debe mostrar `askConfirm`
-                Some(true) => {}
-            }
-            let num = request.get("to").and_then(Value::as_u64)? as u32;
-            reg.conversations.iter().find(|c| c.number == num)?.clone()
+    /// Resuelve destino + encola turno en una conversación con `session_id` ya activo,
+    /// o arranca una conversación nueva en background si `session_starter` está disponible.
+    fn dispatch_authorized_send(&self, request: Value) -> Result<Value, String> {
+        // 1. Buscar si ya hay conversación viva (por número o por hilo guardado)
+        let existing = {
+            let reg = self.registry.lock().map_err(|e| e.to_string())?;
+            let fresh = request.get("fresh").and_then(Value::as_bool).unwrap_or(false);
+            let target = if let Some(num) = request.get("to").and_then(Value::as_u64) {
+                reg.conversations
+                    .iter()
+                    .find(|c| c.number == num as u32)
+                    .cloned()
+            } else if !fresh {
+                let from_path = request["from"].get("path").and_then(Value::as_str).unwrap_or("");
+                let from_conv = request["from"].get("convId").and_then(Value::as_str).unwrap_or("");
+                let thread_key = format!("{from_path}|{from_conv}");
+                reg.peer_threads
+                    .get(&thread_key)
+                    .and_then(|cid| reg.conversations.iter().find(|c| c.id == *cid))
+                    .cloned()
+            } else {
+                None
+            };
+            target.and_then(|c| c.session_id.clone().map(|sid| (c, sid)))
         };
 
-        let session_id = target.session_id.clone()?;
+        if let Some((target, session_id)) = existing {
+            return self.enqueue_on_session("send", target, session_id, &request);
+        }
+
+        // 2. Si no hay sesión activa y el destino pedía un número específico que no existe -> error
+        if let Some(num) = request.get("to").and_then(Value::as_u64) {
+            return Err(format!("Conversation #{num} is not open"));
+        }
+
+        // 3. Crear nueva conversación + sesión ACP en segundo plano sin bloquear el HTTP `/peer`
+        let has_starter = self.session_starter.lock().ok().is_some_and(|g| g.is_some());
+        if !has_starter {
+            // Fallback al WebView (Fase 1)
+            self.push_ui_event(request);
+            return Ok(json!({ "status": "queued", "to": "" }));
+        }
+
+        let (vault_name, number) = {
+            let reg = self.registry.lock().map_err(|e| e.to_string())?;
+            (reg.vault_name.clone(), reg.next_number())
+        };
+        let to_label = if vault_name.is_empty() {
+            format!("#{number}")
+        } else {
+            format!("{vault_name}#{number}")
+        };
+        let hub = self.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(err) = hub.start_background_conversation_and_send(request.clone()).await {
+                let (vname, vpath) = hub
+                    .registry
+                    .lock()
+                    .ok()
+                    .map(|r| (r.vault_name.clone(), r.vault_path.clone()))
+                    .unwrap_or_default();
+                notify_remote_error(&vname, &vpath, &request, &err);
+            }
+        });
+        Ok(json!({ "status": "queued", "to": to_label }))
+    }
+
+    async fn start_background_conversation_and_send(&self, request: Value) -> Result<(), String> {
+        let starter = self
+            .session_starter
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .ok_or("Session starter not available")?;
+        let (agent_id, agent_name, cwd, vault_name, number) = {
+            let reg = self.registry.lock().map_err(|e| e.to_string())?;
+            let agent_id = reg
+                .default_agent_id
+                .clone()
+                .ok_or("No default agent configured in target vault")?;
+            let agent_name = reg
+                .default_agent_name
+                .clone()
+                .unwrap_or_else(|| agent_id.clone());
+            if reg.vault_path.is_empty() {
+                return Err("Target vault has no active path".into());
+            }
+            (
+                agent_id,
+                agent_name,
+                reg.vault_path.clone(),
+                reg.vault_name.clone(),
+                reg.next_number(),
+            )
+        };
+
+        let conv_id = format!(
+            "peer-{}-{}",
+            std::process::id(),
+            self.next_id.fetch_add(1, Ordering::Relaxed)
+        );
+        let session = starter(agent_id.clone(), cwd.clone(), conv_id.clone()).await?;
+        let handle = format!("#{number}");
+        let from = &request["from"];
+        let from_vault = from.get("vault").and_then(Value::as_str).unwrap_or("");
+        let from_handle = from.get("handle").and_then(Value::as_str).unwrap_or("");
+        let from_title = from.get("title").and_then(Value::as_str).unwrap_or("");
+        let from_path = from.get("path").and_then(Value::as_str).unwrap_or("");
+        let from_conv_id = from.get("convId").and_then(Value::as_str).unwrap_or("");
+
+        let new_conv = RegisteredConversation {
+            id: conv_id.clone(),
+            number,
+            handle: handle.clone(),
+            agent_id: agent_id.clone(),
+            agent: agent_name,
+            model: session.config.current_model.clone(),
+            title: if from_title.is_empty() {
+                format!("{from_vault}{from_handle}")
+            } else {
+                from_title.to_string()
+            },
+            status: "ready".into(),
+            session_id: Some(session.id.clone()),
+            incoming_from: Some(format!("{from_vault}{from_handle}")),
+        };
+
+        // Registrar conversación e hilo en memoria + disco (sin mantener lock durante I/O)
+        let thread_key = format!("{from_path}|{from_conv_id}");
+        if let Ok(mut reg) = self.registry.lock() {
+            reg.conversations.push(new_conv.clone());
+            if !from_path.is_empty() && !from_conv_id.is_empty() {
+                reg.peer_threads.insert(thread_key.clone(), conv_id.clone());
+            }
+        }
+        if !from_path.is_empty() && !from_conv_id.is_empty() {
+            let vp = Path::new(&cwd);
+            let mut access = read_vault_access(vp);
+            access.peer_threads.insert(thread_key, conv_id.clone());
+            write_vault_access(vp, &access);
+        }
+
+        // Encolar evento UI idempotente para que el WebView adopte la conversación ya viva
+        self.push_ui_event(json!({
+            "uiAction": "attach_conversation",
+            "convId": conv_id,
+            "number": number,
+            "agentId": agent_id,
+            "session": session,
+            "incoming": {
+                "vault": from_vault,
+                "handle": from_handle,
+                "title": from_title,
+            },
+            "from": from,
+            "message": request.get("message").and_then(Value::as_str).unwrap_or(""),
+            "vaultName": vault_name,
+        }));
+
+        // Despachar el turno directamente al runner en segundo plano
+        let sid = new_conv.session_id.clone().unwrap_or_default();
+        self.enqueue_on_session_without_ui("send", new_conv, sid, &request)?;
+        Ok(())
+    }
+
+    fn enqueue_on_session(
+        &self,
+        action: &str,
+        target: RegisteredConversation,
+        session_id: String,
+        request: &Value,
+    ) -> Result<Value, String> {
+        let res = self.enqueue_on_session_without_ui(action, target, session_id, request)?;
+        let mut ui_notice = request.clone();
+        if let Some(obj) = ui_notice.as_object_mut() {
+            obj.insert("handledInBackend".into(), json!(true));
+        }
+        self.push_ui_event(ui_notice);
+        Ok(res)
+    }
+
+    fn enqueue_on_session_without_ui(
+        &self,
+        action: &str,
+        target: RegisteredConversation,
+        session_id: String,
+        request: &Value,
+    ) -> Result<Value, String> {
         let expects_reply = action == "send"
             && request
                 .get("expectsReply")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-        let reply_to = if expects_reply {
-            let from = &request["from"];
-            let remote_path = from.get("path").and_then(Value::as_str).map(str::to_string)?;
-            let remote_conv_id = from
-                .get("convId")
-                .and_then(Value::as_str)
-                .map(str::to_string)?;
-            let hops = request.get("hops").and_then(Value::as_u64).unwrap_or(1) as u32;
-            Some(RemoteReplyTarget {
-                remote_path,
-                remote_conv_id,
-                from_handle: target.handle.clone(),
-                from_agent: target.agent.clone(),
-                from_title: target.title.clone(),
-                from_vault: reg.vault_name.clone(),
-                from_path: reg.vault_path.clone(),
-                hops,
-            })
-        } else {
-            None
-        };
 
-        let turn = BackendPeerTurn {
-            prompt: format_peer_prompt(request, expects_reply),
-            reply_to,
-        };
-        let is_busy = target.status == "busy" || reg.running_workers.contains(&session_id);
-        reg.pending_turns
-            .entry(session_id.clone())
-            .or_default()
-            .push_back(turn);
+        let (should_spawn, is_busy, to_label) = {
+            let mut reg = self.registry.lock().map_err(|e| e.to_string())?;
+            let reply_to = if expects_reply {
+                let from = &request["from"];
+                let remote_path = from
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                let remote_conv_id = from
+                    .get("convId")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                let hops = request.get("hops").and_then(Value::as_u64).unwrap_or(1) as u32;
+                match (remote_path, remote_conv_id) {
+                    (Some(rp), Some(rc)) => Some(RemoteReplyTarget {
+                        remote_path: rp,
+                        remote_conv_id: rc,
+                        from_handle: target.handle.clone(),
+                        from_agent: target.agent.clone(),
+                        from_title: target.title.clone(),
+                        from_vault: reg.vault_name.clone(),
+                        from_path: reg.vault_path.clone(),
+                        hops,
+                    }),
+                    _ => None,
+                }
+            } else {
+                None
+            };
 
-        let should_spawn = !is_busy && reg.running_workers.insert(session_id.clone());
-        let to_label = if reg.vault_name.is_empty() {
-            target.handle.clone()
-        } else {
-            format!("{}{}", reg.vault_name, target.handle)
+            let turn = BackendPeerTurn {
+                prompt: format_peer_prompt(request, expects_reply),
+                reply_to,
+            };
+            let is_busy = target.status == "busy" || reg.running_workers.contains(&session_id);
+            reg.pending_turns
+                .entry(session_id.clone())
+                .or_default()
+                .push_back(turn);
+            let should_spawn = !is_busy && reg.running_workers.insert(session_id.clone());
+            let to_label = if reg.vault_name.is_empty() {
+                target.handle.clone()
+            } else {
+                format!("{}{}", reg.vault_name, target.handle)
+            };
+            (should_spawn, is_busy, to_label)
         };
-        drop(reg);
 
         if should_spawn {
             self.spawn_session_worker(session_id);
         }
 
-        // Avisar al WebView solo para pintar la burbuja en el chat (sin volver a enviar el prompt)
-        let mut ui_notice = request.clone();
-        if let Some(obj) = ui_notice.as_object_mut() {
-            obj.insert("handledInBackend".into(), json!(true));
-        }
-        if let Ok(mut q) = self.inbox.lock() {
-            q.push_back(ui_notice);
-        }
-        if let Ok(guard) = self.app_handle.lock()
-            && let Some(ref handle) = *guard
-        {
-            let _ = handle.emit("mcp://peer-inbox", json!({}));
-        }
-
         let status = if is_busy { "queued" } else { "delivered" };
-        Some(Ok(if action == "send" {
+        Ok(if action == "send" {
             json!({ "status": status, "to": to_label })
         } else {
             json!({ "status": status })
-        }))
+        })
+    }
+
+    /// Intenta despachar `send`/`deliver` directamente en Rust contra `AgentRunnerImpl`.
+    fn try_dispatch_in_backend(&self, action: &str, request: &Value) -> Option<Result<Value, String>> {
+        let has_runner = self.runner.lock().ok().is_some_and(|g| g.is_some());
+        if !has_runner {
+            return None;
+        }
+        let synced = self.registry.lock().ok().is_some_and(|r| r.synced);
+        if !synced {
+            return None;
+        }
+
+        if action == "deliver" {
+            let conv_id = request.get("to").and_then(Value::as_str)?;
+            let found = {
+                let reg = self.registry.lock().ok()?;
+                reg.conversations
+                    .iter()
+                    .find(|c| c.id == conv_id)
+                    .and_then(|c| c.session_id.clone().map(|sid| (c.clone(), sid)))
+            }?;
+            return Some(self.enqueue_on_session("deliver", found.0, found.1, request));
+        }
+
+        // `send`: verificar permiso peer en `.synapse/vault-access.json` / memoria
+        let from_path = request
+            .get("from")
+            .and_then(|f| f.get("path"))
+            .and_then(Value::as_str)?;
+        let from_vault = request
+            .get("from")
+            .and_then(|f| f.get("vault"))
+            .and_then(Value::as_str)
+            .unwrap_or(from_path);
+        let (perm, vault_name, vault_path) = {
+            let reg = self.registry.lock().ok()?;
+            (
+                reg.accepted_vaults.get(from_path).copied(),
+                reg.vault_name.clone(),
+                reg.vault_path.clone(),
+            )
+        };
+
+        match perm {
+            Some(false) => Some(Err(format!(
+                "Vault «{vault_name}» declined conversations from this vault"
+            ))),
+            Some(true) => Some(self.dispatch_authorized_send(request.clone())),
+            None => {
+                // Primera vez: responder 200 OK al instante y pedir confirmación en segundo plano
+                let prompter = self.prompter.lock().ok().and_then(|g| g.clone())?;
+                let hub = self.clone();
+                let req_owned = request.clone();
+                let from_path_owned = from_path.to_string();
+                let from_vault_owned = from_vault.to_string();
+                let vault_name_owned = vault_name.clone();
+                let vault_path_owned = vault_path.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let allowed = prompter
+                        .confirm(
+                            "Incoming conversation from another vault",
+                            &format!(
+                                "An agent from «{from_vault_owned}» wants to send messages to «{vault_name_owned}». Allow?"
+                            ),
+                        )
+                        .unwrap_or(false);
+                    if !vault_path_owned.is_empty() {
+                        let vp = Path::new(&vault_path_owned);
+                        let mut access = read_vault_access(vp);
+                        access.peer.insert(from_path_owned.clone(), allowed);
+                        write_vault_access(vp, &access);
+                    }
+                    if let Ok(mut reg) = hub.registry.lock() {
+                        reg.accepted_vaults.insert(from_path_owned, allowed);
+                    }
+                    if allowed {
+                        if let Err(e) = hub.dispatch_authorized_send(req_owned.clone()) {
+                            notify_remote_error(&vault_name_owned, &vault_path_owned, &req_owned, &e);
+                        }
+                    } else {
+                        notify_remote_error(
+                            &vault_name_owned,
+                            &vault_path_owned,
+                            &req_owned,
+                            &format!("Vault «{vault_name_owned}» declined conversations"),
+                        );
+                    }
+                });
+                let to_suffix = request
+                    .get("to")
+                    .and_then(Value::as_u64)
+                    .map(|n| format!("#{n}"))
+                    .unwrap_or_default();
+                let to_label = if vault_name.is_empty() {
+                    to_suffix
+                } else {
+                    format!("{vault_name}{to_suffix}")
+                };
+                Some(Ok(json!({ "status": "queued", "to": to_label })))
+            }
+        }
     }
 
     /// Ejecuta en segundo plano los turnos peer pendientes de `session_id` y envía respuestas remotas.
@@ -522,40 +956,30 @@ impl ConversationHub for WebviewConversationHubImpl {
 
     fn peer(&self, request: Value) -> Result<Value, String> {
         let action = request.get("action").and_then(Value::as_str).unwrap_or("");
-        // `ping`: basta con que el proceso de la instancia esté vivo; no hace falta despertar el WebView
         if action == "ping" {
             return Ok(json!([]));
         }
-        // `list`: si Rust ya tiene la instantánea de conversaciones, responde al instante sin WebView
         if action == "list"
             && let Ok(reg) = self.registry.lock()
             && reg.synced
         {
             return Ok(reg.summaries_json());
         }
-        // `send` y `deliver`: intentar ejecución 100% en segundo plano en Rust si la sesión está activa;
-        // si requiere WebView (permiso nuevo o abrir conversación), encolar en `inbox` con ACK inmediato.
         if action == "send" || action == "deliver" {
             if let Some(res) = self.try_dispatch_in_backend(action, &request) {
                 return res;
             }
             let is_send = action == "send";
-            let handle = self
-                .app_handle
-                .lock()
-                .ok()
-                .and_then(|h| h.clone())
-                .ok_or("Synapse window is not available")?;
+            let has_handle = self.app_handle.lock().ok().is_some_and(|h| h.is_some());
+            if !has_handle {
+                return Err("Synapse window is not available".into());
+            }
             let to_suffix = request
                 .get("to")
                 .and_then(Value::as_u64)
                 .map(|n| format!("#{n}"))
                 .unwrap_or_default();
-            self.inbox
-                .lock()
-                .map_err(|e| e.to_string())?
-                .push_back(request);
-            let _ = handle.emit("mcp://peer-inbox", json!({}));
+            self.push_ui_event(request);
             return Ok(if is_send {
                 json!({ "status": "queued", "to": to_suffix })
             } else {
@@ -582,7 +1006,9 @@ mod tests {
         let hub = WebviewConversationHubImpl::new(Arc::new(Mutex::new(None)));
         hub.sync_peer_state(PeerSyncSnapshot {
             vault_name: Some("MisNotas".into()),
-            vault_path: Some("/vaults/MisNotas".into()),
+            vault_path: None,
+            default_agent_id: None,
+            default_agent_name: None,
             conversations: vec![RegisteredConversation {
                 id: "conv-3".into(),
                 number: 3,
@@ -621,7 +1047,9 @@ mod tests {
         hub.attach_runner(AgentRunnerImpl::new(Arc::new(|_, _| {})));
         hub.sync_peer_state(PeerSyncSnapshot {
             vault_name: Some("MisNotas".into()),
-            vault_path: Some("/vaults/MisNotas".into()),
+            vault_path: None,
+            default_agent_id: None,
+            default_agent_name: None,
             conversations: vec![RegisteredConversation {
                 id: "conv-3".into(),
                 number: 3,
@@ -648,6 +1076,41 @@ mod tests {
     }
 
     #[test]
+    fn permisos_peer_se_fusionan_y_olvidan_en_vault_access_json() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault_path = tmp.path().to_string_lossy().into_owned();
+        let hub = WebviewConversationHubImpl::new(Arc::new(Mutex::new(None)));
+        hub.sync_peer_state(PeerSyncSnapshot {
+            vault_name: Some("MisNotas".into()),
+            vault_path: Some(vault_path.clone()),
+            default_agent_id: None,
+            default_agent_name: None,
+            conversations: vec![],
+            accepted_vaults: HashMap::from([("/vaults/BCP-MAINFRAME".into(), true)]),
+        });
+        let decisions = hub.peer_decisions();
+        assert_eq!(decisions.len(), 1);
+        assert_eq!(decisions[0].vault, "BCP-MAINFRAME");
+        assert!(decisions[0].allowed);
+        assert!(tmp.path().join(".synapse/vault-access.json").exists());
+
+        hub.forget_peer_decision("/vaults/BCP-MAINFRAME");
+        assert!(hub.peer_decisions().is_empty());
+        assert!(read_vault_access(tmp.path()).peer.is_empty());
+    }
+
+    #[test]
+    fn push_ui_event_asigna_event_ids_monotonicos() {
+        let hub = WebviewConversationHubImpl::new(Arc::new(Mutex::new(None)));
+        hub.push_ui_event(json!({"action": "send"}));
+        hub.push_ui_event(json!({"action": "deliver"}));
+        let drained = hub.drain_peer_inbox();
+        assert_eq!(drained.len(), 2);
+        assert_eq!(drained[0]["eventId"], 1);
+        assert_eq!(drained[1]["eventId"], 2);
+    }
+
+    #[test]
     fn stream_acumula_texto_de_turno_activo_en_rust() {
         let hub = WebviewConversationHubImpl::new(Arc::new(Mutex::new(None)));
         hub.registry
@@ -664,26 +1127,13 @@ mod tests {
             &json!({"sessionId": "sess-3", "kind": "message", "text": "mundo"}),
         );
         assert_eq!(
-            hub.registry.lock().unwrap().active_output.get("sess-3").map(String::as_str),
+            hub.registry
+                .lock()
+                .unwrap()
+                .active_output
+                .get("sess-3")
+                .map(String::as_str),
             Some("Hola mundo")
         );
-    }
-
-    #[test]
-    fn drain_devuelve_mensajes_en_orden_fifo_y_vacia_el_buzon() {
-        let hub = WebviewConversationHubImpl::new(Arc::new(Mutex::new(None)));
-        hub.inbox
-            .lock()
-            .unwrap()
-            .push_back(json!({"action": "send", "id": 1}));
-        hub.inbox
-            .lock()
-            .unwrap()
-            .push_back(json!({"action": "deliver", "id": 2}));
-        let drained = hub.drain_peer_inbox();
-        assert_eq!(drained.len(), 2);
-        assert_eq!(drained[0]["id"], 1);
-        assert_eq!(drained[1]["id"], 2);
-        assert!(hub.drain_peer_inbox().is_empty());
     }
 }

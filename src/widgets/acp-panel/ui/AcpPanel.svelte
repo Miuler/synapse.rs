@@ -699,6 +699,8 @@
   .acp-select {
     flex: 1;
     min-width: 0;
+    max-width: 190px;
+    margin-right: auto;
     font: inherit;
     font-size: 12px;
     padding: 3px 6px;
