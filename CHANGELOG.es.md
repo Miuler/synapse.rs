@@ -15,6 +15,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - MCP (`write_note`, `patch_note`): añadido soporte del parámetro `vault` para escribir en otra bóveda con un permiso de escritura separado en `.synapse/vault-access.json` y confirmación del usuario la primera vez.
 - Indexación: añadidas las extensiones `cpy` (copybooks COBOL) y `asm` (ensamblador) a `supported_files.code` por defecto para que se indexen en Tantivy y puedan buscarse con `full_text_search`.
 
+### Cambiado
+
+- Breadcrumb: reordenado el menú contextual del archivo para coincidir con el explorador de bóveda (abrir/externo, copiar rutas, acciones de Git y renombrar al final).
+
 ### Corregido
 
 - MCP (`full_text_search`): acortada la descripción de la herramienta por debajo de 1024 caracteres para que clientes MCP con límites estrictos de descripción no descarten `full_text_search` del catálogo.
