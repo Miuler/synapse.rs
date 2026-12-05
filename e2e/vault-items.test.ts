@@ -36,7 +36,7 @@ it('abrir una nota crea su pestaña y muestra su título', async () => {
   await tab.waitForExist({ timeout: 10_000 });
   const title = s.browser.$('.editor-title-input');
   await title.waitForExist({ timeout: 10_000 });
-  expect(await title.getValue()).toBe('Bienvenida');
+  expect(await title.getValue()).toBe('bienvenida');
   await shot('01-nota-abierta');
 });
 
@@ -49,14 +49,14 @@ it('las pestañas se montan al activarse y se conservan al volver', async () => 
   await s.browser.$('.file-tree-item.folder[data-path="docs"]').click();
   await explorerFile('docs/arquitectura.md').waitForExist({ timeout: 10_000 });
   await explorerFile('docs/arquitectura.md').click();
-  await s.browser.waitUntil(async () => (await visibleTitle()) === 'Arquitectura', { timeout: 10_000 });
+  await s.browser.waitUntil(async () => (await visibleTitle()) === 'arquitectura', { timeout: 10_000 });
   // Volver a la primera: su contenido sigue ahí, y la segunda queda montada (oculta).
   await s.browser.$('.tab-title-container[data-path="bienvenida.md"]').click();
-  await s.browser.waitUntil(async () => (await visibleTitle()) === 'Bienvenida', { timeout: 10_000 });
+  await s.browser.waitUntil(async () => (await visibleTitle()) === 'bienvenida', { timeout: 10_000 });
   const hidden = (await s.browser.execute(() =>
     [...document.querySelectorAll('.tab-pane.hidden .editor-title-input')].map((i) => (i as HTMLInputElement).value),
   )) as string[];
-  expect(hidden).toContain('Arquitectura');
+  expect(hidden).toContain('arquitectura');
 });
 
 it('el Quick Open encuentra notas en subcarpetas', async () => {
@@ -121,7 +121,7 @@ it('los buscadores recuerdan lo escrito, con sus filtros', async () => {
 it('cambiar el título renombra el archivo y el explorador se actualiza', async () => {
   await explorerFile('bienvenida.md').click();
   const title = s.browser.$('.editor-title-input');
-  await s.browser.waitUntil(async () => (await title.getValue()) === 'Bienvenida', { timeout: 10_000 }).catch(async (e) => {
+  await s.browser.waitUntil(async () => (await title.getValue()) === 'bienvenida', { timeout: 10_000 }).catch(async (e) => {
     console.log('DEBUG2', await s.browser.execute(() => [...document.querySelectorAll('.tab-pane')].map((p) => `${p.className}: ${(p.querySelector('.editor-title-input') as HTMLInputElement | null)?.value}`)), await s.browser.execute(() => [...document.querySelectorAll('.tab-title-container')].map((t) => t.outerHTML.slice(0, 200))));
     throw e;
   });

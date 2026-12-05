@@ -2,7 +2,7 @@ import { vaultRepository } from '@shared/repositories';
 import { parseExcalidrawContent } from '@shared/obsidian-api';
 import { renderD2Svg, renderMermaidJsSvg, renderPlantUmlSvg } from '@shared/lib/diagrams';
 import { t } from '@shared/lib/i18n';
-import { isD2File, isDrawingFile, isMermaidFile, isPlantUmlFile } from '@entities/file-type';
+import { isD2File, isDrawingFile, isPlantUmlFile } from '@entities/file-type';
 import { appSettings } from '@entities/settings';
 
 export type DiagramExportFormat = 'png' | 'svg';
@@ -15,7 +15,8 @@ const DIAGRAM_EXTENSIONS = ['.excalidraw.excalidraw', '.excalidraw.json', '.exca
 
 /** Si el archivo es un diagrama que se puede exportar (Excalidraw, Mermaid, D2 o PlantUML). */
 export function isExportableDiagram(path: string): boolean {
-  return isDrawingFile(path) || isMermaidFile(path) || isD2File(path) || isPlantUmlFile(path);
+  const lower = path.toLowerCase().split('?')[0].split('#')[0];
+  return DIAGRAM_EXTENSIONS.some((e) => lower.endsWith(e));
 }
 
 /** Ruta de la exportación: junto al diagrama, con su nombre y la extensión del formato. */

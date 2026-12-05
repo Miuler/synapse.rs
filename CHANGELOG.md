@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Explorer: restricted `isExportableDiagram` to actual diagram extensions (`.excalidraw*`, `.mmd`, `.mermaid`, `.d2`, `.puml`, `.plantuml`) so plain `.svg` files do not offer diagram export.
 - MCP (`list_vaults`): canonicalize catalog paths and include newly created vaults so `is_this` always accurately identifies the current window's vault (`syna-ng5v`).
 - MCP (`full_text_search`): shortened tool description below 1,024 characters so MCP clients with strict schema description limits no longer drop `full_text_search` from their tool catalog.
 - Cross-instance agent messaging (`/peer`): moved peer permissions (`peer`, `peer_threads` in `.synapse/vault-access.json` with automatic migration from `localStorage`), async first-time confirmation via `UserPrompter`, background `#new` ACP session creation, conversation registry (`peer_sync_state`), idempotent UI inbox (`eventId`), and direct dispatch to `AgentRunnerImpl` with automatic reply delivery into Rust; `ping` and `list` respond directly from Rust, and socket timeouts report clear error messages instead of `os error 11`.
