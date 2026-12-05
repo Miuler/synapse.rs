@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Vault ignore rules: added per-vault ignored files and folders configuration (`.synapse/ignore.json`) in **Settings → Files & indexing**, with a **Respect `.gitignore`** toggle, custom path/glob patterns, and an **Ignore** action in the vault explorer context menu that immediately hides items and excludes them from indexing and search.
 - Task boards: added GitHub Issues provider (`github`) supporting repository scopes (`owner/repo`), search, issue creation/editing, state changes (`open`/`closed`), comments, and token resolution via connection keyring, 1Password (`op://`), or `GITHUB_TOKEN`.
 - Task boards: added clickable child issue links with a completion progress bar in the task detail dialog, days-in-state (aging) badge on Kanban cards, column WIP limits (`wipLimit`) with exceeded indicator, and one-click quick filters (Unassigned, Overdue, Recent) in the board toolbar.
 - Git: added local branch renaming from both the branch manager dialog (inline rename) and the Git repository log context menu.

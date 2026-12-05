@@ -5,7 +5,7 @@
   import type { VaultItem } from '@entities/vault-item';
   import { vaultApi, vaultItemStore } from '@entities/vault-item';
   import { settingsApi, appSettings } from '@entities/settings';
-  import { systemApi } from '@shared/api';
+  import { systemApi, vaultIgnoreApi } from '@shared/api';
   import type { GitFileStatusKind } from '@shared/repositories';
   import { ContextMenu } from 'bits-ui';
   import { gitDialogState, gitApi, repoOf, repoLabel, parseGitStatusInfo, GitStatusBadge, type NormalizedGitStatus, type GitCommitFileItem } from '@entities/git';
@@ -16,7 +16,7 @@
   import { createCanonicalExcalidrawContent } from '@shared/obsidian-api';
   import { boardFolder } from '@shared/lib/board-protection';
   import { t } from '@shared/lib/i18n';
-  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut } from 'lucide-svelte';
+  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, EyeOff, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut } from 'lucide-svelte';
   import VaultDeleteDialog, { type ItemToDelete } from './VaultDeleteDialog.svelte';
   import VaultRestoreDialog from './VaultRestoreDialog.svelte';
   import { measured } from '@shared/lib/perf-probe';
@@ -1131,6 +1131,37 @@
 
   // Estado del menú contextual con bits-ui
   let isContextMenuOpen = $state(false);
+  $effect(() => {
+    const onIgnoreChanged = () => {
+      void onReloadItems?.();
+    };
+    window.addEventListener('synapse:vault-ignore-changed', onIgnoreChanged);
+    return () => window.removeEventListener('synapse:vault-ignore-changed', onIgnoreChanged);
+  });
+
+  async function handleIgnoreSelected() {
+    const targets: Array<{ relativePath: string; isFolder: boolean }> =
+      selectedNodes.length > 0 && (!contextMenuNode || selectedPaths.includes(contextMenuNode.relativePath))
+        ? selectedNodes.map((n) => ({ relativePath: n.relativePath, isFolder: n.isFolder }))
+        : contextMenuNode
+          ? [{ relativePath: contextMenuNode.relativePath, isFolder: contextMenuNode.isFolder }]
+          : [];
+    if (targets.length === 0) return;
+    try {
+      for (const target of targets) {
+        const pattern = target.isFolder
+          ? `${target.relativePath.replace(/\/+$/, '')}/`
+          : target.relativePath;
+        await vaultIgnoreApi.addPattern(pattern);
+      }
+      selectedPaths = [];
+      contextMenuNode = null;
+      await onReloadItems?.();
+    } catch (err) {
+      console.error('Error al ignorar elementos:', err);
+    }
+  }
+
   let contextMenuNode = $state<VaultTreeNode | null>(null);
 
   let hasConcreteSelection = $derived(
@@ -2973,6 +3004,16 @@
 
         {#if (selectedPaths.length > 0 && selectedPaths[0] !== "") || contextMenuNode}
           <ContextMenu.Separator class="context-menu-divider" />
+
+          {#if !isStandalone}
+            <ContextMenu.Item
+              class="context-menu-item"
+              onSelect={handleIgnoreSelected}
+            >
+              <EyeOff class="context-menu-item-icon" />
+              <span>{selectedPaths.length > 1 ? t('explorer.menu.ignoreMultiple', { count: selectedPaths.length }) : t('explorer.menu.ignore')}</span>
+            </ContextMenu.Item>
+          {/if}
 
           {#if contextMenuNode && selectedPaths.length <= 1}
             <ContextMenu.Item

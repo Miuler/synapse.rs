@@ -24,6 +24,7 @@
   import { appUpdates } from '@features/app-updates';
   import { gitBinary } from '@entities/git';
   import { ConnectionsSettings } from '@features/board-editor';
+  import { vaultIgnoreApi, type VaultIgnoreConfig } from '@shared/api';
 
   // Bóvedas aceptadas o rechazadas por esta (se leen al abrir Ajustes)
   let peerDecisions = $state(agentStore.peers.decisions());
@@ -42,7 +43,7 @@
     { centeredX: true, centeredY: false, maxHeightMargin: 96 },
   );
 
-  type Section = 'appearance' | 'editor' | 'diagrams' | 'agents' | 'git' | 'azure' | 'updates' | 'shortcuts';
+  type Section = 'appearance' | 'editor' | 'files' | 'diagrams' | 'agents' | 'git' | 'azure' | 'updates' | 'shortcuts';
 
   interface Props {
     open?: boolean;
@@ -54,6 +55,7 @@
   const sections: { id: Section; label: string }[] = [
     { id: 'appearance', get label() { return t('settings.sections.appearance'); } },
     { id: 'editor', get label() { return t('settings.sections.editor'); } },
+    { id: 'files', get label() { return t('settings.sections.files'); } },
     { id: 'diagrams', get label() { return t('settings.sections.diagrams'); } },
     { id: 'agents', get label() { return t('settings.sections.agents'); } },
     { id: 'git', get label() { return t('settings.sections.git'); } },
@@ -61,6 +63,49 @@
     { id: 'updates', get label() { return t('settings.sections.updates'); } },
     { id: 'shortcuts', get label() { return t('settings.sections.shortcuts'); } },
   ];
+
+  // Archivos ignorados por bóveda
+  let vaultIgnore = $state<VaultIgnoreConfig>({ patterns: [], respectGitignore: false });
+  let newIgnorePattern = $state('');
+
+  async function loadVaultIgnore() {
+    try {
+      vaultIgnore = await vaultIgnoreApi.getConfig();
+    } catch {
+      vaultIgnore = { patterns: [], respectGitignore: false };
+    }
+  }
+
+  async function persistVaultIgnore(next: VaultIgnoreConfig) {
+    try {
+      vaultIgnore = await vaultIgnoreApi.saveConfig(next);
+      window.dispatchEvent(new CustomEvent('synapse:vault-ignore-changed'));
+    } catch (e) {
+      console.error('Error al guardar configuración de ignorados:', e);
+    }
+  }
+
+  async function handleToggleRespectGitignore(checked: boolean) {
+    await persistVaultIgnore({ ...vaultIgnore, respectGitignore: checked });
+  }
+
+  async function handleAddIgnorePattern() {
+    const trimmed = newIgnorePattern.trim();
+    if (!trimmed) return;
+    newIgnorePattern = '';
+    if (vaultIgnore.patterns.includes(trimmed)) return;
+    await persistVaultIgnore({
+      ...vaultIgnore,
+      patterns: [...vaultIgnore.patterns, trimmed],
+    });
+  }
+
+  async function handleRemoveIgnorePattern(pattern: string) {
+    await persistVaultIgnore({
+      ...vaultIgnore,
+      patterns: vaultIgnore.patterns.filter((p) => p !== pattern),
+    });
+  }
 
   // Agentes de IA: catálogo verificado y personalizados
   let installing = $state<string | null>(null);
@@ -70,6 +115,7 @@
   $effect(() => {
     if (open && section === 'agents') agentStore.refresh();
     if (open && section === 'git') void gitBinary.load();
+    if (open && section === 'files') void loadVaultIgnore();
   });
 
   async function installAgent(id: string) {
@@ -432,6 +478,66 @@
               <option value="hidden">{t('settings.editor.propertiesHidden')}</option>
             </select>
           </label>
+        {:else if section === 'files'}
+          <h3>{t('settings.sections.files')}</h3>
+          <p class="section-desc">{t('settings.files.desc')}</p>
+
+          <label class="row">
+            <span class="row-label">
+              {t('settings.files.respectGitignore')}
+              <span class="row-hint">{t('settings.files.respectGitignoreDesc')}</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={vaultIgnore.respectGitignore}
+              onchange={(e) => handleToggleRespectGitignore(e.currentTarget.checked)}
+            />
+          </label>
+
+          <h4 class="subsection">{t('settings.files.patternsHeading')}</h4>
+          <div class="ignore-add-row">
+            <input
+              type="text"
+              class="ignore-input"
+              bind:value={newIgnorePattern}
+              placeholder={t('settings.files.patternPlaceholder')}
+              onkeydown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleAddIgnorePattern();
+                }
+              }}
+            />
+            <button
+              type="button"
+              class="ignore-add-btn"
+              onclick={() => void handleAddIgnorePattern()}
+              disabled={!newIgnorePattern.trim()}
+            >
+              {t('settings.files.add')}
+            </button>
+          </div>
+
+          {#if vaultIgnore.patterns.length === 0}
+            <p class="ignore-empty">{t('settings.files.empty')}</p>
+          {:else}
+            <ul class="ignore-list">
+              {#each vaultIgnore.patterns as pattern (pattern)}
+                <li class="ignore-item">
+                  <code class="ignore-pattern">{pattern}</code>
+                  <button
+                    type="button"
+                    class="ignore-remove-btn"
+                    onclick={() => void handleRemoveIgnorePattern(pattern)}
+                    aria-label={t('settings.files.removeAria', { pattern })}
+                    title={t('settings.files.removeAria', { pattern })}
+                  >
+                    ×
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {:else if section === 'diagrams'}
           <h3>{t('settings.sections.diagrams')}</h3>
           <label class="row">
@@ -1083,5 +1189,83 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+  .ignore-add-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .ignore-input {
+    flex: 1;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-primary);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: var(--code-font, monospace);
+  }
+
+  .ignore-add-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border-primary);
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .ignore-add-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .ignore-empty {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin: 4px 0;
+  }
+
+  .ignore-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ignore-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+  }
+
+  .ignore-pattern {
+    font-size: 12.5px;
+    color: var(--text-primary);
+    font-family: var(--code-font, monospace);
+  }
+
+  .ignore-remove-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .ignore-remove-btn:hover {
+    color: var(--text-primary);
+    background: var(--hover-bg, rgba(128, 128, 128, 0.15));
   }
 </style>
