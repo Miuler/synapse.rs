@@ -3010,37 +3010,41 @@
     return moved;
   }
 
-  async function handleTitleInputChange(vaultItem: VaultItem, newTitle: string) {
+  async function handleTitleInputChange(vaultItem: VaultItem, newTitle: string, inputEl?: HTMLInputElement) {
     const tabPath = vaultItem.relative_path;
+    const fileName = tabPath.split(/[\\/]/).pop() || tabPath;
+    const extMatch = fileName.match(/\.([a-zA-Z0-9]+)$/);
+    const ext = extMatch ? extMatch[1] : 'md';
+    const currentStem = fileName.replace(/\.[a-zA-Z0-9]+$/, '');
     const cleanTitle = newTitle.trim();
-    if (!cleanTitle) return;
+    if (!cleanTitle || cleanTitle === currentStem) {
+      if (inputEl) inputEl.value = currentStem;
+      return;
+    }
+
+    // Si es un archivo Markdown en modo bóveda, renombrar el archivo en disco
+    if (isMarkdownFile(tabPath) && !isStandaloneMode) {
+      try {
+        const newFileName = `${cleanTitle}.${ext}`;
+        const renamedPath = await handleRenameItem(tabPath, newFileName);
+        if (renamedPath === tabPath) {
+          if (inputEl) inputEl.value = currentStem;
+          return;
+        }
+        showWorkspaceToast(t('workspace.fileRenamed', { name: cleanTitle }));
+      } catch (err: unknown) {
+        if (inputEl) inputEl.value = currentStem;
+        const msg = err instanceof Error ? err.message : String(err);
+        showWorkspaceToast(t('explorer.errors.rename', { detail: msg }));
+      }
+      return;
+    }
 
     if (openedNotes[tabPath]) {
       openedNotes[tabPath].title = cleanTitle;
     }
     vaultItem.title = cleanTitle;
     vaultItemStore.patch(tabPath, { title: cleanTitle });
-
-    // Si es un archivo Markdown en modo bóveda, sincronizar renombrado de archivo y frontmatter
-    if (isMarkdownFile(tabPath) && !isStandaloneMode) {
-      const fileName = tabPath.split(/[\\/]/).pop() || tabPath;
-      const extMatch = fileName.match(/\.([a-zA-Z0-9]+)$/);
-      const ext = extMatch ? extMatch[1] : 'md';
-      const currentStem = fileName.replace(/\.[a-zA-Z0-9]+$/, '');
-
-      if (cleanTitle !== currentStem) {
-        try {
-          const newFileName = `${cleanTitle}.${ext}`;
-          await handleRenameItem(tabPath, newFileName);
-          showWorkspaceToast(t('workspace.fileRenamed', { name: cleanTitle }));
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          showWorkspaceToast(t('explorer.errors.rename', { detail: msg }));
-        }
-        return;
-      }
-    }
-
     debouncedPersistVaultItemToRust(vaultItem);
   }
 
@@ -5153,9 +5157,10 @@
                     />
                   {/if}
                 {:else if isMarkdownFile(tabFile)}
+                  {@const fileStem = (tabPath.split(/[\\/]/).pop() || tabPath).replace(/\.[a-zA-Z0-9]+$/, '')}
                   <div class="editor-title-row synapse-note-title">
                   <!-- El campo toma el ancho de su texto para que la ruta de títulos quede a continuación -->
-                  <span class="editor-title-sizer" data-value={vaultItem.title || t('workspace.fileTitlePlaceholder')}>
+                  <span class="editor-title-sizer" data-value={fileStem || t('workspace.fileTitlePlaceholder')}>
                   <input
                     type="text"
                     size="1"
@@ -5165,14 +5170,14 @@
                       if (!paneEditing) outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath;
                     }}
                     title={paneEditing ? undefined : t('workspace.clickForOutlineTitle')}
-                    value={vaultItem.title}
+                    value={fileStem}
                     oninput={(e) => {
-                      // El store es inmutable: se actualiza reemplazando el elemento
-                      vaultItemStore.patch(vaultItem.relative_path, { title: (e.currentTarget as HTMLInputElement).value });
+                      const sizer = e.currentTarget.parentElement;
+                      if (sizer) sizer.dataset.value = e.currentTarget.value || t('workspace.fileTitlePlaceholder');
                     }}
                     onchange={(e) => {
                       const target = e.currentTarget as HTMLInputElement;
-                      handleTitleInputChange(vaultItem, target.value);
+                      handleTitleInputChange(vaultItem, target.value, target);
                     }}
                     onkeydown={(e) => {
                       if (e.key === 'Enter') {
