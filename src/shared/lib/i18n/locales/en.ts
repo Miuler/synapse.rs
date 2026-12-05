@@ -61,7 +61,7 @@ export const en = {
     openStandaloneFileSubtitle: 'Markdown, Mermaid, Excalidraw',
     cloneGit: 'Clone Git repository',
     shortcutsLink: 'Keyboard shortcuts',
-    mitLicense: 'MIT License',
+    license: 'GPL-3.0-or-later License',
     recentWorkspacesHeading: 'Recent vaults',
     recentWorkspacesSubtitle: 'Select a local vault to load the neural note graph.',
     searchPlaceholder: 'Search vault or path...',

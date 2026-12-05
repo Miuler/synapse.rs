@@ -584,7 +584,7 @@
           <button type="button" class="footer-link-btn" onclick={() => (isShortcutsOpen = true)}>
             {t('welcome.shortcutsLink')}
           </button>
-          <span class="footer-license">{t('welcome.mitLicense')}</span>
+          <span class="footer-license">{t('welcome.license')}</span>
         </div>
       </div>
     </aside>

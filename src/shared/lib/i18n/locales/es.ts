@@ -62,7 +62,7 @@ export const es: TranslationSchema = {
     openStandaloneFileSubtitle: 'Markdown, Mermaid, Excalidraw',
     cloneGit: 'Clonar repositorio Git',
     shortcutsLink: 'Atajos de teclado',
-    mitLicense: 'Licencia MIT',
+    license: 'Licencia GPL-3.0-or-later',
     recentWorkspacesHeading: 'Bóvedas recientes',
     recentWorkspacesSubtitle: 'Selecciona una bóveda local para cargar el grafo neuronal de notas.',
     searchPlaceholder: 'Buscar bóveda o ruta...',
