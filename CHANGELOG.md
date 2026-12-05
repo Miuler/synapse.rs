@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.12] - 2026-12-05
+
 ### Added
 
 - Text inputs: added global undo/redo (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y` / `Cmd+Z`, `Cmd+Shift+Z`) across `<input>` and `<textarea>` fields — including the AI agent prompt input — with typing grouping and reactive state synchronization.
@@ -1274,6 +1276,7 @@ No heavy dependencies need to be installed; just download and run:
 > [!NOTE]
 > This is an **Alpha** version. If you find any unexpected behavior or have suggestions, you are welcome to open an issue in the repository.
 
+[1.0.0-beta.12]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.12
 [1.0.0-beta.11]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.11
 [1.0.0-beta.10]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.10
 [1.0.0-beta.9]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.9

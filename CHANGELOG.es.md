@@ -9,6 +9,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+## [1.0.0-beta.12] - 2026-12-05
+
 ### Añadido
 
 - Cuadros de texto: añadido deshacer/rehacer global (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y` / `Cmd+Z`, `Cmd+Shift+Z`) en todos los campos `<input>` y `<textarea>` — incluida la entrada del agente de IA — con agrupación de tecleo y sincronización del estado reactivo.
@@ -1274,6 +1276,7 @@ No requieren instalación de dependencias pesadas; simplemente descarga y ejecut
 > [!NOTE]
 > Esta es una versión **Alpha**. Si encuentras algún comportamiento inesperado o tienes sugerencias, eres bienvenido a abrir un issue en el repositorio.
 
+[1.0.0-beta.12]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.12
 [1.0.0-beta.11]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.11
 [1.0.0-beta.10]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.10
 [1.0.0-beta.9]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.9
