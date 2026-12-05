@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Cuadros de texto: añadido deshacer/rehacer global (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y` / `Cmd+Z`, `Cmd+Shift+Z`) en todos los campos `<input>` y `<textarea>` — incluida la entrada del agente de IA — con agrupación de tecleo y sincronización del estado reactivo.
 - Reglas de ignorado por bóveda: añadida la configuración de archivos y carpetas ignorados por bóveda (`.synapse/ignore.json`) en **Configuración → Archivos e indexado**, con interruptor **Respetar `.gitignore`**, lista editable de rutas/patrones glob y la opción **Ignorar** en el menú contextual del explorador para ocultar elementos al instante y excluirlos del indexado y la búsqueda.
 - Tableros de tareas: añadido el proveedor de GitHub Issues (`github`) con soporte para repositorios (`owner/repo`), búsqueda, creación/edición de issues, cambio de estado (`open`/`closed`), comentarios y resolución de token mediante llavero de conexión, 1Password (`op://`) o `GITHUB_TOKEN`.
 - Tableros de tareas: enlaces clicables a los issues hijos con barra de progreso de completados en el diálogo de detalle, indicador de días en el estado actual (aging) en tarjetas Kanban, límites WIP por columna (`wipLimit`) con aviso visual al superarse y filtros rápidos en un clic (Sin asignar, Vencidos, Recientes) en la barra del tablero.
