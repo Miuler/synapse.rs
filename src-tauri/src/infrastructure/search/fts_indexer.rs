@@ -24,6 +24,8 @@ enum IndexerCmd {
     Change(IndexChange),
     FullSync,
     Rebuild,
+    Pause,
+    Resume,
     Shutdown,
 }
 
@@ -35,6 +37,8 @@ pub struct FtsIndexer {
     index: Arc<FullTextIndexImpl>,
     pending_count: Arc<AtomicUsize>,
     is_indexing: Arc<AtomicBool>,
+    cancel_token: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
     last_error: Arc<Mutex<Option<String>>>,
     current_file: Arc<Mutex<Option<String>>>,
     total_to_index: Arc<AtomicUsize>,
@@ -63,6 +67,8 @@ impl FtsIndexer {
 
         let pending_count = Arc::new(AtomicUsize::new(0));
         let is_indexing = Arc::new(AtomicBool::new(false));
+        let cancel_token = Arc::new(AtomicBool::new(false));
+        let paused = Arc::new(AtomicBool::new(false));
         let last_error = Arc::new(Mutex::new(None));
         let current_file = Arc::new(Mutex::new(None));
         let total_to_index = Arc::new(AtomicUsize::new(0));
@@ -76,6 +82,8 @@ impl FtsIndexer {
         let worker_index = Arc::clone(&index);
         let worker_pending = Arc::clone(&pending_count);
         let worker_is_indexing = Arc::clone(&is_indexing);
+        let worker_cancel_token = Arc::clone(&cancel_token);
+        let worker_paused = Arc::clone(&paused);
         let worker_last_error = Arc::clone(&last_error);
         let worker_current_file = Arc::clone(&current_file);
         let worker_total_to_index = Arc::clone(&total_to_index);
@@ -129,6 +137,7 @@ impl FtsIndexer {
                                      ft: &SupportedFileTypes,
                                      indexing: &IndexingConfig,
                                      idx: &FullTextIndexImpl,
+                                     cancel: &AtomicBool,
                                      err_lock: &Arc<Mutex<Option<String>>>,
                                      cur_f: &Arc<Mutex<Option<String>>>,
                                      tot_i: &Arc<AtomicUsize>,
@@ -136,6 +145,15 @@ impl FtsIndexer {
                                      rec_f: &Arc<Mutex<Vec<String>>>,
                                      notify_fn: &(dyn Fn() + Send + Sync)| {
                     if upserts.is_empty() && removes.is_empty() {
+                        return;
+                    }
+
+                    if cancel.load(Ordering::Acquire) {
+                        if let Err(e) = idx.flush_and_release_writer()
+                            && let Ok(mut l) = err_lock.lock()
+                        {
+                            *l = Some(format!("FTS flush error: {}", e));
+                        }
                         return;
                     }
 
@@ -165,7 +183,7 @@ impl FtsIndexer {
                     }
 
                     // 2. Procesar inserciones / modificaciones concurrentemente
-                    if !upserts.is_empty() {
+                    if !upserts.is_empty() && !cancel.load(Ordering::Acquire) {
                         let targets: Vec<String> = upserts.drain().collect();
                         let targets_len = targets.len();
                         tot_i.store(targets_len, Ordering::SeqCst);
@@ -175,6 +193,9 @@ impl FtsIndexer {
                         let docs: Vec<FullTextDocument> = targets
                             .into_par_iter()
                             .filter_map(|rel_str| {
+                                if cancel.load(Ordering::Acquire) {
+                                    return None;
+                                }
                                 let abs = vault.join(&rel_str);
                                 let meta = fs::metadata(&abs).ok()?;
                                 if !meta.is_file() {
@@ -249,8 +270,13 @@ impl FtsIndexer {
                                 }
                     }
 
-                    // 3. Commit unificado
-                    if let Err(e) = idx.commit()
+                    // 3. Commit unificado (si se pausó/canceló, persiste y libera el escritor)
+                    let commit_res = if cancel.load(Ordering::Acquire) {
+                        idx.flush_and_release_writer()
+                    } else {
+                        idx.commit()
+                    };
+                    if let Err(e) = commit_res
                         && let Ok(mut l) = err_lock.lock() {
                             *l = Some(format!("FTS commit error: {}", e));
                         }
@@ -288,6 +314,9 @@ impl FtsIndexer {
                             notify();
                         }
                         Ok(IndexerCmd::FullSync) => {
+                            if worker_paused.load(Ordering::Acquire) {
+                                continue;
+                            }
                             worker_is_indexing.store(true, Ordering::SeqCst);
                             notify();
                             perform_full_sync(
@@ -295,6 +324,7 @@ impl FtsIndexer {
                                 &worker_file_types,
                                 &worker_indexing,
                                 &worker_index,
+                                &worker_cancel_token,
                                 &worker_last_error,
                                 &worker_current_file,
                                 &worker_total_to_index,
@@ -307,6 +337,9 @@ impl FtsIndexer {
                             notify();
                         }
                         Ok(IndexerCmd::Rebuild) => {
+                            if worker_paused.load(Ordering::Acquire) {
+                                continue;
+                            }
                             worker_is_indexing.store(true, Ordering::SeqCst);
                             notify();
                             let _ = worker_index.delete_all();
@@ -316,6 +349,7 @@ impl FtsIndexer {
                                 &worker_file_types,
                                 &worker_indexing,
                                 &worker_index,
+                                &worker_cancel_token,
                                 &worker_last_error,
                                 &worker_current_file,
                                 &worker_total_to_index,
@@ -327,15 +361,27 @@ impl FtsIndexer {
                             worker_pending.store(0, Ordering::SeqCst);
                             notify();
                         }
-                        Ok(IndexerCmd::Shutdown) => {
-                            // Flush final antes de salir
-                            process_batch(
-                                &mut pending_upserts,
-                                &mut pending_removes,
+                        Ok(IndexerCmd::Pause) => {
+                            if let Err(e) = worker_index.flush_and_release_writer()
+                                && let Ok(mut l) = worker_last_error.lock()
+                            {
+                                *l = Some(format!("FTS pause flush error: {}", e));
+                            }
+                            worker_is_indexing.store(false, Ordering::SeqCst);
+                            notify();
+                        }
+                        Ok(IndexerCmd::Resume) => {
+                            if worker_paused.load(Ordering::Acquire) {
+                                continue;
+                            }
+                            worker_is_indexing.store(true, Ordering::SeqCst);
+                            notify();
+                            perform_full_sync(
                                 &worker_vault_path,
                                 &worker_file_types,
                                 &worker_indexing,
                                 &worker_index,
+                                &worker_cancel_token,
                                 &worker_last_error,
                                 &worker_current_file,
                                 &worker_total_to_index,
@@ -343,10 +389,38 @@ impl FtsIndexer {
                                 &worker_recent_files,
                                 &notify,
                             );
+                            worker_is_indexing.store(false, Ordering::SeqCst);
+                            worker_pending.store(
+                                pending_upserts.len() + pending_removes.len(),
+                                Ordering::SeqCst,
+                            );
+                            notify();
+                        }
+                        Ok(IndexerCmd::Shutdown) => {
+                            // Flush final antes de salir y liberar descriptores explícitamente
+                            if !worker_cancel_token.load(Ordering::Acquire) {
+                                process_batch(
+                                    &mut pending_upserts,
+                                    &mut pending_removes,
+                                    &worker_vault_path,
+                                    &worker_file_types,
+                                    &worker_indexing,
+                                    &worker_index,
+                                    &worker_cancel_token,
+                                    &worker_last_error,
+                                    &worker_current_file,
+                                    &worker_total_to_index,
+                                    &worker_indexed_in_batch,
+                                    &worker_recent_files,
+                                    &notify,
+                                );
+                            }
+                            let _ = worker_index.flush_and_release_writer();
                             break;
                         }
                         Err(mpsc::RecvTimeoutError::Timeout) => {
-                            if (!pending_upserts.is_empty() || !pending_removes.is_empty())
+                            if !worker_paused.load(Ordering::Acquire)
+                                && (!pending_upserts.is_empty() || !pending_removes.is_empty())
                                 && last_activity.elapsed() >= debounce_dur
                             {
                                 process_batch(
@@ -356,6 +430,7 @@ impl FtsIndexer {
                                     &worker_file_types,
                                     &worker_indexing,
                                     &worker_index,
+                                    &worker_cancel_token,
                                     &worker_last_error,
                                     &worker_current_file,
                                     &worker_total_to_index,
@@ -369,6 +444,7 @@ impl FtsIndexer {
                             }
                         }
                         Err(mpsc::RecvTimeoutError::Disconnected) => {
+                            let _ = worker_index.flush_and_release_writer();
                             break;
                         }
                     }
@@ -382,6 +458,8 @@ impl FtsIndexer {
             index,
             pending_count,
             is_indexing,
+            cancel_token,
+            paused,
             last_error,
             current_file,
             total_to_index,
@@ -426,6 +504,44 @@ impl FtsIndexer {
             .send(IndexerCmd::Rebuild)
             .map_err(|e| format!("Failed to request index rebuild: {}", e))
     }
+
+    /// Pausa la indexación de forma segura: activa la bandera de parada para interrumpir
+    /// entre documentos, persiste inmediatamente el estado en disco y libera los descriptores
+    /// del `IndexWriter` mediante `drop`.
+    pub fn pause(&self) -> Result<(), String> {
+        self.paused.store(true, Ordering::Release);
+        self.cancel_token.store(true, Ordering::Release);
+        self.tx
+            .send(IndexerCmd::Pause)
+            .map_err(|e| format!("Failed to pause indexer: {}", e))
+    }
+
+    /// Reanuda la indexación tras una pausa, retomando los documentos pendientes.
+    pub fn resume(&self) -> Result<(), String> {
+        self.cancel_token.store(false, Ordering::Release);
+        self.paused.store(false, Ordering::Release);
+        self.tx
+            .send(IndexerCmd::Resume)
+            .map_err(|e| format!("Failed to resume indexer: {}", e))
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused.load(Ordering::Acquire)
+    }
+
+    /// Detiene el hilo de indexación de forma síncrona y segura: activa la bandera de parada,
+    /// persiste el estado en disco, libera los descriptores del `IndexWriter` y espera a que
+    /// el hilo termine. Es idempotente.
+    pub fn shutdown(&self) {
+        self.cancel_token.store(true, Ordering::Release);
+        self.paused.store(true, Ordering::Release);
+        let _ = self.tx.send(IndexerCmd::Shutdown);
+        if let Ok(mut lock) = self.worker_handle.lock()
+            && let Some(handle) = lock.take()
+        {
+            let _ = handle.join();
+        }
+    }
 }
 
 impl IndexedDocumentRepository for FtsIndexer {
@@ -444,12 +560,7 @@ impl IndexedDocumentRepository for FtsIndexer {
 
 impl Drop for FtsIndexer {
     fn drop(&mut self) {
-        let _ = self.tx.send(IndexerCmd::Shutdown);
-        if let Ok(mut lock) = self.worker_handle.lock()
-            && let Some(handle) = lock.take()
-        {
-            let _ = handle.join();
-        }
+        self.shutdown();
     }
 }
 
@@ -459,6 +570,7 @@ fn perform_full_sync(
     file_types: &SupportedFileTypes,
     indexing: &IndexingConfig,
     index: &FullTextIndexImpl,
+    cancel_token: &AtomicBool,
     error_lock: &Arc<Mutex<Option<String>>>,
     cur_f: &Arc<Mutex<Option<String>>>,
     tot_i: &Arc<AtomicUsize>,
@@ -466,6 +578,11 @@ fn perform_full_sync(
     rec_f: &Arc<Mutex<Vec<String>>>,
     notify_fn: &(dyn Fn() + Send + Sync),
 ) {
+    if cancel_token.load(Ordering::Acquire) {
+        let _ = index.flush_and_release_writer();
+        return;
+    }
+
     let indexed = match index.indexed_versions() {
         Ok(v) => v,
         Err(e) => {
@@ -495,6 +612,11 @@ fn perform_full_sync(
             });
         })
     {
+        if cancel_token.load(Ordering::Acquire) {
+            let _ = index.flush_and_release_writer();
+            return;
+        }
+
         let entry = match entry_res {
             Ok(e) => e,
             Err(_) => continue,
@@ -562,7 +684,7 @@ fn perform_full_sync(
     }
 
     // 2. Indexar archivos nuevos o modificados en paralelo con rayon
-    if !to_index_paths.is_empty() {
+    if !to_index_paths.is_empty() && !cancel_token.load(Ordering::Acquire) {
         let total = to_index_paths.len();
         tot_i.store(total, Ordering::SeqCst);
         idx_b.store(0, Ordering::SeqCst);
@@ -571,6 +693,9 @@ fn perform_full_sync(
         let docs: Vec<FullTextDocument> = to_index_paths
             .into_par_iter()
             .filter_map(|(rel_str, mtime_nanos)| {
+                if cancel_token.load(Ordering::Acquire) {
+                    return None;
+                }
                 let abs = vault_path.join(&rel_str);
                 let bytes = fs::read(&abs).ok()?;
                 let content_extractor::Extracted {
@@ -624,8 +749,10 @@ fn perform_full_sync(
         }
     }
 
-    // 3. Commit
-    if !to_delete.is_empty() || seen_paths.len() != indexed.len() {
+    // 3. Commit (si se pausó/canceló, persiste inmediatamente y libera el escritor)
+    if cancel_token.load(Ordering::Acquire) {
+        let _ = index.flush_and_release_writer();
+    } else if !to_delete.is_empty() || seen_paths.len() != indexed.len() {
         let _ = index.commit();
     }
 
@@ -636,4 +763,86 @@ fn perform_full_sync(
     idx_b.store(0, Ordering::SeqCst);
     notify_fn();
     crate::infrastructure::config::memory::release_freed_memory();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::search::full_text::FullTextQuery;
+    use tempfile::tempdir;
+
+    #[test]
+    fn pause_persists_state_and_releases_writer_then_resume_continues() {
+        let vault_dir = tempdir().unwrap();
+        let fts_dir = vault_dir.path().join(".synapse").join("fts");
+
+        fs::write(vault_dir.path().join("nota1.md"), "# Primera\nContenido inicial").unwrap();
+
+        let index = Arc::new(FullTextIndexImpl::open_or_create(&fts_dir).unwrap());
+        let indexer = FtsIndexer::start(
+            vault_dir.path().to_path_buf(),
+            SupportedFileTypes::default(),
+            Arc::clone(&index),
+        );
+
+        // Esperar a que termine la sincronización inicial
+        for _ in 0..100 {
+            if !indexer.status().is_indexing && index.num_docs() >= 1 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(index.num_docs(), 1);
+        assert!(index.has_active_writer());
+
+        // Pausar: debe persistir y liberar el IndexWriter mediante drop
+        indexer.pause().unwrap();
+        assert!(indexer.is_paused());
+
+        for _ in 0..100 {
+            if !index.has_active_writer() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(
+            !index.has_active_writer(),
+            "El IndexWriter debe haberse liberado al pausar"
+        );
+
+        // Verificar que el estado persistido es íntegro y buscable
+        let (hits, _) = index
+            .search(&FullTextQuery {
+                text: "Contenido".to_string(),
+                limit: 10,
+                prefix_last_term: false,
+                lines: None,
+                exact: Vec::new(),
+            })
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+
+        // Agregar una segunda nota mientras está pausado: no debe indexarse aún
+        fs::write(vault_dir.path().join("nota2.md"), "# Segunda\nTexto pausado").unwrap();
+        indexer.schedule_upsert(vec!["nota2.md".to_string()]);
+        thread::sleep(Duration::from_millis(150));
+        assert_eq!(index.num_docs(), 1);
+        assert!(!index.has_active_writer());
+
+        // Reanudar: debe re-adquirir el escritor e indexar la nueva nota
+        indexer.resume().unwrap();
+        assert!(!indexer.is_paused());
+
+        for _ in 0..100 {
+            if !indexer.status().is_indexing && index.num_docs() >= 2 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(index.num_docs(), 2);
+
+        // Al hacer drop del indexador, debe detenerse limpiamente y liberar el escritor
+        drop(indexer);
+        assert!(!index.has_active_writer());
+    }
 }

@@ -222,7 +222,7 @@ it('con la configuración abierta, el agente prueba, corrige y deja el borrador 
   await s.browser.$('.source-panel button.cancel').click();
   await panel().waitForExist({ reverse: true, timeout: 10_000 });
   expect(board()).toBe(before);
-  expect(await ask()).toContain('No hay ninguna configuración abierta');
+  expect(await ask()).toContain('No configuration is open');
 }, 180_000);
 
 it('al guardar el usuario, queda lo que propuso el agente', async () => {

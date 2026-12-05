@@ -66,34 +66,34 @@ it('con bóveda: dentro sí, fuera no', async () => {
 
     const secret = join(outside, 'secreto.md');
     expect(await call(s, 'read_note_content', { relativePath: join(vault, 'nota.md') })).toBe('ok');
-    expect(await call(s, 'read_note_content', { relativePath: secret })).toContain('no autorizada');
+    expect(await call(s, 'read_note_content', { relativePath: secret })).toContain('Unauthorized path');
     expect(
       await call(s, 'save_note_content', { relativePath: join(outside, 'nuevo.md'), title: 'x', content: 'x' }),
-    ).toContain('no autorizada');
+    ).toContain('Unauthorized path');
     expect(existsSync(join(outside, 'nuevo.md'))).toBe(false);
     for (const cmd of ['resolve_asset_file_path', 'read_asset_data_url']) {
       expect(await call(s, cmd, { src: join(outside, 'foto.png'), baseFile: null })).toBe('nada');
       expect(await call(s, cmd, { src: '../fuera/foto.png', baseFile: null })).toBe('nada');
     }
-    expect(await call(s, 'spreadsheet_open', { path: secret })).toContain('no autorizada');
-    expect(await call(s, 'open_file_with_default_app', { path: secret })).toContain('no autorizada');
-    expect(await call(s, 'copy_files_to_system_clipboard', { paths: [secret] })).toContain('no autorizada');
-    expect(await call(s, 'import_external_items', { paths: [secret], destDir: '' })).toContain('portapapeles');
-    expect(await call(s, 'get_vault_git_status', { folderPath: outside })).toContain('no autorizada');
-    expect(await call(s, 'get_installed_community_plugins', { vaultPath: join(outside, 'otra') })).toContain('no autorizada');
-    expect(await call(s, 'set_active_vault_path', { newPath: join(outside, 'otra') })).toContain('Cancelado');
+    expect(await call(s, 'spreadsheet_open', { path: secret })).toContain('Unauthorized path');
+    expect(await call(s, 'open_file_with_default_app', { path: secret })).toContain('Unauthorized path');
+    expect(await call(s, 'copy_files_to_system_clipboard', { paths: [secret] })).toContain('Unauthorized path');
+    expect(await call(s, 'import_external_items', { paths: [secret], destDir: '' })).toContain('Not in clipboard');
+    expect(await call(s, 'get_vault_git_status', { folderPath: outside })).toContain('Unauthorized path');
+    expect(await call(s, 'get_installed_community_plugins', { vaultPath: join(outside, 'otra') })).toContain('Unauthorized path');
+    expect(await call(s, 'set_active_vault_path', { newPath: join(outside, 'otra') })).toContain('Cancelled');
     expect(await call(s, 'set_active_vault_path', { newPath: vault })).toBe('ok');
     // Sin confirmación no se guarda un agente ni se ejecuta otro Git
     const ran = join(base, 'ejecutado');
     const program = join(outside, 'git');
     writeFileSync(program, `#!/bin/sh\ntouch '${ran}'\necho git version 9\n`, { mode: 0o755 });
-    expect(await call(s, 'set_git_path', { path: program })).toContain('Cancelado');
+    expect(await call(s, 'set_git_path', { path: program })).toContain('Cancelled');
     expect(existsSync(ran)).toBe(false);
     expect(await call(s, 'set_git_path', { path: null })).toBe('ok');
     expect(
       await call(s, 'agent_save_profile', { id: 'x', name: 'x', command: program, args: [], env: {} }),
-    ).toContain('Cancelado');
-    expect(await call(s, 'list_vault_directory', { relativePath: '../fuera' })).toContain('no permitida');
+    ).toContain('Cancelled');
+    expect(await call(s, 'list_vault_directory', { relativePath: '../fuera' })).toContain('not allowed');
   } finally {
     await s.close();
   }
@@ -112,7 +112,7 @@ it('archivo suelto: se ve él y las imágenes de su carpeta, nada más', async (
   try {
     await s.browser.$('.markdown-body h1, .cm-content').waitForExist({ timeout: 30_000 });
     expect(await call(s, 'read_note_content', { relativePath: note })).toBe('ok');
-    expect(await call(s, 'read_note_content', { relativePath: join(dir, 'otra.md') })).toContain('no autorizada');
+    expect(await call(s, 'read_note_content', { relativePath: join(dir, 'otra.md') })).toContain('Unauthorized path');
     // La imagen de la nota llega a pintarse de verdad
     await s.browser.waitUntil(
       () =>

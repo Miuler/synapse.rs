@@ -31,8 +31,9 @@ it('«Nuevo tablero» del explorador crea un .board.md con su Kanban y guarda lo
 
   await s.browser.$('.tab-pane:not(.hidden) .add-card-btn').click();
   await s.browser.waitUntil(async () => (await cards()).includes('Nueva tarea'), { timeout: 5_000 });
-  await s.browser.waitUntil(async () => file().includes('## Order\n\n- t1\n'), { timeout: 10_000, timeoutMsg: 'no se guardó la tarea' });
-  expect(readFileSync(join(s.vault, 'Tablero.board/t1.md'), 'utf8')).toContain('# Nueva tarea\n\n- status: todo\n');
+  await s.browser.waitUntil(async () => /## Order\n\n- [a-z0-9-]+\n/.test(file()), { timeout: 10_000, timeoutMsg: 'no se guardó la tarea' });
+  const id = file().match(/## Order\n\n- ([a-z0-9-]+)\n/)![1];
+  expect(readFileSync(join(s.vault, `Tablero.board/${id}.md`), 'utf8')).toContain('# Nueva tarea\n\n- status: todo\n');
 }, 90_000);
 
 it('la vista Raw muestra el archivo tal como se guarda, sin dejar editarlo', async () => {
@@ -40,8 +41,9 @@ it('la vista Raw muestra el archivo tal como se guarda, sin dejar editarlo', asy
   const shown = () =>
     s.browser.execute(() => [...document.querySelectorAll('.tab-pane:not(.hidden) .board-raw .cm-line')].map((l) => l.textContent).join('\n')) as Promise<string>;
   const saved = file();
+  const id = saved.match(/## Order\n\n- ([a-z0-9-]+)\n/)![1];
   await s.browser.$('.tab-pane:not(.hidden) .view-raw').click();
-  await s.browser.waitUntil(async () => (await shown()).includes('- t1'), { timeout: 10_000, timeoutMsg: 'no se ve el archivo' });
+  await s.browser.waitUntil(async () => (await shown()).includes(`- ${id}`), { timeout: 10_000, timeoutMsg: 'no se ve el archivo' });
   expect((await shown()).trimEnd()).toBe(saved.trimEnd());
   if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/board-raw.png`);
   await s.browser.$('.tab-pane:not(.hidden) .board-raw .cm-content').click();

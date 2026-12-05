@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Task boards: added GitHub Issues provider (`github`) supporting repository scopes (`owner/repo`), search, issue creation/editing, state changes (`open`/`closed`), comments, and token resolution via connection keyring, 1Password (`op://`), or `GITHUB_TOKEN`.
 - Task boards: added clickable child issue links with a completion progress bar in the task detail dialog, days-in-state (aging) badge on Kanban cards, column WIP limits (`wipLimit`) with exceeded indicator, and one-click quick filters (Unassigned, Overdue, Recent) in the board toolbar.
 - Git: added local branch renaming from both the branch manager dialog (inline rename) and the Git repository log context menu.
 - Vault explorer: added «Show in folder» to the vault root context menu (vault button and empty space).
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS: enabled native `Overlay` window title bar (native traffic lights, rounded corners, and window chrome) for main and secondary windows, hiding custom window controls and adjusting top-left spacing.
 - Vault explorer: moved the Git section in the context menu below the copy/cut/move/paste/copy-path section.
 
 ## [1.0.0-beta.11] - 2026-12-03

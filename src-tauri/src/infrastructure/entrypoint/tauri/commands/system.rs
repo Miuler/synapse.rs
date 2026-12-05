@@ -168,12 +168,20 @@ pub fn open_tab_in_new_window(
         map.insert(window_label.clone(), path);
     }
 
-    let win = tauri::WebviewWindowBuilder::new(&app, &window_label, tauri::WebviewUrl::default())
+    let builder = tauri::WebviewWindowBuilder::new(&app, &window_label, tauri::WebviewUrl::default())
         .title(format!("Synapse - {}", window_title))
         .inner_size(900.0, 700.0)
-        .decorations(false)
         .resizable(true)
-        .center()
+        .center();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .decorations(true)
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
+
+    let win = builder
         .build()
         .map_err(|e| format!("Failed to create new window: {}", e))?;
 

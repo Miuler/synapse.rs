@@ -1,6 +1,6 @@
 // Un tablero de carpeta (`format: 2`): cada tarea es un archivo. Las vistas muestran sus datos, los
 // cambios se escriben en el archivo que toca y lo que cambia por fuera se vuelve a leer.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { startApp, type Session } from './harness';
@@ -223,17 +223,22 @@ it('desde la tabla y el Gantt se abre el mismo detalle, y todo lo editado va a l
 
 it('añadir crea un archivo y eliminar lo quita', async () => {
   await s.browser.$(`${pane} .add-card-btn`).click();
-  await until(() => existsSync(join(s.vault, 'Equipo.board/t3.md')), 'no se creó el archivo');
-  await until(() => read('Equipo.board.md').includes('- t3\n'), 'no entró en el orden');
+  const added = () =>
+    readdirSync(join(s.vault, 'Equipo.board'))
+      .find((f) => f.endsWith('.md') && f !== 'ado-1.md' && f !== 't1.md')
+      ?.slice(0, -3);
+  await until(() => !!added(), 'no se creó el archivo');
+  const newId = added()!;
+  await until(() => read('Equipo.board.md').includes(`- ${newId}\n`), 'no entró en el orden');
   await s.browser.$(`${pane} .view-switcher button:nth-child(1)`).click();
   await s.browser.$(`${pane} .table-view`).waitForExist({ timeout: 5_000 });
   expect(await s.browser.$(`${pane} .table-view`).getText()).toContain('AB#1');
   await shot('carpeta-tabla');
-  await s.browser.execute(() => {
-    const row = [...document.querySelectorAll('.tab-pane:not(.hidden) .table-view tbody tr')].find((r) => r.querySelector('code')?.textContent === 't3')!;
+  await s.browser.execute((id) => {
+    const row = [...document.querySelectorAll('.tab-pane:not(.hidden) .table-view tbody tr')].find((r) => r.querySelector('code')?.textContent === id)!;
     (row.querySelector('.icon-btn.danger') as HTMLElement).click();
-  });
-  await until(() => !existsSync(join(s.vault, 'Equipo.board/t3.md')) && !read('Equipo.board.md').includes('- t3'), 'no se eliminó');
+  }, newId);
+  await until(() => !existsSync(join(s.vault, `Equipo.board/${newId}.md`)) && !read('Equipo.board.md').includes(`- ${newId}`), 'no se eliminó');
   await s.browser.$(`${pane} .view-switcher button:nth-child(2)`).click();
 }, 90_000);
 

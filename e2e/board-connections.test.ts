@@ -151,7 +151,7 @@ async function pull(file: string, org: string) {
 
 it('cada tablero usa la conexión de su organización', async () => {
   await pull('uno.board.md', 'org');
-  expect(readFileSync(join(s.vault, 'uno.board.md'), 'utf8')).toContain('| ado-1 | Tarea de org | doing |');
+  expect(readFileSync(join(s.vault, 'uno.board.md'), 'utf8')).toContain('| 1 | Tarea de org | doing |');
   await pull('dos.board.md', 'otra');
 }, 120_000);
 

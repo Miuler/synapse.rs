@@ -433,7 +433,7 @@ it('un agente consulta otra bóveda con permiso del usuario', async () => {
     timeout: 15_000,
     timeoutMsg: 'el agente no leyó la otra bóveda',
   });
-  expect((await text('.acp-msg.agent')).some((t) => t?.includes('📚 Bóveda «mainframe»'))).toBe(true);
+  expect((await text('.acp-msg.agent')).some((t) => t?.includes('📚 Vault «mainframe»'))).toBe(true);
   expect(existsSync(join(s.vault, '.synapse/vault-access.json'))).toBe(true);
 }, 120_000);
 

@@ -37,6 +37,8 @@ export interface AppSettings {
   uiZoom: number;
   /** Zoom de los visores de Word y de hojas de cálculo (crece todo, como en un PDF). */
   docxZoom: number;
+  /** Mostrar comentarios en el visor de Word. */
+  docxShowComments: boolean;
   sheetZoom: number;
   /** Zoom del chat del agente (mensajes y caja de texto). */
   chatZoom: number;
@@ -89,6 +91,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   contentZoom: 1, // Tamaño del texto del editor y la previsualización
   uiZoom: 1, // Zoom de toda la interfaz
   docxZoom: 1, // Zoom del visor de Word
+  docxShowComments: false, // Mostrar comentarios en el visor de Word
   sheetZoom: 1, // Zoom del visor de hojas de cálculo
   chatZoom: 1, // Zoom del chat del agente
   agentCompletionSound: 'burbuja_fm', // Sonido al terminar un turno del agente ACP
@@ -413,6 +416,16 @@ class SettingsManager {
 
   get docxZoom(): number {
     return this.settings.docxZoom;
+  }
+
+  get docxShowComments(): boolean {
+    return this.settings.docxShowComments;
+  }
+
+  setDocxShowComments(show: boolean) {
+    if (show === this.settings.docxShowComments) return;
+    this.settings = { ...this.settings, docxShowComments: show };
+    this.persist();
   }
 
   get sheetZoom(): number {

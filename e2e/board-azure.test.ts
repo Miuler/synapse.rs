@@ -200,15 +200,15 @@ const shot = async (name: string) => {
 it('«Traer» añade los work items y guarda el vínculo sin tocar Azure DevOps', async () => {
   await s.browser.$('.issues-pull').click();
   await until(async () => (await status()).includes('1 nuevas'), 'no se trajo el work item');
-  await until(() => file().includes('| ado-7 | Preparar \\| entorno | todo |') && file().includes('id: 7'), 'no se guardó');
+  await until(() => file().includes('| 7 | Preparar \\| entorno | todo |') && file().includes('id: 7'), 'no se guardó');
   expect(writes).toEqual([]);
   await shot('azure-traer');
 }, 90_000);
 
 it('«Enviar» pide revisar, envía lo cambiado y solo crea lo marcado, sin repetir', async () => {
-  // Estado de ado-7 y un comentario
+  // Estado de 7 y un comentario
   await s.browser.execute(() => {
-    const row = [...document.querySelectorAll('.table-view tbody tr')].find((r) => r.querySelector('code')?.textContent === 'ado-7')!;
+    const row = [...document.querySelectorAll('.table-view tbody tr')].find((r) => r.querySelector('code')?.textContent === '7')!;
     const select = row.querySelector('select') as HTMLSelectElement;
     select.value = 'doing';
     select.dispatchEvent(new Event('change', { bubbles: true }));

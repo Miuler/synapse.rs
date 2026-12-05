@@ -45,8 +45,9 @@ pub struct TantivyFields {
 pub struct FullTextIndexImpl {
     index: Index,
     reader: IndexReader,
-    /// `None` en un índice de solo lectura (el de otra bóveda, que escribe su propia instancia).
-    writer: Option<Mutex<IndexWriter>>,
+    /// `None` en un índice de solo lectura o cuando está pausado (descriptores liberados).
+    writer: Mutex<Option<IndexWriter>>,
+    read_only: bool,
     fields: TantivyFields,
     in_memory: bool,
     /// Índice de otra bóveda con un esquema anterior (aún sin reindexar): en él un PDF o un Word
@@ -180,7 +181,8 @@ impl FullTextIndexImpl {
         Ok(Self {
             index,
             reader,
-            writer: Some(Mutex::new(writer)),
+            writer: Mutex::new(Some(writer)),
+            read_only: false,
             fields,
             in_memory: false,
             legacy: false,
@@ -214,19 +216,58 @@ impl FullTextIndexImpl {
         Ok(Self {
             index,
             reader,
-            writer: None,
+            writer: Mutex::new(None),
+            read_only: true,
             fields,
             in_memory: false,
             legacy,
         })
     }
 
-    fn writer(&self) -> Result<std::sync::MutexGuard<'_, IndexWriter>, String> {
-        self.writer
-            .as_ref()
-            .ok_or_else(|| "Read-only index".to_string())?
-            .lock()
-            .map_err(|e| e.to_string())
+    fn with_writer<T>(
+        &self,
+        f: impl FnOnce(&mut IndexWriter) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if self.read_only {
+            return Err("Read-only index".to_string());
+        }
+        let mut guard = self.writer.lock().map_err(|e| e.to_string())?;
+        if guard.is_none() {
+            let heap = if self.in_memory {
+                25_000_000
+            } else {
+                50_000_000
+            };
+            let writer = self
+                .index
+                .writer(heap)
+                .map_err(|e| format!("Failed to re-acquire IndexWriter: {}", e))?;
+            *guard = Some(writer);
+        }
+        f(guard.as_mut().expect("writer initialized above"))
+    }
+
+    /// Persiste inmediatamente los cambios pendientes en disco y libera el `IndexWriter`
+    /// mediante `drop`, cerrando descriptores de archivo y el bloqueo de escritura.
+    pub fn flush_and_release_writer(&self) -> Result<(), String> {
+        if self.read_only {
+            return Ok(());
+        }
+        let mut guard = self.writer.lock().map_err(|e| e.to_string())?;
+        if let Some(mut writer) = guard.take() {
+            writer
+                .commit()
+                .map_err(|e| format!("Tantivy commit error: {}", e))?;
+            drop(writer);
+            self.reader
+                .reload()
+                .map_err(|e| format!("Failed to reload index reader: {}", e))?;
+        }
+        Ok(())
+    }
+
+    pub fn has_active_writer(&self) -> bool {
+        self.writer.lock().map(|g| g.is_some()).unwrap_or(false)
     }
 
     /// Crea un índice en memoria RAM (ideal para tests o como fallback si el disco está bloqueado).
@@ -248,7 +289,8 @@ impl FullTextIndexImpl {
         Ok(Self {
             index,
             reader,
-            writer: Some(Mutex::new(writer)),
+            writer: Mutex::new(Some(writer)),
+            read_only: false,
             fields,
             in_memory: true,
             legacy: false,
@@ -614,56 +656,71 @@ impl FullTextIndexImpl {
     }
 }
 
+impl Drop for FullTextIndexImpl {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.writer.lock()
+            && let Some(mut writer) = guard.take()
+        {
+            let _ = writer.commit();
+            drop(writer);
+        }
+    }
+}
+
 impl FullTextIndex for FullTextIndexImpl {
     fn upsert(&self, docs: Vec<FullTextDocument>) -> Result<(), String> {
-        let writer = self.writer()?;
+        self.with_writer(|writer| {
+            for doc in docs {
+                let term = Term::from_field_text(self.fields.path_id, &doc.path);
+                writer.delete_term(term);
 
-        for doc in docs {
-            let term = Term::from_field_text(self.fields.path_id, &doc.path);
-            writer.delete_term(term);
+                let tantivy_doc = doc!(
+                    self.fields.path_id => doc.path.as_str(),
+                    self.fields.path => doc.path.as_str(),
+                    self.fields.title => doc.title.as_str(),
+                    self.fields.headings => doc.headings.as_str(),
+                    self.fields.body => doc.body.as_str(),
+                    self.fields.kind => doc.kind.as_str(),
+                    self.fields.mtime => doc.mtime_nanos,
+                    self.fields.layout => doc.layout.as_str(),
+                    self.fields.truncated => doc.truncated,
+                );
 
-            let tantivy_doc = doc!(
-                self.fields.path_id => doc.path.as_str(),
-                self.fields.path => doc.path.as_str(),
-                self.fields.title => doc.title.as_str(),
-                self.fields.headings => doc.headings.as_str(),
-                self.fields.body => doc.body.as_str(),
-                self.fields.kind => doc.kind.as_str(),
-                self.fields.mtime => doc.mtime_nanos,
-                self.fields.layout => doc.layout.as_str(),
-                self.fields.truncated => doc.truncated,
-            );
+                writer
+                    .add_document(tantivy_doc)
+                    .map_err(|e| format!("Failed to add document {:?}: {}", doc.path, e))?;
+            }
 
-            writer
-                .add_document(tantivy_doc)
-                .map_err(|e| format!("Failed to add document {:?}: {}", doc.path, e))?;
-        }
-
-        Ok(())
+            Ok(())
+        })
     }
 
     fn delete(&self, paths: &[String]) -> Result<(), String> {
-        let writer = self.writer()?;
-        for path in paths {
-            let term = Term::from_field_text(self.fields.path_id, path);
-            writer.delete_term(term);
-        }
-        Ok(())
+        self.with_writer(|writer| {
+            for path in paths {
+                let term = Term::from_field_text(self.fields.path_id, path);
+                writer.delete_term(term);
+            }
+            Ok(())
+        })
     }
 
     fn delete_all(&self) -> Result<(), String> {
-        let writer = self.writer()?;
-        writer
-            .delete_all_documents()
-            .map_err(|e| format!("Failed to delete documents: {}", e))?;
-        Ok(())
+        self.with_writer(|writer| {
+            writer
+                .delete_all_documents()
+                .map_err(|e| format!("Failed to delete documents: {}", e))?;
+            Ok(())
+        })
     }
 
     fn commit(&self) -> Result<(), String> {
-        let mut writer = self.writer()?;
-        writer
-            .commit()
-            .map_err(|e| format!("Tantivy commit error: {}", e))?;
+        self.with_writer(|writer| {
+            writer
+                .commit()
+                .map_err(|e| format!("Tantivy commit error: {}", e))?;
+            Ok(())
+        })?;
         self.reader
             .reload()
             .map_err(|e| format!("Failed to reload index reader: {}", e))?;

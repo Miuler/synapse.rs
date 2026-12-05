@@ -12,6 +12,7 @@
   import { t } from '@shared/lib/i18n';
   import { ThemeToggle } from '@features/theme-toggle';
   import { WindowControls } from '@shared/ui/window-controls';
+  import { isMacPlatform } from '@shared/lib/shortcuts';
   import {
     Folder,
     FolderOpen,
@@ -421,11 +422,12 @@
       window.removeEventListener('keydown', handleKeyDown);
     };
   });
+  const isMac = isMacPlatform();
 </script>
 
 <div class="welcome-root">
   <!-- BARRA SUPERIOR DE VENTANA (DRAG REGION) -->
-  <header class="welcome-titlebar" data-tauri-drag-region>
+  <header class="welcome-titlebar" class:macos={isMac} data-tauri-drag-region>
     <div class="titlebar-left" data-tauri-drag-region>
       <div class="app-brand-pill" data-tauri-drag-region>
         <img src="/icon.svg" alt="Synapse" class="brand-pill-logo" />
@@ -973,6 +975,10 @@
     justify-content: space-between;
     background-color: var(--bg-tertiary);
     border-bottom: 1px solid var(--border-primary);
+  }
+
+  .welcome-titlebar.macos {
+    padding-left: 78px;
   }
 
   .titlebar-left {

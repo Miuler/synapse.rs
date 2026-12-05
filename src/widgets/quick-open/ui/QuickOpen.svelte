@@ -132,6 +132,16 @@
   });
 
 
+  /** Nombre visible: para `index.md` usa el nombre de su carpeta en lugar de `index.md`. */
+  function displayFileName(path: string): string {
+    const base = path.split('/').pop() || path;
+    if (base.toLowerCase() === 'index.md' && path.includes('/')) {
+      const folder = path.slice(0, path.lastIndexOf('/')).split('/').pop();
+      if (folder) return folder;
+    }
+    return base;
+  }
+
   // Prepara los candidatos completos para la lista priorizando el nombre del archivo
   let allCandidates = $derived.by<FileItemDisplay[]>(() => measured('quick open: candidatos', () => {
     const trimmed = searchQuery.trim();
@@ -139,7 +149,7 @@
       if (nucleoResults.length > 0 && nucleoQuery === trimmed) {
         return nucleoResults.map((r) => {
           const path = r.note_path || r.text;
-          const fileName = path.split('/').pop() || path;
+          const fileName = displayFileName(path);
           const isRecent = Boolean(r.is_recent || recentFiles.includes(path));
           return {
             id: path,
@@ -168,7 +178,7 @@
       // Priorizar recientes
       for (const path of recentFiles) {
         if (!path || path.startsWith('empty:') || added.has(path)) continue;
-        const fileName = path.split('/').pop() || path;
+        const fileName = displayFileName(path);
         const item = vaultItemStore.get(path);
         const title = item ? item.title : fileName.replace(/\.[^/.]+$/, '');
         if (
@@ -189,7 +199,7 @@
       // Añadir el resto de archivos que coincidan
       for (const item of vaultItems) {
         if (!item.relative_path || item.relative_path.startsWith('empty:') || added.has(item.relative_path)) continue;
-        const fileName = item.relative_path.split('/').pop() || item.relative_path;
+        const fileName = displayFileName(item.relative_path);
         if (
           matchesKindFilter(item.relative_path, kindFilters, fileTypesManager) &&
           (matchesQuery(fileName) || matchesQuery(item.title) || matchesQuery(item.relative_path))
@@ -245,7 +255,7 @@
     for (const path of recentFiles) {
       if (!path || path.startsWith('empty:') || addedPaths.has(path)) continue;
       const item = vaultItemStore.get(path);
-      const fileName = path.split('/').pop() || path;
+      const fileName = displayFileName(path);
       list.push({
         id: path,
         title: item ? item.title : fileName.replace(/\.[^/.]+$/, ''),
@@ -259,7 +269,7 @@
     // 2. Añadir el resto de archivos de la bóveda para permitir explorarlos paginados
     for (const item of vaultItems) {
       if (!item.relative_path || item.relative_path.startsWith('empty:') || addedPaths.has(item.relative_path)) continue;
-      const fileName = item.relative_path.split('/').pop() || item.relative_path;
+      const fileName = displayFileName(item.relative_path);
       list.push({
         id: item.relative_path,
         title: item.title,
@@ -780,7 +790,7 @@
                 forceMount={true}
                 onSelect={() => selectFile(file.path)}
               >
-                <FileIcon path={file.path} name={file.fileName} size={15} class="file-icon" />
+                <FileIcon path={file.path} size={15} class="file-icon" />
                 <span class="item-name">{file.fileName}</span>
                 {#if file.tags && file.tags.length > 0}
                   <div class="item-tags-container">
