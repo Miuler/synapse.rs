@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Quick Open: when the query matches a folder name, subpath, or full path, prioritize the folder's `index.md` first (displayed as `<folder> (index.md)`) followed by `<folder>.md` if it exists inside that folder.
+
 ## [1.0.0-beta.13] - 2026-12-05
 
 ### Added

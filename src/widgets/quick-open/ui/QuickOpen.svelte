@@ -132,12 +132,12 @@
   });
 
 
-  /** Nombre visible: para `index.md` usa el nombre de su carpeta en lugar de `index.md`. */
+  /** Nombre visible: para `index.md` de una carpeta muestra `<carpeta> (index.md)`. */
   function displayFileName(path: string): string {
     const base = path.split('/').pop() || path;
     if (base.toLowerCase() === 'index.md' && path.includes('/')) {
       const folder = path.slice(0, path.lastIndexOf('/')).split('/').pop();
-      if (folder) return folder;
+      if (folder) return `${folder} (${base})`;
     }
     return base;
   }
@@ -216,12 +216,34 @@
       }
 
       // Ordenar con los mismos tiers estrictos de Rust:
+      // -4: index.md de la carpeta cuya ruta coincide exacto con la consulta
+      // -3: <carpeta>.md dentro de la carpeta cuya ruta coincide exacto con la consulta
+      // -2: index.md de la carpeta cuyo nombre coincide exacto con la consulta
+      // -1: <carpeta>.md dentro de la carpeta cuyo nombre coincide exacto con la consulta
       // 0: Stem/filename exacto
       // 1: Filename contiene query
       // 2: Título exacto
       // 3: Título contiene query
       // 4: Ruta contiene query
+      const qFolder = qLower.replace(/^\/+|\/+$/g, '');
       const getTier = (item: FileItemDisplay): number => {
+        if (qFolder && item.path.includes('/')) {
+          const lastSlash = item.path.lastIndexOf('/');
+          const folderPath = item.path.slice(0, lastSlash).toLowerCase();
+          const folderName = folderPath.includes('/')
+            ? folderPath.slice(folderPath.lastIndexOf('/') + 1)
+            : folderPath;
+          const baseLower = item.path.slice(lastSlash + 1).toLowerCase();
+          const isIndex = baseLower === 'index.md';
+          const isFolderNamedMd = baseLower === `${folderName}.md`;
+          if (folderPath === qFolder) {
+            if (isIndex) return -4;
+            if (isFolderNamedMd) return -3;
+          } else if (folderPath.endsWith(`/${qFolder}`)) {
+            if (isIndex) return -2;
+            if (isFolderNamedMd) return -1;
+          }
+        }
         const fLower = item.fileName.toLowerCase();
         const stem = fLower.includes('.') ? fLower.slice(0, fLower.lastIndexOf('.')) : fLower;
         const tLower = item.title.toLowerCase();
@@ -235,6 +257,7 @@
       filtered.sort((a, b) => {
         const tierA = getTier(a);
         const tierB = getTier(b);
+        if ((tierA < 0 || tierB < 0) && tierA !== tierB) return tierA - tierB;
         const isFileA = tierA <= 1;
         const isFileB = tierB <= 1;
 

@@ -16,6 +16,10 @@ pub const WEIGHT_COMBINED: u32 = 550;
 
 // Bonus aditivos (en la misma escala de 0..=1000)
 pub const BONUS_EXACT_STEM: u32 = 150;
+pub const BONUS_FOLDER_PATH_INDEX: u32 = 400;
+pub const BONUS_FOLDER_NAME_INDEX: u32 = 350;
+pub const BONUS_FOLDER_PATH_NOTE: u32 = 300;
+pub const BONUS_FOLDER_NAME_NOTE: u32 = 250;
 pub const BONUS_OPENED_LAST_DAY: u32 = 60;
 pub const BONUS_OPENED_LAST_WEEK: u32 = 40;
 pub const BONUS_OPENED_EVER: u32 = 15;
@@ -75,6 +79,39 @@ impl QuickOpenRanking {
             .map_or(name_lower.as_str(), |(stem, _)| stem);
         if stem_lower == self.query_lower || name_lower == self.query_lower {
             score += BONUS_EXACT_STEM;
+        }
+
+        // Si la consulta coincide exactamente con la ruta o el nombre de la carpeta,
+        // su `index.md` (y luego `<carpeta>.md` si existe dentro de ella) suben al inicio.
+        let query_folder = self.query_lower.trim_matches('/');
+        if !query_folder.is_empty() {
+            if let Some((folder_path, _)) = path.rsplit_once('/') {
+                let folder_path_lower = folder_path.to_lowercase();
+                let folder_name_lower = folder_path_lower
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(folder_path_lower.as_str());
+                let is_index = name.eq_ignore_ascii_case("index.md");
+                let is_folder_named_md = stem_lower == folder_name_lower && name_lower.ends_with(".md");
+
+                let matches_folder_suffix = folder_path_lower
+                    .strip_suffix(query_folder)
+                    .is_some_and(|prefix| prefix.ends_with('/'));
+
+                if folder_path_lower == query_folder {
+                    if is_index {
+                        score = score.max(WEIGHT_NAME + BONUS_EXACT_STEM + BONUS_FOLDER_PATH_INDEX);
+                    } else if is_folder_named_md {
+                        score = score.max(WEIGHT_NAME + BONUS_EXACT_STEM + BONUS_FOLDER_PATH_NOTE);
+                    }
+                } else if matches_folder_suffix {
+                    if is_index {
+                        score = score.max(WEIGHT_NAME + BONUS_EXACT_STEM + BONUS_FOLDER_NAME_INDEX);
+                    } else if is_folder_named_md {
+                        score = score.max(WEIGHT_NAME + BONUS_EXACT_STEM + BONUS_FOLDER_NAME_NOTE);
+                    }
+                }
+            }
         }
 
         score += self.recency_bonus(candidate.last_opened_nanos);
@@ -142,5 +179,49 @@ mod tests {
             ranking.score(&candidate("a.md", Some(NOW - 30 * DAY_NANOS)), q),
             Some(BONUS_OPENED_EVER)
         );
+    }
+
+    #[test]
+    fn folder_index_outranks_regular_notes_on_exact_folder_name_or_path() {
+        let q = |h: &str, _: bool| {
+            h.to_lowercase()
+                .contains("kyndryl")
+                .then_some(1000)
+        };
+
+        // Solo el nombre de la carpeta: index.md > carpeta/carpeta.md > otra/carpeta.md
+        let by_name = QuickOpenRanking::new("Kyndryl", NOW);
+        let index_score = by_name
+            .score(&candidate("Trabajo/Kyndryl/index.md", None), q)
+            .unwrap();
+        let folder_note_score = by_name
+            .score(&candidate("Trabajo/Kyndryl/Kyndryl.md", None), q)
+            .unwrap();
+        let nested_note_score = by_name
+            .score(&candidate("Trabajo/Kyndryl/Interno/Kyndryl.md", Some(NOW)), q)
+            .unwrap();
+        assert!(index_score > folder_note_score);
+        assert!(folder_note_score > nested_note_score);
+
+        // Ruta de la carpeta (con y sin '/' final): index.md > carpeta/carpeta.md > otra nota dentro
+        for query in ["Trabajo/Kyndryl", "Trabajo/Kyndryl/"] {
+            let by_path = QuickOpenRanking::new(query, NOW);
+            let p_q = |h: &str, _: bool| {
+                h.to_lowercase()
+                    .contains("trabajo/kyndryl")
+                    .then_some(1000)
+            };
+            let idx = by_path
+                .score(&candidate("Trabajo/Kyndryl/index.md", None), p_q)
+                .unwrap();
+            let folder_note = by_path
+                .score(&candidate("Trabajo/Kyndryl/Kyndryl.md", None), p_q)
+                .unwrap();
+            let other = by_path
+                .score(&candidate("Trabajo/Kyndryl/otra.md", Some(NOW)), p_q)
+                .unwrap();
+            assert!(idx > folder_note);
+            assert!(folder_note > other);
+        }
     }
 }
