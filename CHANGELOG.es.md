@@ -9,6 +9,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Cambiado
+
+- Quick Open: cuando la búsqueda coincide con el nombre, subruta o ruta completa de una carpeta, prioriza en primer lugar su `index.md` (mostrado como `<carpeta> (index.md)`) seguido de `<carpeta>.md` si existe dentro de esa carpeta.
+
 ## [1.0.0-beta.13] - 2026-12-05
 
 ### Añadido

@@ -1690,3 +1690,66 @@ fn test_search_filename_match_beats_path_only_match() {
 
     let _ = fs::remove_dir_all(&test_dir);
 }
+
+#[test]
+fn test_search_folder_index_and_folder_note_prioritized() {
+    let test_dir = std::env::temp_dir().join("synapse_folder_index_priority_test");
+    let _ = fs::remove_dir_all(&test_dir);
+    let folder = test_dir.join("👷 Trabajo").join("Kyndryl");
+    let interno = folder.join("Interno").join("2024 - Documentos");
+    let bcp = folder.join("BCP");
+    fs::create_dir_all(&interno).unwrap();
+    fs::create_dir_all(&bcp).unwrap();
+    let cache_file = test_dir.join("cache.bin");
+
+    fs::write(folder.join("index.md"), "# Carpetas\n").unwrap();
+    fs::write(folder.join("Kyndryl.md"), "# Tareas\n").unwrap();
+    fs::write(interno.join("Kyndryl.md"), "# Interno\n").unwrap();
+    fs::write(folder.join("03252025 - Kyndryl envia listado.pdf"), b"%PDF").unwrap();
+    fs::write(bcp.join("index.md"), "# Carpetas\n").unwrap();
+    fs::write(bcp.join("BCP.md"), "# BCP\n").unwrap();
+    fs::write(bcp.join("otra.md"), "# Otra\n").unwrap();
+
+    let engine = NavigationEngine::new(test_dir.clone(), cache_file);
+    engine.reconcile_sync();
+    // Aunque otras notas se abrieron recientemente, index.md y Kyndryl.md de la carpeta ganan
+    engine.record_opened("👷 Trabajo/Kyndryl/Interno/2024 - Documentos/Kyndryl.md");
+    engine.record_opened("👷 Trabajo/Kyndryl/03252025 - Kyndryl envia listado.pdf");
+
+    for query in ["Kyndryl", "kyndryl", "👷 Trabajo/Kyndryl", "👷 Trabajo/Kyndryl/"] {
+        let results = engine.search(query, 10);
+        let top2: Vec<&str> = results.iter().take(2).map(|m| m.path.as_str()).collect();
+        assert_eq!(
+            top2,
+            vec![
+                "👷 Trabajo/Kyndryl/index.md",
+                "👷 Trabajo/Kyndryl/Kyndryl.md"
+            ],
+            "query {:?} should prioritize folder index.md then folder note, got {:?}",
+            query,
+            results.iter().map(|m| m.path.as_str()).collect::<Vec<_>>()
+        );
+    }
+
+    // Subruta parcial de carpeta (sin prefijo raíz): Kyndryl/BCP y Kyndryl/BCP/
+    for query in ["Kyndryl/BCP", "Kyndryl/BCP/"] {
+        let results = engine.search(query, 10);
+        let top2: Vec<&str> = results.iter().take(2).map(|m| m.path.as_str()).collect();
+        assert_eq!(
+            top2,
+            vec![
+                "👷 Trabajo/Kyndryl/BCP/index.md",
+                "👷 Trabajo/Kyndryl/BCP/BCP.md"
+            ],
+            "subpath query {:?} should prioritize folder index.md then folder note, got {:?}",
+            query,
+            results.iter().map(|m| m.path.as_str()).collect::<Vec<_>>()
+        );
+    }
+
+    // Al buscar un archivo específico dentro de la carpeta, no se fuerza index.md al inicio
+    let specific = engine.search("👷 Trabajo/Kyndryl/otra", 10);
+    assert_eq!(specific[0].path.as_str(), "👷 Trabajo/Kyndryl/BCP/otra.md");
+
+    let _ = fs::remove_dir_all(&test_dir);
+}
