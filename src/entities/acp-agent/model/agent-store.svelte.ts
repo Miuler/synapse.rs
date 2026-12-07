@@ -1119,6 +1119,7 @@ export class AgentStore {
   setQuotaMinutes(minutes: number) {
     this.quotaMinutes = clampQuotaMinutes(minutes);
     save(QUOTA_MINUTES_KEY, String(this.quotaMinutes));
+    agentApi.setQuotaMinutes(this.quotaMinutes).catch(() => {});
   }
   /** Última cuota conocida de la cuenta de cada agente. */
   quotas = $state<Record<string, AgentQuota>>({});
