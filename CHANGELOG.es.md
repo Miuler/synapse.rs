@@ -13,6 +13,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 - Quick Open: cuando la búsqueda coincide con el nombre, subruta o ruta completa de una carpeta, prioriza en primer lugar su `index.md` (mostrado como `<carpeta> (index.md)`) seguido de `<carpeta>.md` si existe dentro de esa carpeta.
 - MCP: migrados los transportes stdio (`--mcp`) y Streamable HTTP embebido (`McpBackgroundRuntime`) al SDK oficial `rmcp` v3, incorporando soporte para MCP `2026-07-28` (`server/discover`, ejecución stateless, `resultType` y cabeceras SEP-2243) manteniendo la compatibilidad hacia atrás (`2025-11-25` a `2024-11-05`) y la validación de cabecera `Host` local frente a ataques de DNS rebinding.
+- Chat ACP: medida la duración de los bloques de pensamiento del agente en Rust (`connection.rs`) para mostrar «Pensó durante Xs» / «Thought for Xs» (o «Pensamiento» / «Thought» sin puntos suspensivos en historial previo).
 
 ## [1.0.0-beta.13] - 2026-12-05
 

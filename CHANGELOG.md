@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Quick Open: when the query matches a folder name, subpath, or full path, prioritize the folder's `index.md` first (displayed as `<folder> (index.md)`) followed by `<folder>.md` if it exists inside that folder.
 - MCP: migrated both stdio (`--mcp`) and embedded Streamable HTTP (`McpBackgroundRuntime`) server transports to the official `rmcp` v3 SDK, adding support for MCP `2026-07-28` (`server/discover`, stateless execution, `resultType`, SEP-2243 headers) while preserving backwards compatibility (`2025-11-25` through `2024-11-05`) and local `Host` validation against DNS-rebinding attacks.
+- ACP Chat: measure agent thinking block duration in Rust (`connection.rs`) and display "Thought for Xs" / "Pensó durante Xs" (falling back to "Thought" / "Pensamiento" without ellipsis) on completed thought blocks.
 
 ## [1.0.0-beta.13] - 2026-12-05
 

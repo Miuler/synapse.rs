@@ -18,6 +18,8 @@ pub(super) struct Connection {
     permissions: Arc<Mutex<HashMap<String, Value>>>,
     /// Solicitudes de elicitación del agente sin responder: id expuesto → id JSON-RPC original.
     elicitations: Arc<Mutex<HashMap<String, Value>>>,
+    /// Inicio del bloque `thought` activo por sesión, para medir su duración.
+    thought_started: Arc<Mutex<HashMap<String, std::time::Instant>>>,
 }
 
 impl Connection {
@@ -34,6 +36,7 @@ impl Connection {
             pending: Arc::default(),
             permissions: Arc::default(),
             elicitations: Arc::default(),
+            thought_started: Arc::default(),
         });
         let reader_conn = conn.clone();
         tokio::spawn(async move {
@@ -98,6 +101,29 @@ impl Connection {
             // Aviso del agente
             (Some("session/update"), None) => {
                 if let Some(params) = msg.get("params") {
+                    if let (Some(sid), Some(kind)) = (
+                        params.get("sessionId").and_then(Value::as_str),
+                        params
+                            .get("update")
+                            .and_then(|u| u.get("sessionUpdate"))
+                            .and_then(Value::as_str),
+                    ) {
+                        let mut started = self.thought_started.lock().await;
+                        if kind == "agent_thought_chunk" {
+                            started
+                                .entry(sid.to_string())
+                                .or_insert_with(std::time::Instant::now);
+                        } else if let Some(t0) = started.remove(sid) {
+                            sink(
+                                "acp://stream",
+                                json!({
+                                    "sessionId": sid,
+                                    "kind": "thought_done",
+                                    "durationMs": t0.elapsed().as_millis() as u64,
+                                }),
+                            );
+                        }
+                    }
                     for (event, payload) in update_events(params) {
                         sink(event, payload);
                     }

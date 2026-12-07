@@ -905,7 +905,11 @@
           <details class="acp-thought">
             <summary title={t('acp.chat.thoughtSummaryTitle')}>
               <span aria-hidden="true">🧠</span>
-              <span class="acp-thought-label">{t('acp.chat.thoughtLabel')}<span class="acp-thought-ellipsis" aria-hidden="true">…</span></span>
+              <span class="acp-thought-label">
+                {item.durationMs !== undefined
+                  ? t('acp.chat.thoughtDuration', { seconds: Math.max(1, Math.round(item.durationMs / 1000)) })
+                  : t('acp.chat.thoughtLabel')}
+              </span>
             </summary>
             <div class="acp-thought-body">{item.text.trim()}</div>
           </details>
