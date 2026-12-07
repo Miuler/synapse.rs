@@ -104,7 +104,22 @@ tokio = { version = "1", features = [
   "sync",
   "time",
   "signal",
+  "net",
 ] }
+# Servidor MCP oficial (especificación 2026-07-28 y anteriores)
+rmcp = { version = "3", default-features = false, features = [
+  "server",
+  "transport-io",
+  "transport-async-rw",
+  "transport-streamable-http-server",
+  "transport-streamable-http-server-session",
+] }
+http = "1"
+http-body-util = "0.1"
+bytes = "1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "http1"] }
+tokio-util = "0.7"
 calamine = { version = "0.38", default-features = false }
 # Beta fijada: la 3.x estable arrastra zip 8, con vulnerabilidades conocidas (RUSTSEC-2026-0548 y otras)
 umya-spreadsheet = "=4.0.0-beta.1"

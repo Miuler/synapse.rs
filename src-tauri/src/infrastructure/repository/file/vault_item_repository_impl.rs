@@ -498,13 +498,15 @@ impl VaultItemRepository for VaultItemRepositoryImpl {
         relative_path: &str,
     ) -> Result<Vec<FolderEntry>, String> {
         let entries = fs::read_dir(vault_path.join(relative_path)).map_err(|e| e.to_string())?;
-        Ok(entries
+        let mut result: Vec<FolderEntry> = entries
             .flatten()
             .map(|entry| FolderEntry {
                 name: entry.file_name().to_string_lossy().to_string(),
                 is_dir: entry.file_type().map(|t| t.is_dir()).unwrap_or(false),
             })
-            .collect())
+            .collect();
+        result.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(result)
     }
 
     fn exists(&self, vault_path: &Path, relative_path: &str) -> bool {
@@ -530,6 +532,7 @@ impl VaultItemRepository for VaultItemRepositoryImpl {
                     files.push(rel.to_string_lossy().replace('\\', "/"));
                 }
         }
+        files.sort();
         Ok(files)
     }
 

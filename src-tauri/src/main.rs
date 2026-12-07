@@ -84,10 +84,18 @@ fn main() {
         );
         let mcp_server = McpStdioServer::new(mcp_tool_handler);
 
-        let stdin = io::stdin();
-        let stdout = io::stdout();
+        let rt = match tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(rt) => rt,
+            Err(e) => {
+                eprintln!("[Synapse MCP] Error iniciando runtime Tokio: {}", e);
+                return;
+            }
+        };
 
-        if let Err(e) = mcp_server.run_loop(stdin.lock(), stdout.lock()) {
+        if let Err(e) = rt.block_on(mcp_server.serve_stdio()) {
             eprintln!("[Synapse MCP] Error en el bucle stdio: {}", e);
         }
         return;

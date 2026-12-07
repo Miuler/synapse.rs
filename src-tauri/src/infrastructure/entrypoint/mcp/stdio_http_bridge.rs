@@ -45,7 +45,7 @@ pub fn post_with(
         .collect();
     let request = format!(
         "POST {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\n\
-         Accept: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+         Accept: application/json, text/event-stream\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     let map_io = |e: std::io::Error| {
@@ -64,6 +64,7 @@ pub fn post_with(
     stream.write_all(request.as_bytes()).map_err(map_io)?;
     let mut reader = BufReader::new(stream);
     let mut length = 0usize;
+    let mut has_content_length = false;
     let mut status = String::new();
     reader.read_line(&mut status).map_err(map_io)?;
     if !status.contains(" 200 ") && !status.contains(" 202 ") {
@@ -76,13 +77,23 @@ pub fn post_with(
         }
         if let Some((k, v)) = line.split_once(':')
             && k.trim().eq_ignore_ascii_case("content-length")
+            && let Ok(parsed) = v.trim().parse()
         {
-            length = v.trim().parse().unwrap_or(0);
+            length = parsed;
+            has_content_length = true;
         }
     }
-    let mut buf = vec![0u8; length];
-    reader.read_exact(&mut buf).map_err(map_io)?;
-    Ok(String::from_utf8_lossy(&buf).into_owned())
+    if has_content_length {
+        let mut buf = vec![0u8; length];
+        reader.read_exact(&mut buf).map_err(map_io)?;
+        Ok(String::from_utf8_lossy(&buf).into_owned())
+    } else if status.contains(" 202 ") {
+        Ok(String::new())
+    } else {
+        let mut buf = Vec::new();
+        reader.read_to_end(&mut buf).map_err(map_io)?;
+        Ok(String::from_utf8_lossy(&buf).into_owned())
+    }
 }
 
 /// Bucle del puente: una línea de `stdin`, un POST, una línea a `stdout`. El token de sesión que
@@ -98,13 +109,39 @@ fn run_as(
     input: impl BufRead,
     mut output: impl Write,
 ) -> Result<(), String> {
-    let headers: Vec<(&str, &str)> = token.map(|t| (SESSION_HEADER, t)).into_iter().collect();
     for line in input.lines() {
         let line = line.map_err(|e| e.to_string())?;
-        if line.trim().is_empty() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
             continue;
         }
-        match post_with(url, line.trim(), &headers, TIMEOUT) {
+        let parsed = serde_json::from_str::<serde_json::Value>(trimmed).ok();
+        let proto_ver = parsed
+            .as_ref()
+            .and_then(|v| v["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"].as_str());
+        let method = parsed.as_ref().and_then(|v| v["method"].as_str());
+        let target_name = parsed.as_ref().and_then(|v| match method {
+            Some("tools/call" | "prompts/get") => v["params"]["name"].as_str(),
+            Some("resources/read" | "resources/subscribe" | "resources/unsubscribe") => {
+                v["params"]["uri"].as_str()
+            }
+            Some("tasks/get" | "tasks/update" | "tasks/cancel") => v["params"]["taskId"].as_str(),
+            _ => None,
+        });
+        let mut req_headers: Vec<(&str, &str)> =
+            token.map(|t| (SESSION_HEADER, t)).into_iter().collect();
+        if let Some(ver) = proto_ver {
+            req_headers.push(("MCP-Protocol-Version", ver));
+            if ver >= "2026-07-28"
+                && let Some(m) = method
+            {
+                req_headers.push(("Mcp-Method", m));
+                if let Some(name) = target_name {
+                    req_headers.push(("Mcp-Name", name));
+                }
+            }
+        }
+        match post_with(url, trimmed, &req_headers, TIMEOUT) {
             Ok(resp) if !resp.trim().is_empty() => {
                 writeln!(output, "{}", resp.trim()).map_err(|e| e.to_string())?;
                 output.flush().map_err(|e| e.to_string())?;
@@ -112,9 +149,7 @@ fn run_as(
             Ok(_) => {}
             Err(e) => {
                 // Responder el error para que el agente no quede esperando
-                let id = serde_json::from_str::<serde_json::Value>(&line)
-                    .ok()
-                    .and_then(|v| v.get("id").cloned());
+                let id = parsed.and_then(|v| v.get("id").cloned());
                 if let Some(id) = id {
                     let err = serde_json::json!({"jsonrpc": "2.0", "id": id,
                         "error": {"code": -32603, "message": e}});
