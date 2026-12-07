@@ -1082,8 +1082,16 @@ export class Conversation {
   }
 
   /** Eventos del agente para esta conversación. */
-  onStream(kind: string, text: string) {
+  onStream(kind: string, text?: string, durationMs?: number) {
     if (kind === 'user') return;
+    if (kind === 'thought_done') {
+      const last = this.items.at(-1);
+      if (last && last.type === 'thought' && durationMs !== undefined) {
+        last.durationMs = durationMs;
+      }
+      return;
+    }
+    if (!text) return;
     const type = kind === 'thought' ? 'thought' : 'agent';
     const last = this.items.at(-1);
     if (last && last.type === type) last.text += text;
@@ -1273,7 +1281,7 @@ export class AgentStore {
         else this.#earlyTitles.set(e.sessionId, e.title);
       },
       onConfig: (e) => this.#bySession(e.sessionId)?.applyConfig(e.config),
-      onStream: (e) => this.#bySession(e.sessionId)?.onStream(e.kind, e.text),
+      onStream: (e) => this.#bySession(e.sessionId)?.onStream(e.kind, e.text, e.durationMs),
       onToolCall: (e) => {
         const c = this.#bySession(e.sessionId);
         if (!c) return;

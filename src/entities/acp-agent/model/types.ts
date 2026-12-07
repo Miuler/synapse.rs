@@ -235,8 +235,9 @@ export interface ElicitationAnswer {
 
 export interface StreamEvent {
   sessionId: string;
-  kind: 'message' | 'thought' | 'user';
-  text: string;
+  kind: 'message' | 'thought' | 'thought_done' | 'user';
+  text?: string;
+  durationMs?: number;
 }
 
 export interface ToolCallEvent {
@@ -360,7 +361,7 @@ export type ChatItem =
       mentions?: Mention[];
     }
   | { type: 'agent'; id: number; text: string }
-  | { type: 'thought'; id: number; text: string }
+  | { type: 'thought'; id: number; text: string; durationMs?: number }
   | {
       type: 'tool';
       id: number;
