@@ -1,114 +1,8 @@
-//! Tipos del protocolo MCP (JSON-RPC 2.0) y estado del servidor. Son del punto de entrada,
-//! no conceptos de negocio.
+//! Tipos de herramientas y estado del servidor MCP. Los tipos de protocolo y mensajes JSON-RPC
+//! viven en `rmcp::model`.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-/// Solicitud estándar JSON-RPC 2.0
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct JsonRpcRequest {
-    pub jsonrpc: String,
-    pub id: Option<Value>,
-    pub method: String,
-    #[serde(default)]
-    pub params: Option<Value>,
-}
-
-/// Respuesta exitosa estándar JSON-RPC 2.0
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct JsonRpcResponse {
-    pub jsonrpc: String,
-    pub id: Value,
-    pub result: Value,
-}
-
-/// Respuesta de error estándar JSON-RPC 2.0
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct JsonRpcErrorResponse {
-    pub jsonrpc: String,
-    pub id: Option<Value>,
-    pub error: JsonRpcError,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct JsonRpcError {
-    pub code: i32,
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<Value>,
-}
-
-impl JsonRpcResponse {
-    pub fn new(id: Value, result: Value) -> Self {
-        Self {
-            jsonrpc: "2.0".to_string(),
-            id,
-            result,
-        }
-    }
-}
-
-impl JsonRpcErrorResponse {
-    pub fn new(id: Option<Value>, code: i32, message: impl Into<String>) -> Self {
-        Self {
-            jsonrpc: "2.0".to_string(),
-            id,
-            error: JsonRpcError {
-                code,
-                message: message.into(),
-                data: None,
-            },
-        }
-    }
-}
-
-// ==========================================
-// Protocolo MCP (Model Context Protocol) DTOs
-// ==========================================
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpServerInfo {
-    pub name: String,
-    pub version: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpServerCapabilities {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tools: Option<McpToolsCapability>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub resources: Option<McpResourcesCapability>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub prompts: Option<McpPromptsCapability>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct McpToolsCapability {
-    #[serde(default)]
-    pub list_changed: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct McpResourcesCapability {
-    #[serde(default)]
-    pub subscribe: bool,
-    #[serde(default)]
-    pub list_changed: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct McpPromptsCapability {
-    #[serde(default)]
-    pub list_changed: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpInitializeResult {
-    #[serde(rename = "protocolVersion")]
-    pub protocol_version: String,
-    pub capabilities: McpServerCapabilities,
-    #[serde(rename = "serverInfo")]
-    pub server_info: McpServerInfo,
-}
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub struct McpToolAnnotations {
@@ -144,6 +38,18 @@ impl McpToolAnnotations {
     }
 }
 
+impl From<McpToolAnnotations> for rmcp::model::ToolAnnotations {
+    fn from(a: McpToolAnnotations) -> Self {
+        rmcp::model::ToolAnnotations::from_raw(
+            None,
+            a.read_only_hint,
+            a.destructive_hint,
+            a.idempotent_hint,
+            a.open_world_hint,
+        )
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpTool {
     pub name: String,
@@ -152,6 +58,20 @@ pub struct McpTool {
     pub annotations: Option<McpToolAnnotations>,
     #[serde(rename = "inputSchema")]
     pub input_schema: Value,
+}
+
+impl From<McpTool> for rmcp::model::Tool {
+    fn from(tool: McpTool) -> Self {
+        let schema = match tool.input_schema {
+            Value::Object(map) => Arc::new(map),
+            _ => Arc::new(rmcp::model::JsonObject::new()),
+        };
+        let mut rmcp_tool = rmcp::model::Tool::new(tool.name, tool.description, schema);
+        if let Some(annotations) = tool.annotations {
+            rmcp_tool = rmcp_tool.with_annotations(annotations.into());
+        }
+        rmcp_tool
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -192,6 +112,17 @@ impl McpContentItem {
     }
 }
 
+impl From<McpContentItem> for rmcp::model::ContentBlock {
+    fn from(item: McpContentItem) -> Self {
+        match (item.content_type.as_str(), item.data, item.mime_type) {
+            ("image", Some(data), Some(mime_type)) => {
+                rmcp::model::ContentBlock::image(data, mime_type)
+            }
+            _ => rmcp::model::ContentBlock::text(item.text.unwrap_or_default()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpCallToolResult {
     pub content: Vec<McpContentItem>,
@@ -215,74 +146,15 @@ impl McpCallToolResult {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpResource {
-    pub uri: String,
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[serde(rename = "mimeType", skip_serializing_if = "Option::is_none")]
-    pub mime_type: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpResourcesListResult {
-    pub resources: Vec<McpResource>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpResourceContent {
-    pub uri: String,
-    #[serde(rename = "mimeType", skip_serializing_if = "Option::is_none")]
-    pub mime_type: Option<String>,
-    pub text: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpReadResourceResult {
-    pub contents: Vec<McpResourceContent>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpPromptArgument {
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[serde(default)]
-    pub required: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpPrompt {
-    pub name: String,
-    pub description: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub arguments: Vec<McpPromptArgument>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpPromptsListResult {
-    pub prompts: Vec<McpPrompt>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpPromptMessageContent {
-    #[serde(rename = "type")]
-    pub content_type: String,
-    pub text: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpPromptMessage {
-    pub role: String, // "user" | "assistant"
-    pub content: McpPromptMessageContent,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpGetPromptResult {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    pub messages: Vec<McpPromptMessage>,
+impl From<McpCallToolResult> for rmcp::model::CallToolResult {
+    fn from(res: McpCallToolResult) -> Self {
+        let content = res.content.into_iter().map(Into::into).collect();
+        if res.is_error {
+            rmcp::model::CallToolResult::error(content)
+        } else {
+            rmcp::model::CallToolResult::success(content)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

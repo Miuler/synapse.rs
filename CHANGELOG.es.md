@@ -12,6 +12,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Cambiado
 
 - Quick Open: cuando la búsqueda coincide con el nombre, subruta o ruta completa de una carpeta, prioriza en primer lugar su `index.md` (mostrado como `<carpeta> (index.md)`) seguido de `<carpeta>.md` si existe dentro de esa carpeta.
+- MCP: migrados los transportes stdio (`--mcp`) y Streamable HTTP embebido (`McpBackgroundRuntime`) al SDK oficial `rmcp` v3, incorporando soporte para MCP `2026-07-28` (`server/discover`, ejecución stateless, `resultType` y cabeceras SEP-2243) manteniendo la compatibilidad hacia atrás (`2025-11-25` a `2024-11-05`) y la validación de cabecera `Host` local frente a ataques de DNS rebinding.
 
 ## [1.0.0-beta.13] - 2026-12-05
 

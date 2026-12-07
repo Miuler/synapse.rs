@@ -5,9 +5,106 @@ use app_lib::infrastructure::repository::git::version_control_impl::VersionContr
 use app_lib::infrastructure::repository::tantivy::full_text_index_impl::FullTextIndexImpl;
 use serde_json::json;
 use std::fs;
-use std::io::Cursor;
 use std::sync::Arc;
 use tempfile::tempdir;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
+
+struct TestStdioClient {
+    rt: tokio::runtime::Runtime,
+    writer: Option<DuplexStream>,
+    reader: BufReader<DuplexStream>,
+    server_task: Option<tokio::task::JoinHandle<Result<(), String>>>,
+}
+
+impl TestStdioClient {
+    fn new<R, I, G>(server: McpStdioServer<R, I, G>) -> Self
+    where
+        R: app_lib::domain::note::note_repository::NoteRepository + 'static,
+        I: app_lib::domain::search::full_text_index::FullTextIndex + ?Sized + 'static,
+        G: app_lib::domain::version::version_control::VersionControl + 'static,
+    {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("Debe construir runtime Tokio para test MCP");
+        let (client_tx, server_rx) = tokio::io::duplex(256 * 1024);
+        let (server_tx, client_rx) = tokio::io::duplex(256 * 1024);
+        let server_task = rt.spawn(async move { server.serve_io(server_rx, server_tx).await });
+        Self {
+            rt,
+            writer: Some(client_tx),
+            reader: BufReader::new(client_rx),
+            server_task: Some(server_task),
+        }
+    }
+
+    fn connect_and_initialize<R, I, G>(server: McpStdioServer<R, I, G>) -> Self
+    where
+        R: app_lib::domain::note::note_repository::NoteRepository + 'static,
+        I: app_lib::domain::search::full_text_index::FullTextIndex + ?Sized + 'static,
+        G: app_lib::domain::version::version_control::VersionControl + 'static,
+    {
+        let mut client = Self::new(server);
+        let init_req = json!({
+            "jsonrpc": "2.0",
+            "id": 0,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": { "name": "test-client", "version": "1.0" }
+            }
+        })
+        .to_string();
+        let init_resp = client.send_raw(&init_req);
+        let init_val: serde_json::Value = serde_json::from_str(&init_resp).unwrap();
+        assert_eq!(
+            init_val["result"]["serverInfo"]["name"],
+            "synapse-mcp-server"
+        );
+        let initialized = json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+        })
+        .to_string();
+        client.send_notification(&initialized);
+        client
+    }
+
+    fn send_notification(&mut self, msg: &str) {
+        let writer = self.writer.as_mut().expect("writer activo");
+        self.rt.block_on(async {
+            writer.write_all(msg.as_bytes()).await.unwrap();
+            writer.write_all(b"\n").await.unwrap();
+            writer.flush().await.unwrap();
+        });
+    }
+
+    fn send_raw(&mut self, msg: &str) -> String {
+        let writer = self.writer.as_mut().expect("writer activo");
+        let reader = &mut self.reader;
+        self.rt.block_on(async {
+            writer.write_all(msg.as_bytes()).await.unwrap();
+            writer.write_all(b"\n").await.unwrap();
+            writer.flush().await.unwrap();
+            let mut line = String::new();
+            let n = reader.read_line(&mut line).await.unwrap();
+            assert!(n > 0, "El servidor MCP cerró stdio inesperadamente");
+            line.trim_end_matches(&['\r', '\n'][..]).to_string()
+        })
+    }
+
+    fn finish(mut self) -> Result<(), String> {
+        drop(self.writer.take());
+        if let Some(handle) = self.server_task.take() {
+            self.rt
+                .block_on(handle)
+                .map_err(|e| e.to_string())?
+        } else {
+            Ok(())
+        }
+    }
+}
 
 /// Las pruebas no escriben en la configuración real del usuario (`~/.config/synapsers`, donde está
 /// el registro de puertos del MCP): usan una carpeta temporal propia para todo el binario.
@@ -49,23 +146,33 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
 
     let tool_handler = McpToolHandler::new(vault_path.clone(), note_repo, full_text_index, git_service, std::sync::Arc::new(app_lib::infrastructure::repository::file::vault_item_repository_impl::VaultItemRepositoryImpl), std::sync::Arc::new(app_lib::infrastructure::repository::file::pdf_document_repository_impl::PdfDocumentRepositoryImpl));
     let server = McpStdioServer::new(tool_handler);
+    let mut client = TestStdioClient::new(server);
 
-    // 1. Test initialize
+    // 1. Test initialize + notifications/initialized
     let init_req = json!({
         "jsonrpc": "2.0",
         "id": 1,
         "method": "initialize",
-        "params": {}
+        "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": { "name": "test-client", "version": "1.0" }
+        }
     })
     .to_string();
 
-    let resp_init = server
-        .handle_line(&init_req)
-        .expect("Debe responder a initialize");
+    let resp_init = client.send_raw(&init_req);
     let init_val: serde_json::Value = serde_json::from_str(&resp_init).unwrap();
     assert_eq!(
         init_val["result"]["serverInfo"]["name"],
         "synapse-mcp-server"
+    );
+    client.send_notification(
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+        })
+        .to_string(),
     );
 
     // 2. Test tools/list con todas las herramientas enriquecidas
@@ -77,9 +184,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
     })
     .to_string();
 
-    let resp_tools = server
-        .handle_line(&list_req)
-        .expect("Debe responder a tools/list");
+    let resp_tools = client.send_raw(&list_req);
     let tools_val: serde_json::Value = serde_json::from_str(&resp_tools).unwrap();
     let tools = tools_val["result"]["tools"].as_array().unwrap();
     assert!(tools.iter().any(|t| t["name"] == "search_notes"));
@@ -148,9 +253,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
     })
     .to_string();
 
-    let resp_search = server
-        .handle_line(&search_req)
-        .expect("Debe responder a search_notes");
+    let resp_search = client.send_raw(&search_req);
     let search_val: serde_json::Value = serde_json::from_str(&resp_search).unwrap();
     let text = search_val["result"]["content"][0]["text"].as_str().unwrap();
     assert!(text.contains("arquitectura.md"));
@@ -170,9 +273,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
     })
     .to_string();
 
-    let resp_bl = server
-        .handle_line(&backlinks_req)
-        .expect("Debe responder a get_backlinks_and_relations");
+    let resp_bl = client.send_raw(&backlinks_req);
     let bl_val: serde_json::Value = serde_json::from_str(&resp_bl).unwrap();
     let bl_text = bl_val["result"]["content"][0]["text"].as_str().unwrap();
     assert!(bl_text.contains("arquitectura.md")); // arquitectura.md tiene un enlace hacia [[agentes]]
@@ -194,9 +295,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
     })
     .to_string();
 
-    let resp_write = server
-        .handle_line(&write_req)
-        .expect("Debe responder a write_note");
+    let resp_write = client.send_raw(&write_req);
     let write_val: serde_json::Value = serde_json::from_str(&resp_write).unwrap();
     assert!(!write_val["result"]["isError"].as_bool().unwrap_or(false));
 
@@ -216,9 +315,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
         }
     })
     .to_string();
-    let _ = server
-        .handle_line(&write_req_2)
-        .expect("Debe guardar hermana.md");
+    let _ = client.send_raw(&write_req_2);
     std::fs::create_dir_all(vault_path.join("notas/subcarpeta")).unwrap();
 
     // 6. Test list_folder_contents sobre 'notas'
@@ -236,9 +333,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
         }
     })
     .to_string();
-    let resp_folder = server
-        .handle_line(&folder_req)
-        .expect("Debe responder a list_folder_contents");
+    let resp_folder = client.send_raw(&folder_req);
     let folder_val: serde_json::Value = serde_json::from_str(&resp_folder).unwrap();
     let folder_text = folder_val["result"]["content"][0]["text"].as_str().unwrap();
     assert!(folder_text.contains("notas/nuevo.md"));
@@ -260,9 +355,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
         }
     })
     .to_string();
-    let resp_siblings = server
-        .handle_line(&siblings_req)
-        .expect("Debe responder a list_sibling_notes");
+    let resp_siblings = client.send_raw(&siblings_req);
     let siblings_val: serde_json::Value = serde_json::from_str(&resp_siblings).unwrap();
     let siblings_text = siblings_val["result"]["content"][0]["text"]
         .as_str()
@@ -290,9 +383,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
         }
     })
     .to_string();
-    let resp_move = server
-        .handle_line(&move_req)
-        .expect("Debe responder a move_notes");
+    let resp_move = client.send_raw(&move_req);
     let move_val: serde_json::Value = serde_json::from_str(&resp_move).unwrap();
     let move_text = move_val["result"]["content"][0]["text"].as_str().unwrap();
     let parsed_move: serde_json::Value = serde_json::from_str(move_text).unwrap();
@@ -316,9 +407,7 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
         }
     })
     .to_string();
-    let resp_del_fail = server
-        .handle_line(&del_occ_mismatch_req)
-        .expect("Debe responder a delete_note");
+    let resp_del_fail = client.send_raw(&del_occ_mismatch_req);
     let del_fail_val: serde_json::Value = serde_json::from_str(&resp_del_fail).unwrap();
     assert!(del_fail_val["result"]["isError"].as_bool().unwrap_or(false));
     assert!(vault_path.join("archivo/2026/nuevo.md").exists());
@@ -335,20 +424,73 @@ fn test_mcp_server_initialize_tools_and_read_write_cycle() {
         }
     })
     .to_string();
-    let resp_del = server.handle_line(&del_req).expect("Debe eliminar la nota");
+    let resp_del = client.send_raw(&del_req);
     let del_val: serde_json::Value = serde_json::from_str(&resp_del).unwrap();
     assert!(!del_val["result"]["isError"].as_bool().unwrap_or(false));
     assert!(!vault_path.join("archivo/2026/nuevo.md").exists());
 
-    // 10. Test run_loop con simulación de stream
-    let input_lines = format!("{}\n{}\n", init_req, list_req);
-    let mut output = Vec::new();
-    let input_cursor = Cursor::new(input_lines.into_bytes());
+    // 10. Test resources/list y prompts/list sobre el mismo transporte stdio
+    let res_list_req = json!({
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "resources/list",
+        "params": {}
+    })
+    .to_string();
+    let res_list_val: serde_json::Value =
+        serde_json::from_str(&client.send_raw(&res_list_req)).unwrap();
+    assert!(res_list_val["result"]["resources"].is_array());
 
-    server.run_loop(input_cursor, &mut output).unwrap();
-    let output_str = String::from_utf8(output).unwrap();
-    assert!(output_str.contains("synapse-mcp-server"));
-    assert!(output_str.contains("full_text_search"));
+    let prompts_list_req = json!({
+        "jsonrpc": "2.0",
+        "id": 13,
+        "method": "prompts/list",
+        "params": {}
+    })
+    .to_string();
+    let prompts_list_val: serde_json::Value =
+        serde_json::from_str(&client.send_raw(&prompts_list_req)).unwrap();
+    assert!(prompts_list_val["result"]["prompts"].is_array());
+
+    client
+        .finish()
+        .expect("El servidor stdio debe cerrar limpiamente en EOF");
+
+    // 11. Test MCP 2026-07-28 server/discover sobre stdio sin initialize previo (EOF limpio)
+    let discover_handler = McpToolHandler::new(
+        vault_path,
+        NoteRepositoryImpl::new(),
+        None::<Arc<dyn app_lib::domain::search::full_text_index::FullTextIndex>>,
+        None::<Arc<VersionControlImpl>>,
+        std::sync::Arc::new(app_lib::infrastructure::repository::file::vault_item_repository_impl::VaultItemRepositoryImpl),
+        std::sync::Arc::new(app_lib::infrastructure::repository::file::pdf_document_repository_impl::PdfDocumentRepositoryImpl),
+    );
+    let mut discover_client = TestStdioClient::new(McpStdioServer::new(discover_handler));
+    let discover_req = json!({
+        "jsonrpc": "2.0",
+        "id": 14,
+        "method": "server/discover",
+        "params": {
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }
+        }
+    })
+    .to_string();
+    let discover_val: serde_json::Value =
+        serde_json::from_str(&discover_client.send_raw(&discover_req)).unwrap();
+    assert_eq!(
+        discover_val["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "synapse-mcp-server"
+    );
+    let versions = discover_val["result"]["supportedVersions"]
+        .as_array()
+        .expect("supportedVersions debe ser un arreglo");
+    assert!(versions.iter().any(|v| v == "2026-07-28"));
+    discover_client
+        .finish()
+        .expect("EOF tras server/discover debe finalizar sin error");
 }
 
 struct DummyMcpProvider {
@@ -394,7 +536,7 @@ fn test_mcp_background_runtime_lifecycle_and_http() {
         let mut stream = TcpStream::connect(format!("127.0.0.1:{}", port))
             .expect("Debe conectar a servidor HTTP");
         stream
-            .write_all(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            .write_all(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
             .unwrap();
         let mut response = String::new();
         stream.read_to_string(&mut response).unwrap();
@@ -408,12 +550,16 @@ fn test_mcp_background_runtime_lifecycle_and_http() {
             "jsonrpc": "2.0",
             "id": 42,
             "method": "initialize",
-            "params": {}
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": { "name": "test-http-client", "version": "1.0" }
+            }
         })
         .to_string();
 
         let req = format!(
-            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\nContent-Type: application/json\r\n\r\n{}",
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nConnection: close\r\n\r\n{}",
             body.len(),
             body
         );
@@ -560,7 +706,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         std::sync::Arc::new(app_lib::infrastructure::repository::file::vault_item_repository_impl::VaultItemRepositoryImpl),
         std::sync::Arc::new(app_lib::infrastructure::repository::file::pdf_document_repository_impl::PdfDocumentRepositoryImpl),
     );
-    let server = McpStdioServer::new(tool_handler);
+    let mut client = TestStdioClient::connect_and_initialize(McpStdioServer::new(tool_handler));
 
     // 1. Probar read_note en mode='metadata_only'
     let req_meta = json!({
@@ -576,7 +722,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_meta = server.handle_line(&req_meta).unwrap();
+    let resp_meta = client.send_raw(&req_meta);
     let val_meta: serde_json::Value = serde_json::from_str(&resp_meta).unwrap();
     let meta_obj: serde_json::Value =
         serde_json::from_str(val_meta["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
@@ -604,7 +750,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_search_in = server.handle_line(&req_search_in).unwrap();
+    let resp_search_in = client.send_raw(&req_search_in);
     let val_search_in: serde_json::Value = serde_json::from_str(&resp_search_in).unwrap();
     let search_in_obj: serde_json::Value = serde_json::from_str(
         val_search_in["result"]["content"][0]["text"]
@@ -637,7 +783,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_patch_dry = server.handle_line(&req_patch_dry).unwrap();
+    let resp_patch_dry = client.send_raw(&req_patch_dry);
     let val_patch_dry: serde_json::Value = serde_json::from_str(&resp_patch_dry).unwrap();
     let patch_dry_obj: serde_json::Value = serde_json::from_str(
         val_patch_dry["result"]["content"][0]["text"]
@@ -668,7 +814,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_patch_real = server.handle_line(&req_patch_real).unwrap();
+    let resp_patch_real = client.send_raw(&req_patch_real);
     let val_patch_real: serde_json::Value = serde_json::from_str(&resp_patch_real).unwrap();
     let patch_real_obj: serde_json::Value = serde_json::from_str(
         val_patch_real["result"]["content"][0]["text"]
@@ -702,7 +848,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_patch_occ_fail = server.handle_line(&req_patch_occ_fail).unwrap();
+    let resp_patch_occ_fail = client.send_raw(&req_patch_occ_fail);
     assert!(
         resp_patch_occ_fail.contains("Conflicto OCC") || resp_patch_occ_fail.contains("isError")
     );
@@ -722,8 +868,9 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_append = server.handle_line(&req_append).unwrap();
-    assert!(!resp_append.contains(r#""isError":true"#));
+    let resp_append = client.send_raw(&req_append);
+    let val_append: serde_json::Value = serde_json::from_str(&resp_append).unwrap();
+    assert_ne!(val_append["result"]["isError"], serde_json::json!(true));
     let after_append = repo.read_note(&vault_path, &rel_path).unwrap();
     assert!(
         after_append
@@ -746,8 +893,9 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_meta_up = server.handle_line(&req_meta_up).unwrap();
-    assert!(!resp_meta_up.contains(r#""isError":true"#));
+    let resp_meta_up = client.send_raw(&req_meta_up);
+    let val_meta_up: serde_json::Value = serde_json::from_str(&resp_meta_up).unwrap();
+    assert_ne!(val_meta_up["result"]["isError"], serde_json::json!(true));
     let after_meta = repo.read_note(&vault_path, &rel_path).unwrap();
     let tags = after_meta.frontmatter.unwrap().tags;
     assert!(tags.iter().any(|i| i == "onion-architecture"));
@@ -767,7 +915,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_diagrams = server.handle_line(&req_diagrams).unwrap();
+    let resp_diagrams = client.send_raw(&req_diagrams);
     let val_diag: serde_json::Value = serde_json::from_str(&resp_diagrams).unwrap();
     let diag_obj: serde_json::Value =
         serde_json::from_str(val_diag["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
@@ -793,7 +941,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_tag_hier = server.handle_line(&req_tag_hier).unwrap();
+    let resp_tag_hier = client.send_raw(&req_tag_hier);
     let val_tag_hier: serde_json::Value = serde_json::from_str(&resp_tag_hier).unwrap();
     let notes_tag_hier: serde_json::Value = serde_json::from_str(
         val_tag_hier["result"]["content"][0]["text"]
@@ -827,8 +975,9 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_fuzzy_patch = server.handle_line(&req_fuzzy_patch).unwrap();
-    assert!(!resp_fuzzy_patch.contains(r#""isError":true"#));
+    let resp_fuzzy_patch = client.send_raw(&req_fuzzy_patch);
+    let val_fuzzy_patch: serde_json::Value = serde_json::from_str(&resp_fuzzy_patch).unwrap();
+    assert_ne!(val_fuzzy_patch["result"]["isError"], serde_json::json!(true));
     let after_fuzzy = repo.read_note(&vault_path, &rel_path).unwrap();
     assert!(
         after_fuzzy
@@ -850,7 +999,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_outline = server.handle_line(&req_outline).unwrap();
+    let resp_outline = client.send_raw(&req_outline);
     let val_outline: serde_json::Value = serde_json::from_str(&resp_outline).unwrap();
     let obj_outline: serde_json::Value = serde_json::from_str(
         val_outline["result"]["content"][0]["text"]
@@ -875,7 +1024,7 @@ A[Cliente ACP] --> B[Servidor MCP]
         }
     })
     .to_string();
-    let resp_section = server.handle_line(&req_section).unwrap();
+    let resp_section = client.send_raw(&req_section);
     let val_section: serde_json::Value = serde_json::from_str(&resp_section).unwrap();
     let obj_section: serde_json::Value = serde_json::from_str(
         val_section["result"]["content"][0]["text"]
@@ -912,7 +1061,7 @@ A[Cliente ACP] --> B[Servidor MCP]
     })
     .to_string();
     let resp_defaults: serde_json::Value =
-        serde_json::from_str(&server.handle_line(&req_with_defaults).unwrap()).unwrap();
+        serde_json::from_str(&client.send_raw(&req_with_defaults)).unwrap();
     let content_items_defaults = resp_defaults["result"]["content"].as_array().unwrap();
     assert_eq!(content_items_defaults.len(), 2); // nota + OKF index
     let obj_defaults: serde_json::Value =
@@ -937,7 +1086,7 @@ A[Cliente ACP] --> B[Servidor MCP]
     })
     .to_string();
     let resp_compact: serde_json::Value =
-        serde_json::from_str(&server.handle_line(&req_compact).unwrap()).unwrap();
+        serde_json::from_str(&client.send_raw(&req_compact)).unwrap();
     let content_items_compact = resp_compact["result"]["content"].as_array().unwrap();
     assert_eq!(content_items_compact.len(), 1); // sin OKF index
     let obj_compact: serde_json::Value =
@@ -949,11 +1098,12 @@ A[Cliente ACP] --> B[Servidor MCP]
     let req_list = json!({
         "jsonrpc": "2.0",
         "id": 15,
-        "method": "tools/list"
+        "method": "tools/list",
+        "params": {}
     })
     .to_string();
     let resp_list: serde_json::Value =
-        serde_json::from_str(&server.handle_line(&req_list).unwrap()).unwrap();
+        serde_json::from_str(&client.send_raw(&req_list)).unwrap();
     let tools = resp_list["result"]["tools"].as_array().unwrap();
     assert!(tools.iter().any(|t| t["name"] == "full_text_search"));
     for tool in tools {
@@ -965,6 +1115,8 @@ A[Cliente ACP] --> B[Servidor MCP]
             desc.chars().count()
         );
     }
+
+    client.finish().unwrap();
 }
 
 /// Proveedor con una ventana simulada que atiende los pedidos de otras instancias.
@@ -1046,3 +1198,72 @@ fn el_canal_entre_instancias_exige_el_token() {
     assert_eq!(reply["result"]["echo"]["action"], "list");
     let _ = runtime.stop();
 }
+
+#[test]
+fn test_stdio_http_bridge_conecta_con_rmcp_http_server() {
+    isolate_config();
+    use app_lib::infrastructure::entrypoint::mcp::server::McpBackgroundRuntime;
+    use app_lib::infrastructure::entrypoint::mcp::stdio_http_bridge;
+
+    let temp_dir = tempdir().unwrap();
+    let vault_path = temp_dir.path().to_path_buf();
+    fs::write(vault_path.join("bienvenida.md"), "# Bienvenida\nHola puente.").unwrap();
+
+    let runtime = McpBackgroundRuntime::new(Arc::new(DummyMcpProvider { vault: vault_path }));
+    let port = runtime.start().expect("Debe iniciar runtime MCP").port;
+    let url = format!("http://127.0.0.1:{port}/mcp");
+
+    let discover = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "server/discover",
+        "params": {
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }
+        }
+    });
+    let init = json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": { "name": "bridge-test", "version": "1.0" }
+        }
+    });
+    let initialized = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+    let list_tools = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}});
+    let call_tree = json!({
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": { "name": "list_vault_tree", "arguments": {} }
+    });
+
+    let input = format!("{discover}\n{init}\n{initialized}\n{list_tools}\n{call_tree}\n");
+    let mut output = Vec::new();
+    stdio_http_bridge::run(&url, input.as_bytes(), &mut output)
+        .expect("El puente stdio→HTTP debe completar todas las peticiones");
+
+    let out_str = String::from_utf8(output).unwrap();
+    let lines: Vec<serde_json::Value> = out_str
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 4, "La notificación no debe emitir línea: {out_str}");
+    assert!(
+        lines[0]["result"]["supportedVersions"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|ver| ver == "2026-07-28"))
+    );
+    assert_eq!(lines[1]["result"]["serverInfo"]["name"], "synapse-mcp-server");
+    assert!(lines[2]["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "read_note"));
+    assert!(lines[3]["result"]["content"][0]["text"].as_str().unwrap().contains("bienvenida.md"));
+
+    let _ = runtime.stop();
+}
+

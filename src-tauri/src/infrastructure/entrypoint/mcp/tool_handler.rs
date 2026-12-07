@@ -293,29 +293,6 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         &self.vault_path
     }
 
-    /// Maneja la llamada de inicialización de MCP
-    pub fn initialize(&self) -> McpInitializeResult {
-        McpInitializeResult {
-            protocol_version: "2024-11-05".to_string(),
-            capabilities: McpServerCapabilities {
-                tools: Some(McpToolsCapability {
-                    list_changed: false,
-                }),
-                resources: Some(McpResourcesCapability {
-                    subscribe: false,
-                    list_changed: false,
-                }),
-                prompts: Some(McpPromptsCapability {
-                    list_changed: false,
-                }),
-            },
-            server_info: McpServerInfo {
-                name: "synapse-mcp-server".to_string(),
-                version: env!("CARGO_PKG_VERSION").to_string(),
-            },
-        }
-    }
-
     /// Retorna la lista de herramientas disponibles (Catálogo Unificado de 14 herramientas)
     pub fn list_tools(&self) -> McpToolsListResult {
         let mut result = McpToolsListResult {
@@ -3544,7 +3521,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
     }
 
     /// Retorna la lista de recursos MCP (notas accesibles como synapse://vault/...)
-    pub fn list_resources(&self) -> McpResourcesListResult {
+    pub fn list_resources(&self) -> rmcp::model::ListResourcesResult {
         let extensions = vec!["md".to_string(), "markdown".to_string()];
         let notes = ListNotesUseCase::new(&self.note_repository)
             .execute(ListNotesQuery {
@@ -3555,19 +3532,21 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
 
         let resources = notes
             .into_iter()
-            .map(|n| McpResource {
-                uri: format!("synapse://vault/{}", n.relative_path.as_str()),
-                name: n.title,
-                description: Some(format!("Note at '{}'", n.relative_path.as_str())),
-                mime_type: Some("text/markdown".to_string()),
+            .map(|n| {
+                rmcp::model::Resource::new(
+                    format!("synapse://vault/{}", n.relative_path.as_str()),
+                    n.title,
+                )
+                .with_description(format!("Note at '{}'", n.relative_path.as_str()))
+                .with_mime_type("text/markdown")
             })
             .collect();
 
-        McpResourcesListResult { resources }
+        rmcp::model::ListResourcesResult::with_all_items(resources)
     }
 
     /// Lee un recurso MCP por URI
-    pub fn read_resource(&self, uri: &str) -> Result<McpReadResourceResult, String> {
+    pub fn read_resource(&self, uri: &str) -> Result<rmcp::model::ReadResourceResult, String> {
         let prefix = "synapse://vault/";
         if !uri.starts_with(prefix) {
             return Err(format!(
@@ -3582,39 +3561,36 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             relative_path: rel_path_str.to_string(),
         })?;
 
-        Ok(McpReadResourceResult {
-            contents: vec![McpResourceContent {
-                uri: uri.to_string(),
-                mime_type: Some("text/markdown".to_string()),
-                text: note.content,
-            }],
-        })
+        Ok(rmcp::model::ReadResourceResult::new(vec![
+            rmcp::model::ResourceContents::text(note.content, uri).with_mime_type("text/markdown"),
+        ]))
     }
 
     /// Retorna la lista de prompts predefinidos
-    pub fn list_prompts(&self) -> McpPromptsListResult {
-        McpPromptsListResult {
-            prompts: vec![
-                McpPrompt {
-                    name: "resumir_nota".to_string(),
-                    description: "Generates a concise summary and extracts key concepts in OKF format.".to_string(),
-                    arguments: vec![McpPromptArgument {
-                        name: "relative_path".to_string(),
-                        description: Some("Path of the note to summarize".to_string()),
-                        required: true,
-                    }],
-                },
-                McpPrompt {
-                    name: "vincular_conceptos".to_string(),
-                    description: "Analyzes a note's contents and suggests wikilinks and semantic relations to other notes.".to_string(),
-                    arguments: vec![McpPromptArgument {
-                        name: "relative_path".to_string(),
-                        description: Some("Path of the note to link".to_string()),
-                        required: true,
-                    }],
-                },
-            ],
-        }
+    pub fn list_prompts(&self) -> rmcp::model::ListPromptsResult {
+        use rmcp::model::{ListPromptsResult, Prompt, PromptArgument};
+        ListPromptsResult::with_all_items(vec![
+            Prompt::new(
+                "resumir_nota",
+                Some("Generates a concise summary and extracts key concepts in OKF format."),
+                Some(vec![
+                    PromptArgument::new("relative_path")
+                        .with_description("Path of the note to summarize")
+                        .with_required(true),
+                ]),
+            ),
+            Prompt::new(
+                "vincular_conceptos",
+                Some(
+                    "Analyzes a note's contents and suggests wikilinks and semantic relations to other notes.",
+                ),
+                Some(vec![
+                    PromptArgument::new("relative_path")
+                        .with_description("Path of the note to link")
+                        .with_required(true),
+                ]),
+            ),
+        ])
     }
 
     /// Obtiene los mensajes correspondientes a un prompt predefinido
@@ -3622,7 +3598,8 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         &self,
         name: &str,
         arguments: Option<Value>,
-    ) -> Result<McpGetPromptResult, String> {
+    ) -> Result<rmcp::model::GetPromptResult, String> {
+        use rmcp::model::{GetPromptResult, PromptMessage, Role};
         let args = arguments.unwrap_or(Value::Object(serde_json::Map::new()));
         let rel_path_str = args
             .get("relative_path")
@@ -3635,36 +3612,26 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         })?;
 
         match name {
-            "resumir_nota" => Ok(McpGetPromptResult {
-                description: Some(format!("Summary of '{}'", note.title)),
-                messages: vec![McpPromptMessage {
-                    role: "user".to_string(),
-                    content: McpPromptMessageContent {
-                        content_type: "text".to_string(),
-                        text: format!(
-                            "Please summarize the following note and generate an OKF frontmatter block with tags and key concepts:\n\n---\nTitle: {}\nPath: {}\n---\n\n{}",
-                            note.title,
-                            note.relative_path.as_str(),
-                            note.content
-                        ),
-                    },
-                }],
-            }),
-            "vincular_conceptos" => Ok(McpGetPromptResult {
-                description: Some(format!("Link concepts for '{}'", note.title)),
-                messages: vec![McpPromptMessage {
-                    role: "user".to_string(),
-                    content: McpPromptMessageContent {
-                        content_type: "text".to_string(),
-                        text: format!(
-                            "Review this note's content and suggest relevant semantic relations (relations.related) and [[...]] wikilinks:\n\n---\nTitle: {}\nPath: {}\n---\n\n{}",
-                            note.title,
-                            note.relative_path.as_str(),
-                            note.content
-                        ),
-                    },
-                }],
-            }),
+            "resumir_nota" => Ok(GetPromptResult::new(vec![PromptMessage::new_text(
+                Role::User,
+                format!(
+                    "Please summarize the following note and generate an OKF frontmatter block with tags and key concepts:\n\n---\nTitle: {}\nPath: {}\n---\n\n{}",
+                    note.title,
+                    note.relative_path.as_str(),
+                    note.content
+                ),
+            )])
+            .with_description(format!("Summary of '{}'", note.title))),
+            "vincular_conceptos" => Ok(GetPromptResult::new(vec![PromptMessage::new_text(
+                Role::User,
+                format!(
+                    "Review this note's content and suggest relevant semantic relations (relations.related) and [[...]] wikilinks:\n\n---\nTitle: {}\nPath: {}\n---\n\n{}",
+                    note.title,
+                    note.relative_path.as_str(),
+                    note.content
+                ),
+            )])
+            .with_description(format!("Link concepts for '{}'", note.title))),
             other => Err(format!("Unknown prompt: '{}'", other)),
         }
     }
