@@ -120,7 +120,7 @@ bytes = "1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio", "http1"] }
 tokio-util = "0.7"
-calamine = { version = "0.38", default-features = false }
+calamine = { version = "0.39", default-features = false }
 # Beta fijada: la 3.x estable arrastra zip 8, con vulnerabilidades conocidas (RUSTSEC-2026-0548 y otras)
 umya-spreadsheet = "=4.0.0-beta.1"
 
