@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ACP Chat: measure agent thinking block duration in Rust (`connection.rs`) and display "Thought for Xs" / "Pensó durante Xs" (falling back to "Thought" / "Pensamiento" without ellipsis) on completed thought blocks.
 - ACP Backend: migrated core conversation domain modules to Rust (`chat_item.rs`, `message_queue.rs`, `process_pool.rs`, `conversation_fork.rs`, `quota_cache.rs`), wired into `AgentState` and exposed via Tauri commands (`syna-bulf`, `syna-jb3i`, `syna-fuxw`, `syna-wip5`, `syna-61su`, `syna-vkx0`).
 - Rust Domain: added domain modules for board query/3-way conflict detection (`domain/board/query_sync.rs`), community plugin manifest/registry (`domain/plugin/registry.rs`), shortcut normalization/conflict detection (`domain/config/shortcuts.rs`), OKF folder index entry actions (`domain/okf/index_actions.rs`), and synced `setQuotaMinutes` from `agent-store.svelte.ts` to Rust (`syna-7qoe`, `syna-ulsk`, `syna-1r5m`, `syna-06q1`, `syna-pxte`, `syna-b1eg`).
+- Rust Bridge & ACP Queue: exposed Tauri bridge commands (`domain_bridge_controller.rs` + `src/shared/api/domain-bridge.api.ts`) for board conflicts/filters, plugin manifest validation, shortcuts, and OKF index actions, and synced `agent-store.svelte.ts` queue operations (`enqueue`, `unqueue`, `takeQueue`, `deliverNext`) to Rust.
 
 ## [1.0.0-beta.13] - 2026-12-05
 

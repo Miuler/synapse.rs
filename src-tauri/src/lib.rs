@@ -292,6 +292,13 @@ pub fn run() {
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_set_quota_minutes,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_get_cached_quota,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_process_eviction_candidates,
+            infrastructure::entrypoint::controller::tauri::domain_bridge_controller::board_detect_field_conflicts,
+            infrastructure::entrypoint::controller::tauri::domain_bridge_controller::board_matches_filters,
+            infrastructure::entrypoint::controller::tauri::domain_bridge_controller::plugin_validate_manifest,
+            infrastructure::entrypoint::controller::tauri::domain_bridge_controller::shortcuts_normalize,
+            infrastructure::entrypoint::controller::tauri::domain_bridge_controller::shortcuts_find_conflicts,
+            infrastructure::entrypoint::controller::tauri::domain_bridge_controller::okf_upsert_index_entry,
+            infrastructure::entrypoint::controller::tauri::domain_bridge_controller::okf_remove_index_entry,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_open_transcript,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_record_iteration
         ])
