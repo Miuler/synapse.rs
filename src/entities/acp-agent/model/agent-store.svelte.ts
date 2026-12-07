@@ -444,6 +444,7 @@ export class Conversation {
     if (!text.trim()) return;
     const prompt = this.isAside ? this.#asidePrompt(text, opts.prompt) : opts.prompt;
     this.queue.push({ id: this.#queueId++, text, prompt, mentions: opts.mentions ?? [], attachments: this.pendingAttachments });
+    agentApi.queueEnqueue(this.id, text, prompt ?? null, opts.mentions ?? null).catch(() => {});
     this.attachments = [];
     const note = this.#store.activeNote;
     if (note) this.dismissedActiveNote = note.path;
@@ -455,6 +456,7 @@ export class Conversation {
     const i = this.queue.findIndex((q) => q.id === id);
     if (i < 0) return null;
     const [item] = this.queue.splice(i, 1);
+    agentApi.queueUnqueue(this.id, id).catch(() => {});
     if (restore) for (const a of item.attachments) this.attach(a);
     return item;
   }
@@ -463,6 +465,7 @@ export class Conversation {
   takeQueue(): QueuedMessage[] {
     const all = [...this.queue];
     this.queue = [];
+    agentApi.queueTake(this.id).catch(() => {});
     for (const item of all) for (const a of item.attachments) this.attach(a);
     return all;
   }
@@ -472,6 +475,7 @@ export class Conversation {
     if (this.connection !== 'ready') return;
     if (this.queue.length) {
       const q = this.queue.shift()!;
+      agentApi.queuePop(this.id).catch(() => {});
       void this.send(q.text, { prompt: q.prompt, mentions: q.mentions, attachments: q.attachments });
       return;
     }
