@@ -75,4 +75,21 @@ impl AgentTranscript {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     }
+
+    /// Deserializa `items` como `Vec<ChatItem>` tipado, ignorando entradas corruptas.
+    pub fn typed_items(&self) -> Vec<super::ChatItem> {
+        self.items
+            .as_array()
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| serde_json::from_value::<super::ChatItem>(v.clone()).ok())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Reemplaza `items` serializando una lista tipada de `ChatItem`.
+    pub fn set_typed_items(&mut self, items: &[super::ChatItem]) {
+        self.items = serde_json::to_value(items).unwrap_or(Value::Array(vec![]));
+    }
 }

@@ -39,6 +39,37 @@ export const agentApi = {
   deleteTranscript: (cwd: string, id: string) => invokeTauri<void>('agent_delete_transcript', { cwd, id }),
   deleteAllTranscripts: (cwd: string) => invokeTauri<void>('agent_delete_all_transcripts', { cwd }),
   openTranscript: (cwd: string, id: string) => invokeTauri<void>('agent_open_transcript', { cwd, id }),
+  queueEnqueue: (conversationId: string, text: string, prompt?: string | null, mentions?: unknown[] | null) =>
+    invokeTauri<{ id: number; text: string; prompt?: string; mentions?: unknown[] }>('agent_queue_enqueue', {
+      conversationId,
+      text,
+      prompt: prompt ?? null,
+      mentions: mentions ?? null,
+    }),
+  queueUnqueue: (conversationId: string, id: number) =>
+    invokeTauri<{ id: number; text: string; prompt?: string; mentions?: unknown[] } | null>('agent_queue_unqueue', {
+      conversationId,
+      id,
+    }),
+  queuePop: (conversationId: string) =>
+    invokeTauri<{ id: number; text: string; prompt?: string; mentions?: unknown[] } | null>('agent_queue_pop', {
+      conversationId,
+    }),
+  queueTake: (conversationId: string) =>
+    invokeTauri<{ id: number; text: string; prompt?: string; mentions?: unknown[] }[]>('agent_queue_take', {
+      conversationId,
+    }),
+  queueList: (conversationId: string) =>
+    invokeTauri<{ id: number; text: string; prompt?: string; mentions?: unknown[] }[]>('agent_queue_list', {
+      conversationId,
+    }),
+  buildAsidePrompt: (items: unknown[], question: string) =>
+    invokeTauri<string>('agent_build_aside_prompt', { items, question }),
+  setQuotaMinutes: (minutes: number) => invokeTauri<number>('agent_set_quota_minutes', { minutes }),
+  getCachedQuota: (agentId: string, manualClick = false) =>
+    invokeTauri<AgentQuota | null>('agent_get_cached_quota', { agentId, manualClick }),
+  processEvictionCandidates: (agentId: string) =>
+    invokeTauri<string[]>('agent_process_eviction_candidates', { agentId }),
   recordIteration: (payload: RecordIterationPayload) => invokeTauri<void>('agent_record_iteration', { payload }),
   sendPrompt: (sessionId: string, blocks: PromptBlock[]) => invokeTauri<string>('agent_send_prompt', { sessionId, blocks }),
   setMode: (sessionId: string, modeId: string) => invokeTauri<void>('agent_set_mode', { sessionId, modeId }),
