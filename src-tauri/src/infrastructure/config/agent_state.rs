@@ -33,6 +33,10 @@ use crate::infrastructure::repository::file::agent_telemetry_repository_impl::Ag
 use crate::infrastructure::repository::file::agent_transcript_repository_impl::AgentTranscriptRepositoryImpl;
 use crate::infrastructure::service::os::system_shell_impl::SystemShellImpl;
 
+use crate::domain::agent::{ChatItemBuffer, ConversationQueueStore, ProcessPoolPolicy, QuotaCache};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
 pub struct AgentState {
     pub runner: AgentRunnerImpl,
     pub list_agents: ListAgentsUseCase<AgentCatalogImpl, AgentProfileRepositoryImpl>,
@@ -62,6 +66,10 @@ pub struct AgentState {
     pub open_agent_transcript:
         OpenAgentTranscriptUseCase<AgentTranscriptRepositoryImpl, SystemShellImpl>,
     pub record_agent_iteration: RecordAgentIterationUseCase<AgentTelemetryRepositoryImpl>,
+    pub chat_buffers: Arc<Mutex<HashMap<String, ChatItemBuffer>>>,
+    pub message_queues: Arc<Mutex<ConversationQueueStore>>,
+    pub process_pool: Arc<Mutex<ProcessPoolPolicy>>,
+    pub quota_cache: Arc<Mutex<QuotaCache>>,
 }
 
 impl AgentState {
@@ -104,6 +112,10 @@ impl AgentState {
             ),
             open_agent_transcript: OpenAgentTranscriptUseCase::new(transcripts, SystemShellImpl),
             record_agent_iteration: RecordAgentIterationUseCase::new(telemetry),
+            chat_buffers: Arc::default(),
+            message_queues: Arc::default(),
+            process_pool: Arc::default(),
+            quota_cache: Arc::default(),
         }
     }
 }

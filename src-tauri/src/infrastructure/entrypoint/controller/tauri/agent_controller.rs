@@ -451,9 +451,96 @@ pub fn agent_set_debug_log(enabled: bool) -> String {
 /// Conversaciones que comparte un proceso del agente (Ajustes → Agentes de IA).
 #[tauri::command]
 pub fn agent_set_process_limit(state: State<'_, AgentState>, agent_id: String, limit: usize) {
+    if let Ok(mut pool) = state.process_pool.lock() {
+        pool.set_limit(agent_id.clone(), limit);
+    }
     state
         .set_agent_process_limit
         .execute(SetAgentProcessLimitCommand { agent_id, limit });
+}
+
+#[tauri::command]
+pub fn agent_queue_enqueue(
+    state: State<'_, AgentState>,
+    conversation_id: String,
+    text: String,
+    prompt: Option<String>,
+    mentions: Option<Vec<serde_json::Value>>,
+) -> Result<crate::domain::agent::QueuedMessage, String> {
+    let mut queues = state.message_queues.lock().map_err(|e| e.to_string())?;
+    Ok(queues.enqueue(&conversation_id, text, prompt, mentions))
+}
+
+#[tauri::command]
+pub fn agent_queue_unqueue(
+    state: State<'_, AgentState>,
+    conversation_id: String,
+    id: u64,
+) -> Result<Option<crate::domain::agent::QueuedMessage>, String> {
+    let mut queues = state.message_queues.lock().map_err(|e| e.to_string())?;
+    Ok(queues.unqueue(&conversation_id, id))
+}
+
+#[tauri::command]
+pub fn agent_queue_pop(
+    state: State<'_, AgentState>,
+    conversation_id: String,
+) -> Result<Option<crate::domain::agent::QueuedMessage>, String> {
+    let mut queues = state.message_queues.lock().map_err(|e| e.to_string())?;
+    Ok(queues.pop_next(&conversation_id))
+}
+
+#[tauri::command]
+pub fn agent_queue_take(
+    state: State<'_, AgentState>,
+    conversation_id: String,
+) -> Result<Vec<crate::domain::agent::QueuedMessage>, String> {
+    let mut queues = state.message_queues.lock().map_err(|e| e.to_string())?;
+    Ok(queues.take_all(&conversation_id))
+}
+
+#[tauri::command]
+pub fn agent_queue_list(
+    state: State<'_, AgentState>,
+    conversation_id: String,
+) -> Result<Vec<crate::domain::agent::QueuedMessage>, String> {
+    let queues = state.message_queues.lock().map_err(|e| e.to_string())?;
+    Ok(queues.list(&conversation_id))
+}
+
+#[tauri::command]
+pub fn agent_build_aside_prompt(
+    items: Vec<crate::domain::agent::ChatItem>,
+    question: String,
+) -> String {
+    let inherited = crate::domain::agent::build_inherited_items(&items);
+    crate::domain::agent::build_aside_prompt(&inherited, &question)
+}
+
+#[tauri::command]
+pub fn agent_set_quota_minutes(state: State<'_, AgentState>, minutes: u64) -> Result<u64, String> {
+    let mut cache = state.quota_cache.lock().map_err(|e| e.to_string())?;
+    cache.set_quota_minutes(minutes);
+    Ok(cache.quota_minutes())
+}
+
+#[tauri::command]
+pub fn agent_get_cached_quota(
+    state: State<'_, AgentState>,
+    agent_id: String,
+    manual_click: bool,
+) -> Result<Option<crate::domain::agent::AgentQuota>, String> {
+    let cache = state.quota_cache.lock().map_err(|e| e.to_string())?;
+    Ok(cache.get_fresh(&agent_id, manual_click).cloned())
+}
+
+#[tauri::command]
+pub fn agent_process_eviction_candidates(
+    state: State<'_, AgentState>,
+    agent_id: String,
+) -> Result<Vec<String>, String> {
+    let pool = state.process_pool.lock().map_err(|e| e.to_string())?;
+    Ok(pool.eviction_candidates(&agent_id))
 }
 
 #[cfg(test)]

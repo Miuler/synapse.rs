@@ -283,6 +283,15 @@ pub fn run() {
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_feedback_available,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_set_debug_log,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_set_process_limit,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_queue_enqueue,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_queue_unqueue,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_queue_pop,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_queue_take,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_queue_list,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_build_aside_prompt,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_set_quota_minutes,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_get_cached_quota,
+            infrastructure::entrypoint::controller::tauri::agent_controller::agent_process_eviction_candidates,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_open_transcript,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_record_iteration
         ])
