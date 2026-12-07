@@ -12,7 +12,7 @@ export type PropertiesViewMode = 'expanded' | 'collapsed' | 'hidden';
 export type FolderClickMode = 'index' | 'expand';
 export type { SupportedLocale, AgentCompletionSound, AgentNoticeContent };
 
-export const EMPTY_TAB_PARTS = ['search', 'recents', 'create', 'tips'] as const;
+export const EMPTY_TAB_PARTS = ['search', 'recents', 'tips', 'create'] as const;
 export type EmptyTabPart = (typeof EMPTY_TAB_PARTS)[number];
 /** Valor de «fondo» para no mostrar ninguno (sin valor se usa el de la app). */
 export const NO_WALLPAPER = 'none';
