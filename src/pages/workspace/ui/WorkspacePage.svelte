@@ -2683,7 +2683,7 @@
   );
 
   // Contadores calculados reactivamente sobre todo el documento (omite dibujos/diagramas para no penalizar CPU)
-  let isCurrentFocusedDrawing = $derived(isDrawingTab(currentFocusedTabPath));
+  let isCurrentFocusedDrawing = $derived(isDrawingTab(currentFocusedTabPath, focusedContent));
   let docWordCount = $derived(
     isCurrentFocusedDrawing
       ? 0
@@ -5159,7 +5159,28 @@
                 {:else if isMarkdownFile(tabFile)}
                   {@const fileStem = (tabPath.split(/[\\/]/).pop() || tabPath).replace(/\.[a-zA-Z0-9]+$/, '')}
                   {@const headingPath = (headingLines[tabPath] ?? -1) >= 0 ? headingPathAt(extractHeadingTree(content), headingLines[tabPath]) : []}
-                  <div class="editor-title-row synapse-note-title">
+                  <div class="editor-title-row synapse-note-title" class:has-heading-path={headingPath.length > 0}>
+                    <button
+                      type="button"
+                      class="editor-outline-btn"
+                      class:active={outlineOpenFor === tabPath}
+                      aria-label={t('workspace.noteOutline')}
+                      title={t('workspace.noteOutline')}
+                      onclick={() => (outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath)}
+                    >
+                      <ListTree size={16} />
+                    </button>
+                    {#if outlineOpenFor === tabPath}
+                      <HeadingOutline
+                        {content}
+                        currentLine={headingLines[tabPath] ?? -1}
+                        onClose={() => (outlineOpenFor = null)}
+                        onSelect={(h) => {
+                          outlineOpenFor = null;
+                          pendingScrollHeadings[tabPath] = { text: h.raw, id: ++headingRequestId };
+                        }}
+                      />
+                    {/if}
                   {#if headingPath.length > 0}
                     <nav class="editor-heading-path" aria-label={t('workspace.noteLocationAria')}>
                       <span class="editor-heading-path-inner">{#each headingPath as h, i (h.line)}{#if i > 0}<span class="editor-heading-sep">›</span>{/if}<button type="button" class="editor-heading-crumb" class:current={i === headingPath.length - 1} onclick={() => (pendingScrollHeadings[tabPath] = { text: h.raw, id: ++headingRequestId })}>{h.text}</button>{/each}</span>
@@ -5195,27 +5216,6 @@
                   </span>
                   {/if}
                     <span class="editor-title-spacer"></span>
-                    <button
-                      type="button"
-                      class="editor-outline-btn"
-                      class:active={outlineOpenFor === tabPath}
-                      aria-label={t('workspace.noteOutline')}
-                      title={t('workspace.noteOutline')}
-                      onclick={() => (outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath)}
-                    >
-                      <ListTree size={16} />
-                    </button>
-                    {#if outlineOpenFor === tabPath}
-                      <HeadingOutline
-                        {content}
-                        currentLine={headingLines[tabPath] ?? -1}
-                        onClose={() => (outlineOpenFor = null)}
-                        onSelect={(h) => {
-                          outlineOpenFor = null;
-                          pendingScrollHeadings[tabPath] = { text: h.raw, id: ++headingRequestId };
-                        }}
-                      />
-                    {/if}
                   </div>
 
                   <div class="editor-main-content">
@@ -5810,10 +5810,14 @@
     position: relative;
     display: flex;
     align-items: center;
+    gap: 8px;
+    padding: 12px 16px 8px;
   }
 
-  .editor-title-row {
-    align-items: baseline;
+  .editor-title-row.has-heading-path {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border-primary, rgba(0, 0, 0, 0.08));
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
   }
 
   .editor-title-sizer {
@@ -5831,7 +5835,7 @@
     font-size: 24px;
     font-weight: 700;
     font-family: inherit;
-    padding: 16px 8px 8px 24px;
+    padding: 0;
   }
 
   .editor-title-sizer::after {
@@ -5857,7 +5861,7 @@
     /* Si no entra, se recorta por la izquierda: siempre se ve el título actual */
     direction: rtl;
     text-align: left;
-    font-size: 14px;
+    font-size: 18px;
     color: var(--text-secondary, #656d76);
   }
 
@@ -5896,7 +5900,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin: 8px 16px 0 0;
+    margin: 0;
     padding: 4px;
     border: none;
     border-radius: 4px;

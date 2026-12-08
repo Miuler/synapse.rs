@@ -18,6 +18,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Dominio Rust: añadidos los módulos de consultas/conflictos de tableros (`domain/board/query_sync.rs`), manifiestos y registro de plugins comunitarios (`domain/plugin/registry.rs`), normalización/conflictos de atajos (`domain/config/shortcuts.rs`), acciones de índice OKF (`domain/okf/index_actions.rs`) y sincronización de `setQuotaMinutes` desde `agent-store.svelte.ts` hacia Rust (`syna-7qoe`, `syna-ulsk`, `syna-1r5m`, `syna-06q1`, `syna-pxte`, `syna-b1eg`).
 - Puente Rust y Cola ACP: expuestos comandos Tauri puente (`domain_bridge_controller.rs` + `src/shared/api/domain-bridge.api.ts`) para conflictos/filtros de tableros, validación de plugins, atajos y acciones de índice OKF, y sincronizadas las operaciones de cola de `agent-store.svelte.ts` (`enqueue`, `unqueue`, `takeQueue`, `deliverNext`) con Rust.
 
+### Corregido
+
+- Excalidraw y Persistencia: evitados los congelamientos de interfaz en sesiones largas de edición de Excalidraw haciendo `save_note_content` asíncrono (`#[tauri::command(async)]`), liberando el mutex `active_vault_path` antes del I/O en disco en `save_note_content` y `read_note_content`, eliminando la doble serialización y recargas espurias por cambio externo en `ExcalidrawViewer`, posponiendo la serialización durante arrastre/redimensionado/trazo activo en el lienzo y omitiendo el conteo de palabras en notas Markdown de Excalidraw detectadas por contenido.
+
 ## [1.0.0-beta.13] - 2026-12-05
 
 ### Añadido

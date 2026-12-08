@@ -239,6 +239,15 @@
       elements = excalidrawAPI.getSceneElements?.() || [];
       appState = excalidrawAPI.getAppState?.() || {};
       files = excalidrawAPI.getFiles?.() || {};
+      const sig = sceneSignature(elements, files);
+      if (sig === lastSceneSignature && lastKnownScene) {
+        return lastKnownScene;
+      }
+      const serialized = serializeSceneData(elements, appState, files);
+      lastSceneSignature = sig;
+      lastKnownScene = serialized;
+      isLocalChange = true;
+      return serialized;
     } else {
       const parsed = parseInitialData(content, readOnly);
       elements = parsed.elements;
@@ -307,9 +316,17 @@
     const signature = sceneSignature(elements, files);
     if (signature === lastSceneSignature) return;
 
-    // Si el usuario está redactando activamente dentro de un elemento de texto, no ejecutar
-    // serializaciones ni compresión LZ pesadas en el hilo principal durante el tecleo
-    if (appState?.editingTextElement) {
+    // Si el usuario está redactando texto o interactuando activamente con el lienzo (arrastre,
+    // redimensionado, selección o trazo), no ejecutar serializaciones ni compresión LZ en el hilo principal
+    const isInteracting = Boolean(
+      appState?.editingTextElement ||
+        appState?.draggingElement ||
+        appState?.resizingElement ||
+        appState?.selectionElement ||
+        appState?.editingLinearElement ||
+        appState?.multiElement
+    );
+    if (isInteracting) {
       return;
     }
 
@@ -320,7 +337,16 @@
       firstPendingChangeAt = 0;
       if (readOnly || suppressOnChange) return;
       const currentAppState = excalidrawAPI?.getAppState?.() || appState;
-      if (currentAppState?.editingTextElement) return;
+      if (
+        currentAppState?.editingTextElement ||
+        currentAppState?.draggingElement ||
+        currentAppState?.resizingElement ||
+        currentAppState?.selectionElement ||
+        currentAppState?.editingLinearElement ||
+        currentAppState?.multiElement
+      ) {
+        return;
+      }
 
       lastSceneSignature = signature;
       const serialized = serializeSceneData(elements, currentAppState, files);
@@ -414,7 +440,7 @@
     if (isLocalChange) {
       isLocalChange = false;
       lastKnownScene = c;
-    } else {
+    } else if (c !== lastKnownScene) {
       contentChanged = hasSceneDiverged(c);
     }
 
