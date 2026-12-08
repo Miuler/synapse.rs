@@ -193,11 +193,14 @@ pub fn read_note_content(
     relative_path: String,
 ) -> Result<Note, String> {
     let p = Path::new(&relative_path);
-    let vault_guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
+    let vault_path_opt = {
+        let vault_guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
+        vault_guard.clone()
+    };
 
     // Modo Archivo Puntual: si la ruta es absoluta o no hay ninguna bóveda activa
-    if p.is_absolute() || vault_guard.is_none() {
-        if !state.allowed_paths.allows(vault_guard.as_deref(), p) {
+    if p.is_absolute() || vault_path_opt.is_none() {
+        if !state.allowed_paths.allows(vault_path_opt.as_deref(), p) {
             return Err(format!("Unauthorized path: {relative_path}"));
         }
         return state.read_standalone_note_use_case.execute(
@@ -207,7 +210,7 @@ pub fn read_note_content(
         );
     }
 
-    let Some(ref vault_path) = *vault_guard else {
+    let Some(vault_path) = vault_path_opt else {
         return Err("no vault open".to_string());
     };
     let note_res = state.read_note_use_case.execute(
@@ -271,7 +274,7 @@ pub fn read_note_content(
     Ok(note)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_note_content(
     state: State<'_, AppState>,
     relative_path: String,
@@ -281,11 +284,14 @@ pub fn save_note_content(
 ) -> Result<(), String> {
     let p = Path::new(&relative_path);
     let enc = encoding.unwrap_or_else(|| "UTF-8".to_string());
-    let vault_guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
+    let vault_path_opt = {
+        let vault_guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
+        vault_guard.clone()
+    };
 
     // Modo Archivo Puntual: si la ruta es absoluta o no hay ninguna bóveda activa
-    if p.is_absolute() || vault_guard.is_none() {
-        if !state.allowed_paths.allows(vault_guard.as_deref(), p) {
+    if p.is_absolute() || vault_path_opt.is_none() {
+        if !state.allowed_paths.allows(vault_path_opt.as_deref(), p) {
             return Err(format!("Unauthorized path: {relative_path}"));
         }
         return state.save_standalone_note_use_case.execute(crate::application::dto::note::save_standalone_note_command::SaveStandaloneNoteCommand {
@@ -296,13 +302,13 @@ pub fn save_note_content(
         });
     }
 
-    let Some(ref vault_path) = *vault_guard else {
+    let Some(vault_path) = vault_path_opt else {
         return Err("no vault open".to_string());
     };
     // El watcher del sistema de archivos detecta el cambio; no hace falta recorrer toda la bóveda en cada guardado
     state.save_note_use_case.execute(
         crate::application::dto::note::save_note_command::SaveNoteCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             relative_path,
             title,
             content,

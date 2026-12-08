@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rust Domain: added domain modules for board query/3-way conflict detection (`domain/board/query_sync.rs`), community plugin manifest/registry (`domain/plugin/registry.rs`), shortcut normalization/conflict detection (`domain/config/shortcuts.rs`), OKF folder index entry actions (`domain/okf/index_actions.rs`), and synced `setQuotaMinutes` from `agent-store.svelte.ts` to Rust (`syna-7qoe`, `syna-ulsk`, `syna-1r5m`, `syna-06q1`, `syna-pxte`, `syna-b1eg`).
 - Rust Bridge & ACP Queue: exposed Tauri bridge commands (`domain_bridge_controller.rs` + `src/shared/api/domain-bridge.api.ts`) for board conflicts/filters, plugin manifest validation, shortcuts, and OKF index actions, and synced `agent-store.svelte.ts` queue operations (`enqueue`, `unqueue`, `takeQueue`, `deliverNext`) to Rust.
 
+### Fixed
+
+- Excalidraw & Persistence: prevented UI freezes during long Excalidraw editing sessions by making `save_note_content` async (`#[tauri::command(async)]`), releasing `active_vault_path` mutex before disk I/O in `save_note_content` and `read_note_content`, avoiding redundant scene re-serialization and spurious external-change reloads in `ExcalidrawViewer`, deferring serialization during active canvas drag/resize/draw interactions, and skipping word-count computation on content-detected Excalidraw Markdown notes.
+
 ## [1.0.0-beta.13] - 2026-12-05
 
 ### Added
