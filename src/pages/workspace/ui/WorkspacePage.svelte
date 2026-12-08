@@ -5672,7 +5672,7 @@
       title={isKeyOutlineFile(tab) ? t('workspace.keysOutline') : t('workspace.noteOutline')}
       description={tab.split("/").pop() ?? tab}
       sizeKey="synapse.outlineDialog.size"
-      defaultSize={{ w: 560, h: 620 }}
+      defaultSize={{ w: 760, h: 620 }}
       minSize={{ w: 320, h: 240 }}
       class="outline-dialog"
       bodyPadding="0"
