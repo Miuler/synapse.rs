@@ -5158,7 +5158,13 @@
                   {/if}
                 {:else if isMarkdownFile(tabFile)}
                   {@const fileStem = (tabPath.split(/[\\/]/).pop() || tabPath).replace(/\.[a-zA-Z0-9]+$/, '')}
+                  {@const headingPath = (headingLines[tabPath] ?? -1) >= 0 ? headingPathAt(extractHeadingTree(content), headingLines[tabPath]) : []}
                   <div class="editor-title-row synapse-note-title">
+                  {#if headingPath.length > 0}
+                    <nav class="editor-heading-path" aria-label={t('workspace.noteLocationAria')}>
+                      <span class="editor-heading-path-inner">{#each headingPath as h, i (h.line)}{#if i > 0}<span class="editor-heading-sep">›</span>{/if}<button type="button" class="editor-heading-crumb" class:current={i === headingPath.length - 1} onclick={() => (pendingScrollHeadings[tabPath] = { text: h.raw, id: ++headingRequestId })}>{h.text}</button>{/each}</span>
+                    </nav>
+                  {:else}
                   <!-- El campo toma el ancho de su texto para que la ruta de títulos quede a continuación -->
                   <span class="editor-title-sizer" data-value={fileStem || t('workspace.fileTitlePlaceholder')}>
                   <input
@@ -5187,12 +5193,7 @@
                     placeholder={t('workspace.fileTitlePlaceholder')}
                   />
                   </span>
-                    {#if (headingLines[tabPath] ?? -1) >= 0}
-                    {@const headingPath = headingPathAt(extractHeadingTree(content), headingLines[tabPath])}
-                      <nav class="editor-heading-path" aria-label={t('workspace.noteLocationAria')}>
-                        <span class="editor-heading-path-inner">({#each headingPath as h, i (h.line)}{#if i > 0}<span class="editor-heading-sep">›</span>{/if}<button type="button" class="editor-heading-crumb" class:current={i === headingPath.length - 1} onclick={() => (pendingScrollHeadings[tabPath] = { text: h.raw, id: ++headingRequestId })}>{h.text}</button>{/each})</span>
-                      </nav>
-                    {/if}
+                  {/if}
                     <span class="editor-title-spacer"></span>
                     <button
                       type="button"
@@ -5856,7 +5857,7 @@
     /* Si no entra, se recorta por la izquierda: siempre se ve el título actual */
     direction: rtl;
     text-align: left;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--text-secondary, #656d76);
   }
 
