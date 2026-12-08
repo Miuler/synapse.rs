@@ -96,8 +96,6 @@
       onEscapeKeydown={hold}
       onInteractOutside={hold}
     >
-      <DialogResizeHandles onStart={dialogSize.startResize} showCornerGrip />
-
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="resizable-dialog-header"
@@ -138,6 +136,8 @@
       {#if footer}
         <div class="resizable-dialog-footer">{@render footer()}</div>
       {/if}
+
+      <DialogResizeHandles onStart={dialogSize.startResize} showCornerGrip />
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>

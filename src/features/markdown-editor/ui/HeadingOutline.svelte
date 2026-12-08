@@ -263,6 +263,7 @@
   /* En un diálogo: ocupa todo su cuerpo */
   .heading-outline.embedded {
     position: static;
+    z-index: auto;
     width: 100%;
     height: 100%;
     max-height: none;
