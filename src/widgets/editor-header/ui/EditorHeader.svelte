@@ -3,7 +3,7 @@
   import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
   import { isTauriEnvironment } from '@shared/repositories';
   import type { TabItem, MarkdownViewMode } from '@entities/vault-item';
-  import { Popover, ContextMenu } from 'bits-ui';
+  import { Popover, ContextMenu, DropdownMenu } from 'bits-ui';
   import { t } from '@shared/lib/i18n';
   import { FileIcon } from '@entities/file-type';
   import { WindowControls } from '@shared/ui/window-controls';
@@ -27,6 +27,8 @@
     ExternalLink,
     FolderSearch,
     Copy,
+    FileCode,
+    FileText,
     Edit2,
     History,
     Lock
@@ -1039,9 +1041,33 @@
       </button>
     {/if}
 
-    <button type="button" class="icon-btn" onclick={() => triggerAction('more-options')} title={t('editorHeader.moreOptionsTitle')}>
-      <MoreHorizontal size={14} class="icon" />
-    </button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        type="button"
+        class="icon-btn"
+        title={t('editorHeader.moreOptionsTitle')}
+        aria-label={t('editorHeader.moreOptionsTitle')}
+      >
+        <MoreHorizontal size={14} class="icon" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content class="context-menu-content" sideOffset={6} align="end">
+          <DropdownMenu.Item class="context-menu-item" onSelect={() => triggerAction('copy-document')}>
+            <Copy size={14} class="context-menu-item-icon" />
+            <span>{t('editorHeader.copyDocument')}</span>
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator class="context-menu-separator" />
+          <DropdownMenu.Item class="context-menu-item" onSelect={() => triggerAction('export-html')}>
+            <FileCode size={14} class="context-menu-item-icon" />
+            <span>{t('editorHeader.exportHtml')}</span>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item class="context-menu-item" onSelect={() => triggerAction('export-docx')}>
+            <FileText size={14} class="context-menu-item-icon" />
+            <span>{t('editorHeader.exportDocx')}</span>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
 
     {#if onToggleAgent && showWindowControls}
       <button

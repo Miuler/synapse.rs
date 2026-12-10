@@ -91,7 +91,8 @@
   import {getCurrentWebviewWindow, getAllWebviewWindows} from "@tauri-apps/api/webviewWindow";
   import {BreadCrumb} from "@widgets/breadcrumb";
   import {UnsavedChangesDialog} from "@shared/ui/unsaved-changes-dialog";
-  import { Check, ListTree } from "lucide-svelte";
+  import { copyMarkdownRich, buildStandaloneHtmlDocument, buildDocxBytes } from "@shared/lib/markdown-export";
+  import { Check, ListTree, ListOrdered } from "lucide-svelte";
   import {
     isSyntheticTab,
     isTabCopy,
@@ -424,6 +425,41 @@
   let outlineOpenFor = $state<string | null>(null);
   // Línea del título visible en cada pestaña de Markdown (para la ruta de títulos junto al título)
   let headingLines = $state<Record<string, number>>({});
+  let headingStyleMode = $state<'hierarchy' | 'numbered'>(
+    typeof localStorage !== 'undefined' && localStorage.getItem('synapse.headingStyleMode') === 'numbered'
+      ? 'numbered'
+      : 'hierarchy'
+  );
+  async function handleHeaderAction(actionId: string, pane: 'left' | 'right') {
+    const file = pane === 'right' ? activeSplitFile : activeFile;
+    if (!file) return;
+    const content = openedNotes[file]?.content ?? '';
+    const stem = file.replace(/\.(md|markdown)$/i, '');
+    const title = (stem.split(/[\\/]/).pop() || stem);
+
+    if (actionId === 'copy-document') {
+      await copyMarkdownRich(content);
+      return;
+    }
+    if (actionId === 'export-html') {
+      const target = `${stem}.html`;
+      const html = buildStandaloneHtmlDocument(title, content);
+      await vaultRepository.writeBinary(target, new TextEncoder().encode(html));
+      return;
+    }
+    if (actionId === 'export-docx') {
+      const target = `${stem}.docx`;
+      const bytes = buildDocxBytes(title, content);
+      await vaultRepository.writeBinary(target, bytes);
+    }
+  }
+
+  function toggleHeadingStyleMode() {
+    headingStyleMode = headingStyleMode === 'hierarchy' ? 'numbered' : 'hierarchy';
+    try {
+      localStorage.setItem('synapse.headingStyleMode', headingStyleMode);
+    } catch {}
+  }
   let isEditing = $state(false);
   let isVimMode = $derived(appSettings.vimMode);
   let markdownViewMode = $state<MarkdownViewMode>("reading");
@@ -5170,6 +5206,16 @@
                     >
                       <ListTree size={16} />
                     </button>
+                    <button
+                      type="button"
+                      class="editor-outline-btn"
+                      class:active={headingStyleMode === 'numbered'}
+                      aria-label={headingStyleMode === 'numbered' ? t('workspace.headingStyleNumbered') : t('workspace.headingStyleHierarchy')}
+                      title={headingStyleMode === 'numbered' ? t('workspace.headingStyleNumbered') : t('workspace.headingStyleHierarchy')}
+                      onclick={toggleHeadingStyleMode}
+                    >
+                      <ListOrdered size={16} />
+                    </button>
                     {#if outlineOpenFor === tabPath}
                       <HeadingOutline
                         {content}
@@ -5228,6 +5274,7 @@
                       vimMode={isVimMode}
                       viewMode={paneViewMode}
                       isActive={tabPath === activePath}
+                      {headingStyleMode}
                       scrollToTerms={pendingScrollTerms[tabPath]}
                       scrollToHeading={pendingScrollHeadings[tabPath]}
                       onNavigate={(target: string, options?: { newTab?: boolean }) => handleNavigateLink(target, tabPath, options)}
@@ -5426,6 +5473,7 @@
           }
         }}
         onOpenCommandPalette={() => (isPaletteOpen = true)}
+        onHeaderAction={(a) => handleHeaderAction(a, 'left')}
         onToggleAgent={() => setAgentPanelOpen(!isAgentPanelOpen)}
         isAgentOpen={isAgentPanelOpen}
         onPointerDown={() => { activeFocusedPane = 'left'; }}

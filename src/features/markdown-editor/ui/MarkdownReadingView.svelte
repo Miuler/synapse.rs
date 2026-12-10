@@ -30,6 +30,8 @@
     vimMode?: boolean;
     gitStatuses?: Record<string, GitFileStatusKind>;
     lockedFiles?: Set<string>;
+    /** Estilo visual de encabezados en lectura: jerarquía (sangría+guía+color) o numerados. */
+    headingStyleMode?: 'hierarchy' | 'numbered';
     /** La nota ya está pintada (las imágenes y diagramas pueden seguir cargando). */
     onRendered?: () => void;
   }
@@ -44,6 +46,7 @@
     vimMode = false,
     gitStatuses = {},
     lockedFiles,
+    headingStyleMode = 'hierarchy',
     onRendered,
   }: Props = $props();
 
@@ -1046,6 +1049,8 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <article
     class="markdown-body"
+    class:heading-hierarchy={headingStyleMode === 'hierarchy'}
+    class:heading-numbered={headingStyleMode === 'numbered'}
     onclick={handleContainerClick}
     oncontextmenu={handleContainerContextMenu}
     oncopy={(e) => {
@@ -1323,6 +1328,111 @@
   /* Plegado por títulos */
   .markdown-body :global(> :is(h1, h2, h3, h4, h5, h6)) {
     position: relative;
+  }
+
+  /* Modo 1: Jerarquía visual (sangría progresiva + barra guía + escala + color por nivel) */
+  .markdown-body.heading-hierarchy :global(> h2) {
+    font-size: 1.55em;
+    font-weight: 700;
+  }
+
+  .markdown-body.heading-hierarchy :global(> h3) {
+    margin-left: 14px;
+    padding-left: 10px;
+    border-left: 2px solid color-mix(in srgb, var(--h2-color, var(--accent, #5fb878)) 40%, transparent);
+    color: var(--h3-color, #56b6c2);
+    font-size: 1.32em;
+    font-weight: 600;
+  }
+
+  .markdown-body.heading-hierarchy :global(> h4) {
+    margin-left: 28px;
+    padding-left: 10px;
+    border-left: 2px solid color-mix(in srgb, var(--h3-color, #56b6c2) 42%, transparent);
+    color: var(--text-primary, #e6edf3);
+    font-size: 1.18em;
+    font-weight: 600;
+  }
+
+  .markdown-body.heading-hierarchy :global(> h5) {
+    margin-left: 42px;
+    padding-left: 10px;
+    border-left: 2px solid color-mix(in srgb, var(--text-secondary, #8b949e) 35%, transparent);
+    color: var(--text-secondary, #9aa5b1);
+    font-size: 1.08em;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .markdown-body.heading-hierarchy :global(> h6) {
+    margin-left: 56px;
+    padding-left: 10px;
+    border-left: 2px solid color-mix(in srgb, var(--text-muted, #6e7681) 30%, transparent);
+    color: var(--text-muted, #8b949e);
+    font-size: 1.02em;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Modo 2: Numeración automática (1., 1.1., 1.1.1.) */
+  .markdown-body.heading-numbered {
+    counter-reset: h2-c;
+  }
+
+  .markdown-body.heading-numbered :global(> h2) {
+    counter-increment: h2-c;
+    counter-reset: h3-c;
+  }
+
+  .markdown-body.heading-numbered :global(> h2::before) {
+    content: counter(h2-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .markdown-body.heading-numbered :global(> h3) {
+    counter-increment: h3-c;
+    counter-reset: h4-c;
+  }
+
+  .markdown-body.heading-numbered :global(> h3::before) {
+    content: counter(h2-c) '.' counter(h3-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .markdown-body.heading-numbered :global(> h4) {
+    counter-increment: h4-c;
+    counter-reset: h5-c;
+  }
+
+  .markdown-body.heading-numbered :global(> h4::before) {
+    content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .markdown-body.heading-numbered :global(> h5) {
+    counter-increment: h5-c;
+    counter-reset: h6-c;
+  }
+
+  .markdown-body.heading-numbered :global(> h5::before) {
+    content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .markdown-body.heading-numbered :global(> h6) {
+    counter-increment: h6-c;
+  }
+
+  .markdown-body.heading-numbered :global(> h6::before) {
+    content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '.' counter(h6-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
   }
 
   .markdown-body :global(.reading-fold-hidden) {

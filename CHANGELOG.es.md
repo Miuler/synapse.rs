@@ -9,6 +9,12 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- Exportación y copia de Markdown: añadido menú desplegable en «Más opciones del archivo» de la cabecera del editor con **Copiar documento** (portapapeles enriquecido con HTML renderizado y Markdown), **Exportar como HTML (.html)** y **Exportar como Word (.docx)** (`src/shared/lib/markdown-export`).
+- Vista de lectura: añadido botón en la barra de título de la nota para alternar el estilo de encabezados entre **jerarquía visual** (sangría progresiva, barras guía y colores por nivel) y **títulos numerados** (`1.`, `1.1.`, etc.), recordado en `localStorage`.
+- Indexado: añadida la extensión `vtt` (subtítulos WebVTT) a `supported_files.code` por defecto.
+
 ### Cambiado
 
 - Quick Open: cuando la búsqueda coincide con el nombre, subruta o ruta completa de una carpeta, prioriza en primer lugar su `index.md` (mostrado como `<carpeta> (index.md)`) seguido de `<carpeta>.md` si existe dentro de esa carpeta.

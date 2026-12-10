@@ -61,6 +61,7 @@
     gitBaseContent?: string | null;
     gitStatuses?: Record<string, GitFileStatusKind>;
     lockedFiles?: Set<string>;
+    headingStyleMode?: 'hierarchy' | 'numbered';
   }
 
   let {
@@ -81,6 +82,7 @@
     gitBaseContent = null,
     gitStatuses = {},
     lockedFiles,
+    headingStyleMode = 'hierarchy',
   }: Props = $props();
 
   let containerRef = $state<HTMLDivElement | null>(null);
@@ -1335,7 +1337,7 @@
   onscrollcapture={scheduleHeadingUpdate}
 >
   {#if isMarkdown && viewMode === 'reading'}
-    <MarkdownReadingView bind:this={readingViewRef} {content} {filePath} scrollToTerms={readingTerms} scrollToHeading={readingHeading} onRendered={onReadingRendered} {onNavigate} {isActive} {vimMode} {gitStatuses} {lockedFiles} />
+    <MarkdownReadingView bind:this={readingViewRef} {content} {filePath} scrollToTerms={readingTerms} scrollToHeading={readingHeading} onRendered={onReadingRendered} {onNavigate} {isActive} {vimMode} {gitStatuses} {lockedFiles} {headingStyleMode} />
   {/if}
   <div
     class="editor-container"

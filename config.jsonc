@@ -75,6 +75,7 @@
     // Código fuente y texto estructurado
     "code": [
       "txt",
+      "vtt",
       "rs",
       "ts",
       "js",
