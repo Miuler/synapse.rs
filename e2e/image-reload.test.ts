@@ -35,3 +35,34 @@ it('la pestaña de una imagen se refresca al cambiar el archivo', async () => {
     timeoutMsg: 'la pestaña siguió mostrando la imagen vieja',
   });
 }, 60_000);
+
+it('el visor de imágenes hace zoom en pasos finos con +/- (10 %) y Ctrl+rueda (5 %)', async () => {
+  const zoomLabel = () =>
+    s.browser.execute(() => document.querySelector('.tab-pane:not(.hidden) .zoom-level-btn')?.textContent?.trim()) as Promise<string | undefined>;
+
+  expect(await zoomLabel()).toBe('100%');
+
+  await s.browser.execute(() => {
+    (document.querySelector('.tab-pane:not(.hidden) [aria-label^="Acercar"], .tab-pane:not(.hidden) [aria-label^="Zoom in"]') as HTMLElement)?.click();
+  });
+  expect(await zoomLabel()).toBe('110%');
+
+  await s.browser.execute(() => {
+    (document.querySelector('.tab-pane:not(.hidden) [aria-label^="Alejar"], .tab-pane:not(.hidden) [aria-label^="Zoom out"]') as HTMLElement)?.click();
+  });
+  expect(await zoomLabel()).toBe('100%');
+
+  await s.browser.execute(() => {
+    document
+      .querySelector('.tab-pane:not(.hidden) .image-viewer-container')
+      ?.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, ctrlKey: true, bubbles: true, cancelable: true }));
+  });
+  expect(await zoomLabel()).toBe('105%');
+
+  await s.browser.execute(() => {
+    document
+      .querySelector('.tab-pane:not(.hidden) .image-viewer-container')
+      ?.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, ctrlKey: true, bubbles: true, cancelable: true }));
+  });
+  expect(await zoomLabel()).toBe('100%');
+}, 30_000);
