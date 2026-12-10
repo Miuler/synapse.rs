@@ -197,12 +197,15 @@
     }
   });
 
+  const ZOOM_BUTTON_STEP = 1.1;
+  const ZOOM_WHEEL_STEP = 1.05;
+
   function zoomIn() {
-    zoom = Math.min(zoom * 1.25, maxZoom);
+    zoom = Math.min(zoom * ZOOM_BUTTON_STEP, maxZoom);
   }
 
   function zoomOut() {
-    zoom = Math.max(zoom / 1.25, 0.05);
+    zoom = Math.max(zoom / ZOOM_BUTTON_STEP, 0.05);
   }
 
   function toggleFitOrActual() {
@@ -231,7 +234,8 @@
   function handleWheel(e: WheelEvent) {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      const zoomFactor = e.deltaY < 0 ? 1.2 : 0.833;
+      if (e.deltaY === 0) return;
+      const zoomFactor = e.deltaY < 0 ? ZOOM_WHEEL_STEP : 1 / ZOOM_WHEEL_STEP;
       const newZoom = Math.max(0.05, Math.min(zoom * zoomFactor, maxZoom));
 
       if (containerRef) {
