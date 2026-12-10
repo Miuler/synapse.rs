@@ -85,7 +85,7 @@ image = { version = "0.25", default-features = false, features = [
 pixelmatch = "0.1"
 quick-xml = "0.42"
 zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
-lopdf = "0.47"
+lopdf = "0.48"
 serde_yaml = "0.9.34"
 sha2 = "0.11"
 similar = { version = "3.2.1", default-features = false, features = ["std", "text"] }
