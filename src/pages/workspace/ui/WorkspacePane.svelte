@@ -48,6 +48,7 @@
     onToggleView?: () => void;
     onSave?: () => void;
     onOpenCommandPalette?: () => void;
+    onHeaderAction?: (actionId: string) => void;
     onToggleAgent?: () => void;
     isAgentOpen?: boolean;
     onPointerDown?: () => void;
@@ -97,6 +98,7 @@
     onToggleView,
     onSave,
     onOpenCommandPalette,
+    onHeaderAction,
     onToggleAgent,
     isAgentOpen = false,
     onPointerDown,
@@ -111,6 +113,7 @@
     else if (actionId === "nav-forward") onNavigateForward?.();
     else if (actionId === "new-file") onNewFile?.();
     else if (actionId === "quick-open") onOpenQuickOpen?.();
+    else onHeaderAction?.(actionId);
   }
 </script>
 

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Markdown Export & Copy: added a **More file options** dropdown menu in the editor header with **Copy document** (rich clipboard with rendered HTML and raw Markdown), **Export as HTML (.html)**, and **Export as Word (.docx)** (`src/shared/lib/markdown-export`).
+- Reading View: added a heading style toggle button in the note title bar to switch between **visual hierarchy** (progressive indentation, guide bars, and level colors) and **numbered headings** (`1.`, `1.1.`, etc.), persisted in `localStorage`.
+- Indexing: added `vtt` (WebVTT subtitles) to default `supported_files.code` extensions.
+
 ### Changed
 
 - Quick Open: when the query matches a folder name, subpath, or full path, prioritize the folder's `index.md` first (displayed as `<folder> (index.md)`) followed by `<folder>.md` if it exists inside that folder.
