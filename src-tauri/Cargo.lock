@@ -672,12 +672,13 @@ dependencies = [
 
 [[package]]
 name = "calamine"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f431b67cba6122a1f7d26b7adafc71bbdf07026095fe811f5efc025d8748e1d8"
+checksum = "9398389a38765d5f346e2c6fff6515d2b222b3d1578c1177bc2222e9e5f17710"
 dependencies = [
  "atoi_simd",
  "byteorder",
+ "cfb 0.16.0",
  "codepage",
  "encoding_rs",
  "fast-float2",
@@ -787,6 +788,17 @@ name = "cfb"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a347dcabdae9c31b0825fd6a8bed285ec9c2acb89c47827126d52fa4f59cece3"
+dependencies = [
+ "fnv",
+ "uuid",
+ "web-time",
+]
+
+[[package]]
+name = "cfb"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fef29b910ef2b9dbecc60168d1568d643c633b0518af970c17e83bd5f6e2c94f"
 dependencies = [
  "fnv",
  "uuid",
@@ -1518,22 +1530,6 @@ dependencies = [
 
 [[package]]
 name = "dom_query"
-version = "0.29.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "498c698ac51127148a3984450e51fca7f01805a91d7a1f7a24af0a5f761e3385"
-dependencies = [
- "bit-set 0.11.1",
- "cssparser",
- "foldhash 0.2.0",
- "html5ever",
- "memchr",
- "precomputed-hash",
- "selectors",
- "tendril",
-]
-
-[[package]]
-name = "dom_query"
 version = "0.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b35b4f772a1a8b88e5545a67c2d3a62a93d4edccc5a68f2145fe52e39c96d275"
@@ -1542,6 +1538,7 @@ dependencies = [
  "cssparser",
  "foldhash 0.2.0",
  "html5ever",
+ "memchr",
  "precomputed-hash",
  "selectors",
  "tendril",
@@ -3821,7 +3818,7 @@ version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4200d433cbd5178df7797c9c2e75b348b728e39631cf14520d1e2fc424201f4"
 dependencies = [
- "cfb",
+ "cfb 0.14.0",
 ]
 
 [[package]]
@@ -4343,9 +4340,9 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lopdf"
-version = "0.47.0"
+version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6ad532ff9262dd4bfd6e085400cbb39959d48cb8d08518b01b68f77bdf6feca"
+checksum = "e32d92ba4102ffe82657c3a174078dac23c6ba3190357ff0dd4e8c10585a3328"
 dependencies = [
  "aes 0.9.4",
  "bitflags 2.13.2",
@@ -4361,7 +4358,6 @@ dependencies = [
  "log",
  "md-5",
  "nom 8.0.0",
- "rand 0.10.4",
  "rangemap",
  "rayon",
  "sha2 0.11.3",
@@ -6803,7 +6799,7 @@ dependencies = [
  "chardetng",
  "compact_str",
  "dashmap",
- "dom_query 0.29.0",
+ "dom_query",
  "encoding_rs",
  "flate2",
  "futures-executor",
@@ -7423,7 +7419,7 @@ dependencies = [
  "brotli",
  "cargo_metadata",
  "ctor",
- "dom_query 0.30.0",
+ "dom_query",
  "dunce",
  "glob",
  "http",
@@ -7955,7 +7951,7 @@ dependencies = [
  "base64 0.22.1",
  "byteorder",
  "cbc 0.2.1",
- "cfb",
+ "cfb 0.14.0",
  "chrono",
  "encoding_rs",
  "fancy-regex",
@@ -9012,7 +9008,7 @@ dependencies = [
  "cookie",
  "crossbeam-channel",
  "dirs",
- "dom_query 0.30.0",
+ "dom_query",
  "dpi",
  "dunce",
  "gdkx11",
