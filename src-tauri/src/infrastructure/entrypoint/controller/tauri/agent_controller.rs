@@ -121,13 +121,19 @@ fn tool_servers(
 
 /// Indicaciones de inicio: el agente trabaja con el MCP de esta instancia de Synapse y, si el
 /// modo feedback está activo, anota lo que le falte al MCP.
-pub(crate) fn session_instructions(feedback: bool) -> String {
+pub(crate) fn session_instructions(cwd: &str, feedback: bool) -> String {
     let name = crate::infrastructure::integration::service::acp::agent_runner_impl::SYNAPSE_TOOLS;
+    let vault_name = std::path::Path::new(cwd)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| !n.is_empty())
+        .unwrap_or(cwd);
     let mut text = format!(
-        "[Synapse] Estás trabajando dentro de Synapse, una app de notas, sobre la bóveda abierta \
-         (tu carpeta de trabajo). El servidor MCP `{name}` es el de esta misma ventana de Synapse: \
-         úsalo siempre para la bóveda y no otros servidores MCP que también se llamen «synapse» \
-         (pueden apuntar a otra bóveda o a otra instancia).\n\
+        "[Synapse] Estás trabajando dentro de Synapse, una app de notas, sobre la bóveda activa \
+         «{vault_name}» (tu carpeta de trabajo y bóveda por defecto de `{name}`). El servidor MCP \
+         `{name}` es el de esta misma ventana de Synapse: úsalo siempre para la bóveda y no otros \
+         servidores MCP que también se llamen «synapse» (pueden apuntar a otra bóveda o a otra \
+         instancia).\n\
          - Para leer notas usa `read_note` (primero `mode: \"outline_only\"` en notas largas), \
          `search_notes`, `full_text_search`, `search_in_note`, `list_folder_contents` y \
          `get_backlinks_and_relations`.\n\
@@ -171,6 +177,7 @@ pub async fn agent_start_session(
 ) -> Result<AgentSession, String> {
     let (tools, token) = synapse_tools(&app, conversation_id.as_deref())?;
     let instructions = Some(session_instructions(
+        &cwd,
         feedback.unwrap_or(false) && cfg!(feature = "develop"),
     ));
     let started = state
