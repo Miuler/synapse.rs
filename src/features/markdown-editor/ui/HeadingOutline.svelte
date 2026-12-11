@@ -17,7 +17,7 @@
     emptyText?: string;
     /** Mostrar el nivel (`H1`, `H2`…): solo tiene sentido con títulos de Markdown. */
     showLevel?: boolean;
-    /** Mostrar numeración jerárquica (`1.`, `1.1.`…) en los títulos H2–H6. */
+    /** Mostrar numeración jerárquica (`1.`, `1.1.`…) en los títulos. */
     numbered?: boolean;
     /** Alternar la numeración desde la cabecera del índice. */
     onToggleNumbered?: () => void;

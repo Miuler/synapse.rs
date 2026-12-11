@@ -53,6 +53,7 @@
 
   let containerRef = $state<HTMLDivElement | null>(null);
   let renderedHtml = $state('');
+  let hasH1 = $derived(/<h1[\s>]/i.test(renderedHtml));
   let frontmatterData = $state<Record<string, any>>({});
   let cleanupFolderIndex: (() => void) | null = null;
   let cleanupBoards: (() => void) | null = null;
@@ -1054,6 +1055,7 @@
     class="markdown-body"
     class:heading-hierarchy={headingStyleMode === 'hierarchy'}
     class:heading-numbered={headingStyleMode === 'numbered'}
+    class:heading-has-h1={hasH1}
     onclick={handleContainerClick}
     oncontextmenu={handleContainerContextMenu}
     oncopy={(e) => {
@@ -1381,12 +1383,23 @@
 
   /* Modo 2: Numeración automática (1., 1.1., 1.1.1.) */
   .markdown-body.heading-numbered {
-    counter-reset: h2-c;
+    counter-reset: h1-c h2-c;
+  }
+
+  .markdown-body.heading-numbered.heading-has-h1 :global(> h1) {
+    counter-increment: h1-c;
+    counter-reset: h2-c h3-c h4-c h5-c h6-c;
+  }
+
+  .markdown-body.heading-numbered.heading-has-h1 :global(> h1::before) {
+    content: counter(h1-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
   }
 
   .markdown-body.heading-numbered :global(> h2) {
     counter-increment: h2-c;
-    counter-reset: h3-c;
+    counter-reset: h3-c h4-c h5-c h6-c;
   }
 
   .markdown-body.heading-numbered :global(> h2::before) {
@@ -1395,9 +1408,13 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .markdown-body.heading-numbered.heading-has-h1 :global(> h2::before) {
+    content: counter(h1-c) '.' counter(h2-c) '. ';
+  }
+
   .markdown-body.heading-numbered :global(> h3) {
     counter-increment: h3-c;
-    counter-reset: h4-c;
+    counter-reset: h4-c h5-c h6-c;
   }
 
   .markdown-body.heading-numbered :global(> h3::before) {
@@ -1406,15 +1423,23 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .markdown-body.heading-numbered.heading-has-h1 :global(> h3::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '. ';
+  }
+
   .markdown-body.heading-numbered :global(> h4) {
     counter-increment: h4-c;
-    counter-reset: h5-c;
+    counter-reset: h5-c h6-c;
   }
 
   .markdown-body.heading-numbered :global(> h4::before) {
     content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '. ';
     opacity: 0.55;
     font-variant-numeric: tabular-nums;
+  }
+
+  .markdown-body.heading-numbered.heading-has-h1 :global(> h4::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '. ';
   }
 
   .markdown-body.heading-numbered :global(> h5) {
@@ -1428,6 +1453,10 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .markdown-body.heading-numbered.heading-has-h1 :global(> h5::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '. ';
+  }
+
   .markdown-body.heading-numbered :global(> h6) {
     counter-increment: h6-c;
   }
@@ -1436,6 +1465,10 @@
     content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '.' counter(h6-c) '. ';
     opacity: 0.55;
     font-variant-numeric: tabular-nums;
+  }
+
+  .markdown-body.heading-numbered.heading-has-h1 :global(> h6::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '.' counter(h6-c) '. ';
   }
 
   .markdown-body :global(.reading-fold-hidden) {

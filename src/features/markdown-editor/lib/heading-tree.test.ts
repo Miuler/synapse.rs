@@ -19,15 +19,21 @@ it('ruta de títulos hasta una línea', () => {
   expect(headingPathAt(tree, 1)).toEqual([]);
 });
 
-it('numera encabezados H2–H6 de forma jerárquica igual que la vista de lectura', () => {
-  const tree = extractHeadingTree(['# Título', '## Uno', '### Uno.a', '### Uno.b', '## Dos', '# Otro', '## Tres', '#### Salto'].join('\n'));
-  const nums = computeHeadingNumbers(tree);
-  expect(nums.get(0)).toBeUndefined();
-  expect(nums.get(1)).toBe('1.');
-  expect(nums.get(2)).toBe('1.1.');
-  expect(nums.get(3)).toBe('1.2.');
-  expect(nums.get(4)).toBe('2.');
-  expect(nums.get(5)).toBeUndefined();
-  expect(nums.get(6)).toBe('3.');
-  expect(nums.get(7)).toBe('3.0.1.');
+it('numera encabezados desde H1 si existe, o desde H2 si no hay H1', () => {
+  const withH1 = extractHeadingTree(['# Título', '## Uno', '### Uno.a', '### Uno.b', '## Dos', '# Otro', '## Tres', '#### Salto'].join('\n'));
+  const nums = computeHeadingNumbers(withH1);
+  expect(nums.get(0)).toBe('1.');
+  expect(nums.get(1)).toBe('1.1.');
+  expect(nums.get(2)).toBe('1.1.1.');
+  expect(nums.get(3)).toBe('1.1.2.');
+  expect(nums.get(4)).toBe('1.2.');
+  expect(nums.get(5)).toBe('2.');
+  expect(nums.get(6)).toBe('2.1.');
+  expect(nums.get(7)).toBe('2.1.0.1.');
+
+  const withoutH1 = extractHeadingTree(['## Uno', '### Uno.a', '## Dos'].join('\n'));
+  const numsH2 = computeHeadingNumbers(withoutH1);
+  expect(numsH2.get(0)).toBe('1.');
+  expect(numsH2.get(1)).toBe('1.1.');
+  expect(numsH2.get(2)).toBe('2.');
 });

@@ -256,7 +256,7 @@ it('la opción de numeración en el TOC alterna la numeración en el índice y e
   expect(await isReadingNumbered()).toBe(false);
 
   await s.browser.$('.heading-outline [aria-label^="Estilo de títulos:"]').click();
-  expect(await outlineNumbers()).toEqual(['1.', '1.1.', '2.']);
+  expect(await outlineNumbers()).toEqual(['1.', '1.1.', '1.1.1.', '2.', '2.1.']);
   expect(await isReadingNumbered()).toBe(true);
 
   // Desactivar deja todo limpio

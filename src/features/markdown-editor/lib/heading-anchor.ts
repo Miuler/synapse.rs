@@ -163,14 +163,15 @@ export function headingPathAt(nodes: HeadingNode[], line: number): HeadingNode[]
   return [];
 }
 
-/** Numeración jerárquica por línea (1., 1.1., …) para H2–H6, igual que la vista de lectura. */
+/** Numeración jerárquica por línea (1., 1.1., …) desde H1 si existe, o desde H2 si no hay H1. */
 export function computeHeadingNumbers(nodes: HeadingNode[]): Map<number, string> {
-  const counts = [0, 0, 0, 0, 0];
+  const baseLevel = flattenHeadings(nodes).some((n) => n.level === 1) ? 1 : 2;
+  const counts = new Array<number>(7 - baseLevel).fill(0);
   const numbers = new Map<number, string>();
   const visit = (list: HeadingNode[]) => {
     for (const node of list) {
-      if (node.level >= 2 && node.level <= 6) {
-        const idx = node.level - 2;
+      if (node.level >= baseLevel && node.level <= 6) {
+        const idx = node.level - baseLevel;
         counts[idx]++;
         for (let i = idx + 1; i < counts.length; i++) counts[i] = 0;
         numbers.set(node.line, `${counts.slice(0, idx + 1).join('.')}.`);
