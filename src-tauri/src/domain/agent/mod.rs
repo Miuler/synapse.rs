@@ -32,7 +32,7 @@ pub use agent_transcript_repository::AgentTranscriptRepository;
 pub use chat_item::{ChatItem, ChatItemBuffer};
 pub use conversation_fork::{build_aside_prompt, build_inherited_items};
 pub use elicitation::ElicitationDecision;
-pub use message_queue::{ConversationQueueStore, QueuedMessage};
+pub use message_queue::{ConversationQueueStore, NextQueuedTurn, QueuedAgentTurn, QueuedMessage};
 pub use permission_request::{PermissionDecision, PermissionOption, PermissionRequest};
 pub use process_pool::{ProcessPoolPolicy, TrackedSession};
 pub use prompt_block::PromptBlock;

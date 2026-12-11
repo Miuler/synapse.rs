@@ -5,7 +5,7 @@ import { playAgentCompletionSound } from '@shared/lib/sound';
 import { completionNotice } from './completion-notice';
 import { PeerLink, type PeerRequest, type RemoteRef } from './peer-link';
 import { load, save } from './storage';
-import { agentApi, listenAgentEvents, listenConversationRequests, listenPeerInbox } from '../api/agent.api';
+import { agentApi, listenAgentEvents, listenConversationRequests, listenPeerInbox, listenQueueChanged } from '../api/agent.api';
 import { feedbackPrompt } from './feedback-prompt';
 import { savedModelChoice } from './legacy-model';
 import { replayText } from './replay-text';
@@ -1236,6 +1236,12 @@ export class AgentStore {
         void this.peers.drainInbox();
       };
       void listenPeerInbox(drain);
+      void listenQueueChanged(({ conversationId, queue }) => {
+        const c = this.byId(conversationId);
+        if (!c) return;
+        const ids = new Set(queue.map((q) => q.id));
+        c.queue = c.queue.filter((q) => ids.has(q.id));
+      });
       if (typeof window !== 'undefined') {
         window.addEventListener('focus', drain);
         document.addEventListener('visibilitychange', () => {
@@ -1412,7 +1418,17 @@ export class AgentStore {
 
   /** Empieza a atender los eventos de los agentes y los pedidos del MCP y de otras bóvedas. */
   startListening() {
-    this.setDebugLog(this.debugLog);
+    const saved = load(DEBUG_LOG_KEY);
+    if (saved === null) {
+      void agentApi
+        .feedbackAvailable()
+        .then((dev) => {
+          if (load(DEBUG_LOG_KEY) === null) this.#applyDebugLog(dev);
+        })
+        .catch(() => this.#applyDebugLog(this.debugLog));
+    } else {
+      this.#applyDebugLog(this.debugLog);
+    }
     return this.#listen();
   }
 
@@ -1589,7 +1605,7 @@ export class AgentStore {
 
   /** Destino por número (#2), id, o parte de su título o del nombre del agente. */
   #resolveTarget(to: string, caller: Conversation | null): Conversation {
-    const q = to.trim().toLowerCase();
+    const q = to.trim().replace(/^@+/, '').toLowerCase();
     const others = this.conversations.filter((c) => c.id !== caller?.id);
     const byNumber = /^#?(\d+)$/.exec(q);
     const exact = byNumber ? others.find((c) => c.number === Number(byNumber[1])) : others.find((c) => c.id === to);
@@ -1616,13 +1632,17 @@ export class AgentStore {
     }
   }
 
-  setDebugLog(value: boolean) {
+  #applyDebugLog(value: boolean) {
     this.debugLog = value;
-    save(DEBUG_LOG_KEY, value ? '1' : null);
     void agentApi
       .setDebugLog(value)
       .then((p) => (this.debugLogPath = p))
       .catch(() => {});
+  }
+
+  setDebugLog(value: boolean) {
+    save(DEBUG_LOG_KEY, value ? '1' : '0');
+    this.#applyDebugLog(value);
   }
 
   setFeedbackMode(value: boolean) {

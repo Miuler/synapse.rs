@@ -2,7 +2,7 @@ use crate::application::integration::service::AgentRunner;
 use crate::application::service::conversation_hub::ConversationHub;
 use crate::application::service::peer_instances::PeerInstances;
 use crate::application::service::vault_catalog::UserPrompter;
-use crate::domain::agent::{AgentSession, PromptBlock};
+use crate::domain::agent::{AgentSession, ConversationQueueStore, NextQueuedTurn, PromptBlock};
 use crate::infrastructure::integration::service::acp::AgentRunnerImpl;
 use crate::infrastructure::integration::service::peer_instances_impl::PeerInstancesImpl;
 use crate::infrastructure::integration::service::vault_access_store::{
@@ -81,7 +81,7 @@ pub struct PeerSyncSnapshot {
     pub accepted_vaults: HashMap<String, bool>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct RemoteReplyTarget {
     remote_path: String,
     remote_conv_id: String,
@@ -91,12 +91,6 @@ struct RemoteReplyTarget {
     from_vault: String,
     from_path: String,
     hops: u32,
-}
-
-#[derive(Debug, Clone)]
-struct BackendPeerTurn {
-    prompt: String,
-    reply_to: Option<RemoteReplyTarget>,
 }
 
 #[derive(Default)]
@@ -109,16 +103,14 @@ struct PeerRegistry {
     conversations: Vec<RegisteredConversation>,
     accepted_vaults: BTreeMap<String, bool>,
     peer_threads: BTreeMap<String, String>,
-    /// Texto acumulado de respuesta del asistente mientras corre un turno peer en segundo plano.
+    /// Texto acumulado de respuesta del asistente mientras corre un turno en segundo plano.
     active_output: HashMap<String, String>,
-    /// Cola de turnos peer pendientes por `session_id`.
-    pending_turns: HashMap<String, VecDeque<BackendPeerTurn>>,
-    /// Sesiones que ya tienen un worker de Rust drenando `pending_turns`.
+    /// Sesiones que ya tienen un worker de Rust drenando la cola unificada.
     running_workers: HashSet<String>,
 }
 
 impl PeerRegistry {
-    fn summaries_json(&self) -> Value {
+    fn summaries_json(&self, queues: &ConversationQueueStore) -> Value {
         let items: Vec<Value> = self
             .conversations
             .iter()
@@ -128,11 +120,7 @@ impl PeerRegistry {
                     "agent": c.agent,
                     "title": c.title,
                     "status": c.status,
-                    "pending_messages": c
-                        .session_id
-                        .as_ref()
-                        .and_then(|sid| self.pending_turns.get(sid))
-                        .map_or(0, VecDeque::len),
+                    "pending_messages": queues.pending_agent_count(&c.id),
                     "is_you": false,
                     "number": c.number,
                 });
@@ -228,6 +216,7 @@ pub struct WebviewConversationHubImpl {
     pending: Pending,
     inbox: Arc<Mutex<VecDeque<Value>>>,
     registry: Arc<Mutex<PeerRegistry>>,
+    queues: Arc<Mutex<Arc<Mutex<ConversationQueueStore>>>>,
     runner: Arc<Mutex<Option<AgentRunnerImpl>>>,
     session_starter: Arc<Mutex<Option<PeerSessionStarter>>>,
     prompter: Arc<Mutex<Option<Arc<dyn UserPrompter>>>>,
@@ -242,12 +231,29 @@ impl WebviewConversationHubImpl {
             pending: Arc::default(),
             inbox: Arc::default(),
             registry: Arc::default(),
+            queues: Arc::new(Mutex::new(Arc::new(Mutex::new(
+                ConversationQueueStore::new(),
+            )))),
             runner: Arc::default(),
             session_starter: Arc::default(),
             prompter: Arc::default(),
             next_id: Arc::default(),
             next_event_id: Arc::new(AtomicU64::new(1)),
         }
+    }
+
+    /// Comparte la cola unificada de mensajes con `AgentState`.
+    pub fn attach_queues(&self, queues: Arc<Mutex<ConversationQueueStore>>) {
+        if let Ok(mut guard) = self.queues.lock() {
+            *guard = queues;
+        }
+    }
+
+    fn queue_store(&self) -> Arc<Mutex<ConversationQueueStore>> {
+        self.queues
+            .lock()
+            .map(|g| Arc::clone(&g))
+            .unwrap_or_else(|_| Arc::new(Mutex::new(ConversationQueueStore::new())))
     }
 
     /// Conecta el `AgentRunnerImpl` para despachar turnos peer en segundo plano sin despertar el WebView.
@@ -293,6 +299,7 @@ impl WebviewConversationHubImpl {
             None
         };
 
+        let mut to_spawn = Vec::new();
         if let Ok(mut reg) = self.registry.lock() {
             reg.synced = true;
             if let Some(name) = snapshot.vault_name {
@@ -313,6 +320,27 @@ impl WebviewConversationHubImpl {
                 reg.peer_threads = access.peer_threads;
             } else {
                 reg.accepted_vaults = snapshot.accepted_vaults.into_iter().collect();
+            }
+            // Si alguna conversación pasó a libre y tenía turnos en cola unificada, arrancar su worker
+            let q_arc = self.queue_store();
+            let ready_sids: Vec<String> = if let Ok(queues) = q_arc.lock() {
+                reg.conversations
+                    .iter()
+                    .filter(|c| c.status != "busy" && queues.has_pending_turns(&c.id))
+                    .filter_map(|c| c.session_id.clone())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            for sid in ready_sids {
+                if reg.running_workers.insert(sid.clone()) {
+                    to_spawn.push(sid);
+                }
+            }
+        }
+        if !to_spawn.is_empty() && self.runner.lock().ok().is_some_and(|g| g.is_some()) {
+            for sid in to_spawn {
+                self.spawn_session_worker(sid);
             }
         }
     }
@@ -405,7 +433,9 @@ impl WebviewConversationHubImpl {
                     .get("state")
                     .and_then(Value::as_str)
                     .unwrap_or("idle");
+                let q_arc = self.queue_store();
                 let should_spawn = if let Ok(mut reg) = self.registry.lock() {
+                    let mut conv_id = None;
                     if let Some(c) = reg
                         .conversations
                         .iter_mut()
@@ -416,12 +446,15 @@ impl WebviewConversationHubImpl {
                         } else {
                             "ready".into()
                         };
+                        conv_id = Some(c.id.clone());
                     }
                     let free = state != "busy";
-                    let has_pending = reg
-                        .pending_turns
-                        .get(sid)
-                        .is_some_and(|q| !q.is_empty());
+                    let has_pending = conv_id.as_deref().is_some_and(|cid| {
+                        q_arc
+                            .lock()
+                            .ok()
+                            .is_some_and(|q| q.has_pending_turns(cid))
+                    });
                     if free && has_pending && !reg.running_workers.contains(sid) {
                         reg.running_workers.insert(sid.to_string());
                         true
@@ -671,15 +704,13 @@ impl WebviewConversationHubImpl {
                 None
             };
 
-            let turn = BackendPeerTurn {
-                prompt: format_peer_prompt(request, expects_reply),
-                reply_to,
-            };
+            let prompt = format_peer_prompt(request, expects_reply);
+            let reply_payload = reply_to.and_then(|r| serde_json::to_value(r).ok());
             let is_busy = target.status == "busy" || reg.running_workers.contains(&session_id);
-            reg.pending_turns
-                .entry(session_id.clone())
-                .or_default()
-                .push_back(turn);
+            let q_arc = self.queue_store();
+            if let Ok(mut queues) = q_arc.lock() {
+                queues.enqueue_agent_turn(&target.id, prompt, reply_payload);
+            }
             let should_spawn = !is_busy && reg.running_workers.insert(session_id.clone());
             let to_label = if reg.vault_name.is_empty() {
                 target.handle.clone()
@@ -803,21 +834,30 @@ impl WebviewConversationHubImpl {
         }
     }
 
-    /// Ejecuta en segundo plano los turnos peer pendientes de `session_id` y envía respuestas remotas.
+    /// Ejecuta en segundo plano los turnos pendientes de `session_id` desde la cola unificada (`User > Agent`).
     fn spawn_session_worker(&self, session_id: String) {
         let hub = self.clone();
         tauri::async_runtime::spawn(async move {
+            let q_arc = hub.queue_store();
             loop {
                 let next_turn = {
                     let Ok(mut reg) = hub.registry.lock() else {
                         return;
                     };
-                    let turn = reg
-                        .pending_turns
-                        .get_mut(&session_id)
-                        .and_then(VecDeque::pop_front);
-                    match turn {
-                        Some(t) => {
+                    let conv_id = reg
+                        .conversations
+                        .iter()
+                        .find(|c| c.session_id.as_deref() == Some(session_id.as_str()))
+                        .map(|c| c.id.clone());
+                    let popped = conv_id.as_deref().and_then(|cid| {
+                        q_arc.lock().ok().and_then(|mut q| {
+                            let item = q.pop_next_turn(cid)?;
+                            let remaining_user = q.list(cid);
+                            Some((cid.to_string(), item, remaining_user))
+                        })
+                    });
+                    match popped {
+                        Some((cid, item, remaining_user)) => {
                             reg.active_output.insert(session_id.clone(), String::new());
                             if let Some(c) = reg
                                 .conversations
@@ -826,12 +866,33 @@ impl WebviewConversationHubImpl {
                             {
                                 c.status = "busy".into();
                             }
-                            t
+                            (cid, item, remaining_user)
                         }
                         None => {
                             reg.running_workers.remove(&session_id);
                             return;
                         }
+                    }
+                };
+
+                let (conv_id, item, remaining_user) = next_turn;
+                let (prompt_text, reply_to) = match item {
+                    NextQueuedTurn::User(msg) => {
+                        if let Ok(guard) = hub.app_handle.lock()
+                            && let Some(app) = guard.as_ref()
+                        {
+                            let _ = app.emit(
+                                "agent://queue-changed",
+                                json!({ "conversationId": conv_id, "queue": remaining_user }),
+                            );
+                        }
+                        (msg.prompt.unwrap_or(msg.text), None)
+                    }
+                    NextQueuedTurn::Agent(turn) => {
+                        let target = turn
+                            .payload
+                            .and_then(|v| serde_json::from_value::<RemoteReplyTarget>(v).ok());
+                        (turn.prompt, target)
                     }
                 };
 
@@ -847,9 +908,7 @@ impl WebviewConversationHubImpl {
                 let prompt_res = runner
                     .prompt(
                         &session_id,
-                        vec![PromptBlock::Text {
-                            text: next_turn.prompt,
-                        }],
+                        vec![PromptBlock::Text { text: prompt_text }],
                     )
                     .await;
 
@@ -860,7 +919,7 @@ impl WebviewConversationHubImpl {
                     .and_then(|mut reg| reg.active_output.remove(&session_id))
                     .unwrap_or_default();
 
-                if let Some(target) = next_turn.reply_to {
+                if let Some(target) = reply_to {
                     let reply_text = match prompt_res {
                         Ok(_) if !captured.trim().is_empty() => captured,
                         Ok(_) => "(Agent completed the turn with no text output.)".into(),
@@ -881,7 +940,12 @@ impl WebviewConversationHubImpl {
                     });
                     let remote_path = target.remote_path;
                     let _ = tauri::async_runtime::spawn_blocking(move || {
-                        let _ = PeerInstancesImpl.send(&remote_path, payload);
+                        if let Err(err) = PeerInstancesImpl.send(&remote_path, payload) {
+                            super::acp::debug_log::log_value(
+                                "peer-deliver-error",
+                                json!({ "to": remote_path, "error": err }),
+                            );
+                        }
                     })
                     .await;
                 }
@@ -963,7 +1027,13 @@ impl ConversationHub for WebviewConversationHubImpl {
             && let Ok(reg) = self.registry.lock()
             && reg.synced
         {
-            return Ok(reg.summaries_json());
+            let q_arc = self.queue_store();
+            let summary = q_arc
+                .lock()
+                .ok()
+                .map(|q| reg.summaries_json(&q))
+                .unwrap_or_else(|| json!([]));
+            return Ok(summary);
         }
         if action == "send" || action == "deliver" {
             if let Some(res) = self.try_dispatch_in_backend(action, &request) {

@@ -3343,9 +3343,13 @@ pub(super) mod repo_log {
     }
 
     pub(in super::super) fn nothing_in_progress(dir: &Path) -> Result<(), String> {
+        let Ok(git_dir) = git(dir, &["rev-parse", "--git-dir"]) else {
+            return Ok(());
+        };
+        let git_dir = dir.join(git_dir.trim());
         let busy = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"]
             .iter()
-            .any(|name| has_state(dir, name));
+            .any(|name| git_dir.join(name).exists());
         if busy {
             return Err("unfinished merge, rebase, cherry-pick, or revert in progress".to_string());
         }
@@ -3355,16 +3359,17 @@ pub(super) mod repo_log {
     /// Resuelve y ordena `(más antiguo, más reciente)` para un squash en la rama actual.
     fn resolve_squash_bounds(dir: &Path, from: &str, to: Option<&str>, branch: &str) -> Result<(String, String), String> {
         let a = commit_id(dir, from)?;
-        let b = match to {
-            Some(t) if !t.trim().is_empty() => commit_id(dir, t)?,
-            _ => commit_id(dir, "HEAD")?,
+        let head = commit_id(dir, "HEAD")?;
+        let b = match to.map(str::trim).filter(|t| !t.is_empty()) {
+            Some(t) => commit_id(dir, t)?,
+            None => head.clone(),
         };
-        if git(dir, &["merge-base", "--is-ancestor", &a, "HEAD"]).is_err()
-            || git(dir, &["merge-base", "--is-ancestor", &b, "HEAD"]).is_err()
+        if git(dir, &["merge-base", "--is-ancestor", &a, &head]).is_err()
+            || (b != head && git(dir, &["merge-base", "--is-ancestor", &b, &head]).is_err())
         {
             return Err(format!("That commit is not in «{branch}»"));
         }
-        if git(dir, &["merge-base", "--is-ancestor", &a, &b]).is_ok() {
+        if b == head || git(dir, &["merge-base", "--is-ancestor", &a, &b]).is_ok() {
             Ok((a, b))
         } else if git(dir, &["merge-base", "--is-ancestor", &b, &a]).is_ok() {
             Ok((b, a))

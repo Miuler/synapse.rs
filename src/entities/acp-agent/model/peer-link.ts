@@ -158,7 +158,8 @@ export class PeerLink {
 
   /** `to` apunta a otra bóveda abierta: su nombre, con `#n` o `#nueva` opcional. */
   async remoteTarget(to: string): Promise<{ vault: string; number: number | null; fresh: boolean } | null> {
-    const m = /^(.*?)#(\d+|nueva|new)?$/i.exec(to) ?? [to, to, undefined];
+    const clean = to.trim().replace(/^@+/, '');
+    const m = /^(.*?)#(\d+|nueva|new)?$/i.exec(clean) ?? [clean, clean, undefined];
     const vault = (m[1] ?? '').trim();
     if (!vault) return null;
     const me = await this.me();

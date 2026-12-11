@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
+static ENABLED: AtomicBool = AtomicBool::new(cfg!(feature = "develop"));
 static FILE_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn set_enabled(enabled: bool) {

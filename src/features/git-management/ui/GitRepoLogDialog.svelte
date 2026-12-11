@@ -318,33 +318,53 @@
     squashCheck = null;
     const branch = headBranch;
     const hash = c.commit_hash;
-    if (branch && inRange && selectedRange) {
-      const { from, to } = selectedRange;
-      gitApi
-        .gitSquashPreview(from, repo, to)
-        .then((preview) => (squashCheck = { hash, from, to, preview }))
-        .catch((err) => {
-          const reason = err instanceof Error ? err.message : String(err);
-          if (reason.includes('fusiones') || reason.includes('merge')) squashCheck = { hash, from, to, reason };
-        });
-    } else if (branch && hash !== head) {
-      gitApi
-        .gitSquashPreview(hash, repo)
-        .then((preview) => (squashCheck = { hash, from: hash, preview }))
-        .catch((err) => {
-          const reason = err instanceof Error ? err.message : String(err);
-          // Solo se ofrece (desactivado) si lo impiden las fusiones; en otras ramas no aplica
-          if (reason.includes('fusiones') || reason.includes('merge')) squashCheck = { hash, from: hash, reason };
-        });
+    const truncated = commits.length >= 1000;
+    if (branch && !mergeState) {
+      if (inRange && selectedRange) {
+        const { from, to } = selectedRange;
+        if (truncated || (inHead.has(from) && inHead.has(to))) {
+          gitApi
+            .gitSquashPreview(from, repo, to)
+            .then((preview) => {
+              if (menu?.commit.commit_hash === hash) squashCheck = { hash, from, to, preview };
+            })
+            .catch((err) => {
+              const reason = err instanceof Error ? err.message : String(err);
+              if (menu?.commit.commit_hash === hash && (reason.includes('fusiones') || reason.includes('merge'))) {
+                squashCheck = { hash, from, to, reason };
+              }
+            });
+        }
+      } else if (hash !== head && (truncated || inHead.has(hash))) {
+        gitApi
+          .gitSquashPreview(hash, repo)
+          .then((preview) => {
+            if (menu?.commit.commit_hash === hash) squashCheck = { hash, from: hash, preview };
+          })
+          .catch((err) => {
+            const reason = err instanceof Error ? err.message : String(err);
+            // Solo se ofrece (desactivado) si lo impiden las fusiones; en otras ramas no aplica
+            if (menu?.commit.commit_hash === hash && (reason.includes('fusiones') || reason.includes('merge'))) {
+              squashCheck = { hash, from: hash, reason };
+            }
+          });
+      }
     }
-    if (branch && c.commit_hash !== head) {
+    if (branch && hash !== head && (truncated || !inHead.has(hash))) {
       gitApi
-        .gitFastForward(branch, c.commit_hash, repo, true)
-        .then(() => (ffCheck = { hash: c.commit_hash, ok: true }))
+        .gitFastForward(branch, hash, repo, true)
+        .then(() => {
+          if (menu?.commit.commit_hash === hash) ffCheck = { hash, ok: true };
+        })
         .catch((err) => {
           const reason = err instanceof Error ? err.message : String(err);
           // Solo se ofrece (desactivado) si las ramas divergieron; en commits anteriores no aplica
-          if (reason.startsWith('No es un avance rápido') || reason.startsWith('Not a fast-forward')) ffCheck = { hash: c.commit_hash, ok: false, reason };
+          if (
+            menu?.commit.commit_hash === hash &&
+            (reason.startsWith('No es un avance rápido') || reason.startsWith('Not a fast-forward'))
+          ) {
+            ffCheck = { hash, ok: false, reason };
+          }
         });
     }
   }
@@ -355,6 +375,8 @@
   // un clic inmediato caía en otra opción.
   $effect(() => {
     if (!menu || !menuEl) return;
+    void ffCheck;
+    void squashCheck;
     const { x, y } = menu;
     const el = menuEl;
     el.style.left = `${x}px`;
