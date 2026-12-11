@@ -405,7 +405,7 @@ pub fn get_git_commit_details(
         .execute(GetCommitDetailsQuery { vault_path, commit })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_create_tag(
     state: State<'_, AppState>,
     repo: Option<String>,
@@ -418,7 +418,7 @@ pub fn git_create_tag(
 }
 
 /// Avanza la rama local `branch` hasta `target` (fast-forward); con `dry_run` solo comprueba.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_fast_forward(
     state: State<'_, AppState>,
     repo: Option<String>,
@@ -431,7 +431,7 @@ pub fn git_fast_forward(
 }
 
 /// Qué uniría un squash desde `from` hasta `to` (o hasta HEAD si `to` es `None`).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_squash_preview(
     state: State<'_, AppState>,
     repo: Option<String>,
@@ -445,7 +445,7 @@ pub fn git_squash_preview(
 }
 
 /// Squash, revert o reset de la rama actual, y su deshacer.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_change_history(
     state: State<'_, AppState>,
     repo: Option<String>,
@@ -503,7 +503,7 @@ pub fn git_merge(
 }
 
 /// Borra un tag (`kind` = `tag`) o una rama local (`kind` = `branch`, `force` = `-D`).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_delete_ref(
     state: State<'_, AppState>,
     repo: Option<String>,
@@ -520,7 +520,7 @@ pub fn git_delete_ref(
     state.delete_ref_use_case.execute(DeleteRefCommand { vault_path, target })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_checkout_branch(
     state: State<'_, AppState>,
     branch_name: String,
@@ -543,7 +543,7 @@ pub fn git_checkout_branch(
     Ok(result)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_create_branch(
     state: State<'_, AppState>,
     new_branch: String,
@@ -568,7 +568,7 @@ pub fn git_create_branch(
     Ok(result)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_rename_branch(
     state: State<'_, AppState>,
     old_name: String,

@@ -341,6 +341,9 @@ pub fn run() {
                     }),
                 );
                 state.conversation_hub.attach_runner(agent_state.runner.clone());
+                state
+                    .conversation_hub
+                    .attach_queues(std::sync::Arc::clone(&agent_state.message_queues));
                 state.conversation_hub.attach_prompter(
                     std::sync::Arc::clone(&state.user_prompter)
                         as std::sync::Arc<dyn application::service::vault_catalog::UserPrompter>,

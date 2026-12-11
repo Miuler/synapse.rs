@@ -191,3 +191,13 @@ export function listenConversationRequests(handle: (req: ConversationRequest) =>
 export function listenPeerInbox(onNotify: () => void): Promise<UnlistenFn> {
   return listen('mcp://peer-inbox', () => onNotify());
 }
+
+/** Avisa que el worker de Rust actualizó la cola de mensajes de usuario de una conversación. */
+export function listenQueueChanged(
+  onChanged: (payload: { conversationId: string; queue: { id: number; text: string; prompt?: string; mentions?: unknown[] }[] }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ conversationId: string; queue: { id: number; text: string; prompt?: string; mentions?: unknown[] }[] }>(
+    'agent://queue-changed',
+    (e) => onChanged(e.payload),
+  );
+}
