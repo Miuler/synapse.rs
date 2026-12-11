@@ -363,7 +363,10 @@ pub fn run() {
                                         Some(conv_id.as_str()),
                                     )?;
                                 let instructions = Some(
-                                    infrastructure::entrypoint::controller::tauri::agent_controller::session_instructions(false),
+                                    infrastructure::entrypoint::controller::tauri::agent_controller::session_instructions(
+                                        &cwd,
+                                        false,
+                                    ),
                                 );
                                 let started = start_uc
                                     .execute(application::dto::agent::StartAgentSessionCommand {

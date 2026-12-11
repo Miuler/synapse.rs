@@ -26,7 +26,9 @@ use crate::application::dto::vault_item::search_folders_query::SearchFoldersQuer
 use crate::application::dto::version::get_vault_version_state_query::GetVaultVersionStateQuery;
 use crate::application::service::conversation_hub::ConversationHub;
 use crate::application::service::diagram_renderer::{DiagramRenderer, diagram_kind};
-use crate::application::service::vault_catalog::{UserPrompter, VaultCatalog, VaultRef};
+use crate::application::service::vault_catalog::{
+    UserPrompter, VaultCatalog, VaultRef, resolve_vault, split_vault_prefix, vault_name_matches,
+};
 use crate::application::use_cases::note::append_to_note_use_case::AppendToNoteUseCase;
 use crate::application::use_cases::note::delete_note_use_case::DeleteNoteUseCase;
 use crate::application::use_cases::note::extract_note_diagrams_use_case::ExtractNoteDiagramsUseCase;
@@ -141,34 +143,6 @@ fn to_text<T: serde::Serialize + ?Sized>(payload: &T, error_prefix: &str) -> Mcp
     match serde_json::to_string_pretty(payload) {
         Ok(text) => McpCallToolResult::text(text),
         Err(e) => McpCallToolResult::error(format!("{}{}", error_prefix, e)),
-    }
-}
-
-/// Bóveda por nombre (sin distinguir mayúsculas) o por ruta.
-fn resolve_vault(vaults: &[VaultRef], wanted: &str) -> Result<VaultRef, String> {
-    let w = wanted.trim();
-    let by_path = std::path::Path::new(w);
-    let found: Vec<&VaultRef> = vaults
-        .iter()
-        .filter(|v| v.name.eq_ignore_ascii_case(w) || v.path == by_path)
-        .collect();
-    match found.as_slice() {
-        [one] => Ok((*one).clone()),
-        [] => Err(format!(
-            "No vault named «{w}». Available: {}",
-            vaults
-                .iter()
-                .map(|v| v.name.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        )),
-        many => Err(format!(
-            "Multiple vaults match «{w}»; use its path: {}",
-            many.iter()
-                .map(|v| v.path.to_string_lossy())
-                .collect::<Vec<_>>()
-                .join(", ")
-        )),
     }
 }
 
@@ -1128,11 +1102,36 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
     pub fn call_tool(&self, name: &str, arguments: Option<Value>) -> McpCallToolResult {
         let mut args = arguments.unwrap_or(Value::Object(serde_json::Map::new()));
         // `vault`: la misma herramienta, en solo lectura, sobre otra bóveda
-        let target = args
+        let mut target = args
             .as_object_mut()
             .and_then(|o| o.remove("vault"))
             .and_then(|v| v.as_str().map(str::to_string))
             .filter(|v| !v.trim().is_empty());
+        // Si no se pasó `vault`, acepta prefijos `[@]Bóveda:/ruta` en los parámetros de ruta
+        if target.is_none()
+            && let Some(obj) = args.as_object_mut()
+        {
+            const PATH_KEYS: &[&str] = &["relative_path", "parent_path", "folder_path"];
+            let here_name = self
+                .vault()
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_default()
+                .to_string();
+            for key in PATH_KEYS {
+                let parsed = obj
+                    .get(*key)
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| split_vault_prefix(s).map(|(v, r)| (v.to_string(), r.to_string())));
+                if let Some((vault_token, rel)) = parsed {
+                    obj.insert((*key).to_string(), Value::String(rel));
+                    if !vault_name_matches(&here_name, &vault_token) {
+                        target = Some(vault_token);
+                    }
+                    break;
+                }
+            }
+        }
         if let Some(vault) = target {
             return self.call_in_other_vault(name, &vault, args);
         }
@@ -3741,6 +3740,62 @@ mod cross_vault_tests {
         assert_eq!(this_entry["is_this"], true);
         let other_entry = list.iter().find(|v| v["name"] == "MisNotas").unwrap();
         assert_eq!(other_entry["is_this"], false);
+    }
+
+    #[test]
+    fn call_tool_resolves_vault_prefixed_paths_automatically() {
+        let dir = tempfile::tempdir().unwrap();
+        let here = dir.path().join("Here");
+        let other = dir.path().join("Mis Notas");
+        std::fs::create_dir_all(&here).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(here.join("local.md"), "# Local\nContenido local").unwrap();
+        std::fs::write(other.join("remota.md"), "# Remota\nContenido remoto").unwrap();
+        let catalog = Arc::new(FakeCatalog {
+            vaults: vec![
+                VaultRef {
+                    name: "Here".into(),
+                    path: here.clone(),
+                    open: true,
+                },
+                VaultRef {
+                    name: "Mis Notas".into(),
+                    path: other.clone(),
+                    open: true,
+                },
+            ],
+            opened: Mutex::new(vec![]),
+        });
+        struct AllowAll;
+        impl UserPrompter for AllowAll {
+            fn confirm(&self, _title: &str, _message: &str) -> Result<bool, String> {
+                Ok(true)
+            }
+        }
+        let handler = dummy_handler(&here, catalog, Some(Arc::new(AllowAll)));
+
+        // Prefijo de otra bóveda con `_` y `@`
+        let res_other = handler.call_tool(
+            "read_note",
+            Some(json!({ "relative_path": "@Mis_Notas:/remota.md" })),
+        );
+        assert!(!res_other.is_error, "{:?}", res_other.content);
+        let all_other: String = res_other
+            .content
+            .iter()
+            .filter_map(|c| c.text.as_deref())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(all_other.contains("Mis Notas"), "{all_other}");
+        assert!(all_other.contains("Contenido remoto"), "{all_other}");
+
+        // Prefijo de la propia bóveda activa
+        let res_local = handler.call_tool(
+            "read_note",
+            Some(json!({ "relative_path": "Here:/local.md" })),
+        );
+        assert!(!res_local.is_error, "{:?}", res_local.content);
+        assert!(res_local.content[0].text.as_deref().unwrap().contains("Contenido local"));
     }
 
     #[test]

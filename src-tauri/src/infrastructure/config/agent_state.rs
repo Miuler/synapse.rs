@@ -34,6 +34,7 @@ use crate::infrastructure::repository::file::agent_transcript_repository_impl::A
 use crate::infrastructure::service::os::system_shell_impl::SystemShellImpl;
 
 use crate::domain::agent::{ChatItemBuffer, ConversationQueueStore, ProcessPoolPolicy, QuotaCache};
+use crate::infrastructure::integration::service::vault_catalog_impl::VaultCatalogImpl;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -78,7 +79,7 @@ impl AgentState {
         let catalog = AgentCatalogImpl::new(registry.clone());
         let installer = AgentInstallerImpl::new(registry);
         let profiles = AgentProfileRepositoryImpl::default();
-        let runner = AgentRunnerImpl::new(sink);
+        let runner = AgentRunnerImpl::new(sink).with_vault_catalog(Arc::new(VaultCatalogImpl));
         let transcripts = AgentTranscriptRepositoryImpl;
         let telemetry = AgentTelemetryRepositoryImpl::default();
         Self {

@@ -1,5 +1,8 @@
 use super::connection::Connection;
 use crate::application::integration::service::AgentRunner;
+use crate::application::service::vault_catalog::{
+    VaultCatalog, resolve_vault, split_vault_prefix, vault_name_matches,
+};
 use crate::domain::agent::{
     AgentCapabilities, AgentConfig, AgentLaunch, AgentOption, AgentSession, ElicitationDecision,
     PermissionDecision, PromptBlock,
@@ -59,6 +62,8 @@ pub struct AgentRunnerImpl {
     idle_shutdown: Duration,
     /// Conversaciones por proceso de cada agente (si no está, [`MAX_SESSIONS_PER_PROCESS`]).
     limits: Arc<std::sync::Mutex<HashMap<String, usize>>>,
+    /// Catálogo de bóvedas para resolver referencias `@Bóveda:/ruta` en `[Synapse Context]`.
+    vault_catalog: Option<Arc<dyn VaultCatalog>>,
 }
 
 /// Clave del proceso: el mismo agente, en la misma bóveda y lanzado igual.
@@ -79,7 +84,13 @@ impl AgentRunnerImpl {
             generation: Arc::default(),
             idle_shutdown: IDLE_SHUTDOWN,
             limits: Arc::default(),
+            vault_catalog: None,
         }
+    }
+
+    pub fn with_vault_catalog(mut self, catalog: Arc<dyn VaultCatalog>) -> Self {
+        self.vault_catalog = Some(catalog);
+        self
     }
 
     async fn conn(&self, session_id: &str) -> Result<Arc<Connection>, String> {
@@ -433,7 +444,9 @@ impl AgentRunner for AgentRunnerImpl {
             prompt.push(json!({"type": "text", "text": text}));
         }
         prompt.extend(blocks.iter().map(|b| acp_block(b, &caps)));
-        if let Some(hint) = vault.and_then(|v| synapse_hint(&blocks, &v)) {
+        if let Some(hint) =
+            vault.and_then(|v| synapse_hint(&blocks, &v, self.vault_catalog.as_deref()))
+        {
             prompt.push(json!({"type": "text", "text": hint}));
         }
         let result = conn
@@ -617,9 +630,76 @@ const MAX_SESSION_PAGES: usize = 10;
 /// Nombre con que se inyecta el MCP de Synapse en las sesiones.
 pub const SYNAPSE_TOOLS: &str = "synapse_instance";
 
-/// Indicación para que el agente lea las notas adjuntas con el MCP de Synapse, que entiende la
-/// estructura de las notas y puede leer solo un esquema, una sección o un tramo de líneas.
-fn synapse_hint(blocks: &[PromptBlock], vault: &str) -> Option<String> {
+/// Extrae referencias `[@]Bóveda:/ruta` de un texto (entre backticks si tienen espacios o sueltas).
+fn extract_vault_refs(text: &str) -> Vec<(String, String, String)> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    let mut push_candidate = |raw: &str| {
+        if let Some((vault, rel)) = split_vault_prefix(raw) {
+            out.push((raw.to_string(), vault.to_string(), rel.to_string()));
+        }
+    };
+    while let Some(open) = rest.find('`') {
+        let before = &rest[..open];
+        for tok in before.split_whitespace() {
+            let trimmed = tok
+                .trim_start_matches(['(', '[', '<', '"', '\''])
+                .trim_end_matches([',', ';', ')', ']', '>', '"', '\'', '?', '!', '.']);
+            push_candidate(trimmed);
+        }
+        let after_open = &rest[open + 1..];
+        if let Some(close) = after_open.find('`') {
+            let inside = &after_open[..close];
+            if !inside.contains('\n') {
+                push_candidate(inside.trim());
+            }
+            rest = &after_open[close + 1..];
+        } else {
+            rest = after_open;
+            break;
+        }
+    }
+    for tok in rest.split_whitespace() {
+        let trimmed = tok
+            .trim_start_matches(['(', '[', '<', '"', '\''])
+            .trim_end_matches([',', ';', ')', ']', '>', '"', '\'', '?', '!', '.']);
+        push_candidate(trimmed);
+    }
+    out
+}
+
+/// Herramienta MCP sugerida según la extensión o tipo de ruta.
+fn suggested_tool_for(rel_path: &str) -> &'static str {
+    let clean = rel_path.trim();
+    if clean.is_empty() || clean.ends_with('/') {
+        return "list_folder_contents";
+    }
+    let lower = clean.to_lowercase();
+    if lower.ends_with(".pdf") {
+        return "read_pdf_document";
+    }
+    if [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".drawio", ".excalidraw", ".d2", ".mmd", ".puml"]
+        .iter()
+        .any(|ext| lower.ends_with(ext))
+    {
+        return "render_diagram";
+    }
+    "read_note"
+}
+
+/// Indicación para que el agente lea las notas adjuntas y referencias `@Bóveda:/ruta` con el MCP
+/// de Synapse, sabiendo cuál es la bóveda activa por defecto.
+fn synapse_hint(
+    blocks: &[PromptBlock],
+    vault: &str,
+    catalog: Option<&dyn VaultCatalog>,
+) -> Option<String> {
+    let active_path = std::path::Path::new(vault);
+    let active_name = active_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| !n.is_empty())
+        .unwrap_or(vault);
     let rel = |p: &str| {
         p.strip_prefix(vault)
             .unwrap_or(p)
@@ -654,44 +734,96 @@ fn synapse_hint(blocks: &[PromptBlock], vault: &str) -> Option<String> {
             _ => None,
         })
         .collect();
-    let folder_hint = (!folders.is_empty()).then(|| {
-        format!(
-            "[Synapse Context] The attached folders are in the vault open in Synapse: {}. \
+
+    // Referencias `[@]Bóveda:/ruta` detectadas en el texto y validadas contra la bóveda activa o el catálogo
+    let vaults = catalog.map(|c| c.list()).unwrap_or_default();
+    let active_canon = active_path.canonicalize().ok();
+    let mut seen_refs = HashSet::new();
+    let mut ref_lines = Vec::new();
+    for block in blocks {
+        let PromptBlock::Text { text } = block else {
+            continue;
+        };
+        for (raw, token, rel_path) in extract_vault_refs(text) {
+            let (resolved_name, is_active) = if vault_name_matches(active_name, &token) {
+                (active_name.to_string(), true)
+            } else if let Ok(v) = resolve_vault(&vaults, &token) {
+                let same = v.path == active_path
+                    || active_canon
+                        .as_ref()
+                        .is_some_and(|ac| v.path.canonicalize().ok().as_ref() == Some(ac));
+                (v.name, same)
+            } else {
+                continue;
+            };
+            let key = (resolved_name.to_lowercase(), rel_path.clone());
+            if !seen_refs.insert(key) {
+                continue;
+            }
+            let tool = suggested_tool_for(&rel_path);
+            let param = if tool == "list_folder_contents" {
+                "parent_path"
+            } else {
+                "relative_path"
+            };
+            let line = if is_active {
+                format!(
+                    "- `{raw}` → active vault `{resolved_name}`, `{param}: \"{rel_path}\"` \
+                     (use `{tool}` on `{SYNAPSE_TOOLS}`; no `vault` param needed)."
+                )
+            } else {
+                format!(
+                    "- `{raw}` → vault `{resolved_name}`, `{param}: \"{rel_path}\"` \
+                     (use `{tool}` on `{SYNAPSE_TOOLS}` with `vault: \"{resolved_name}\"`)."
+                )
+            };
+            ref_lines.push(line);
+        }
+    }
+
+    let mut parts: Vec<String> = Vec::new();
+    if !notes.is_empty() {
+        // Imágenes y diagramas adjuntos (también un `.drawio.png`): no se leen con read_note
+        let visual = |n: &String| {
+            let l = n.to_lowercase();
+            [".png`", ".jpg`", ".jpeg`", ".gif`", ".webp`", ".svg`", ".drawio`", ".excalidraw`", ".d2`", ".mmd`", ".puml`"]
+                .iter()
+                .any(|ext| l.contains(ext))
+        };
+        let visual_hint = if notes.iter().any(visual) {
+            " To inspect an attached image or diagram (.png, .svg, .drawio.png, .excalidraw, .d2, .mmd…), use \
+             `render_diagram` with `relative_path`; for the text and structure (containers and \
+             edges) of a draw.io file, use `extract_note_diagrams`."
+        } else {
+            ""
+        };
+        parts.push(format!(
+            "[Synapse Context] Active vault in `{SYNAPSE_TOOLS}`: `{active_name}`. \
+             The attached notes are in this vault: {}. \
+             Read them with the MCP tool `read_note` on server `{SYNAPSE_TOOLS}` using `relative_path`; \
+             for long notes first request `mode: \"outline_only\"` and then `mode: \"section\"` or \
+             `\"chunk\"` (`start_line`, `line_count`) instead of reading the whole file.{visual_hint} Server \
+             `{SYNAPSE_TOOLS}` also provides search, links, backlinks, and Git on the vault.",
+            notes.join(", ")
+        ));
+    }
+    if !folders.is_empty() {
+        parts.push(format!(
+            "[Synapse Context] Active vault in `{SYNAPSE_TOOLS}`: `{active_name}`. \
+             The attached folders are in this vault: {}. \
              Browse their contents with the MCP tool `list_folder_contents` on server \
              `{SYNAPSE_TOOLS}`.",
             folders.join(", ")
-        )
-    });
-    if notes.is_empty() {
-        return folder_hint;
+        ));
     }
-    // Imágenes y diagramas adjuntos (también un `.drawio.png`): no se leen con read_note
-    let visual = |n: &String| {
-        let l = n.to_lowercase();
-        [".png`", ".jpg`", ".jpeg`", ".gif`", ".webp`", ".svg`", ".drawio`", ".excalidraw`", ".d2`", ".mmd`", ".puml`"]
-            .iter()
-            .any(|ext| l.contains(ext))
-    };
-    let visual_hint = if notes.iter().any(visual) {
-        " To inspect an attached image or diagram (.png, .svg, .drawio.png, .excalidraw, .d2, .mmd…), use \
-         `render_diagram` with `relative_path`; for the text and structure (containers and \
-         edges) of a draw.io file, use `extract_note_diagrams`."
-            .to_string()
-    } else {
-        String::new()
-    };
-    let notes_hint = format!(
-        "[Synapse Context] The attached notes are in the vault open in Synapse: {}. \
-         Read them with the MCP tool `read_note` on server `{SYNAPSE_TOOLS}` using `relative_path`; \
-         for long notes first request `mode: \"outline_only\"` and then `mode: \"section\"` or \
-         `\"chunk\"` (`start_line`, `line_count`) instead of reading the whole file.{visual_hint} Server \
-         `{SYNAPSE_TOOLS}` also provides search, links, backlinks, and Git on the vault.",
-        notes.join(", ")
-    );
-    Some(match folder_hint {
-        Some(folders) => format!("{notes_hint}\n{folders}"),
-        None => notes_hint,
-    })
+    if !ref_lines.is_empty() {
+        parts.push(format!(
+            "[Synapse Context] Active vault in `{SYNAPSE_TOOLS}`: `{active_name}`. \
+             Vault references detected in the message:\n{}",
+            ref_lines.join("\n")
+        ));
+    }
+    (!parts.is_empty()).then(|| parts.join("\n"))
 }
 
 /// Capacidades que el agente anuncia en `initialize`.
@@ -1476,7 +1608,7 @@ mod tests {
             recorded.lock().unwrap().push((name.to_string(), payload));
         }));
         let session = runner
-            .start(&agent, launch, &cwd, tools, Some(crate::infrastructure::entrypoint::controller::tauri::agent_controller::session_instructions(true)), None, false)
+            .start(&agent, launch, &cwd, tools, Some(crate::infrastructure::entrypoint::controller::tauri::agent_controller::session_instructions(&cwd, true)), None, false)
             .await
             .unwrap();
         println!("capacidades: {:?}", session.capabilities);
@@ -1583,21 +1715,66 @@ mod tests {
                 end_line: 5,
             },
         ];
-        let hint = synapse_hint(&blocks, "/b").unwrap();
+        let hint = synapse_hint(&blocks, "/b", None).unwrap();
+        assert!(hint.contains("Active vault in `synapse_instance`: `b`"));
         assert!(hint.contains("`notas/a.md`"));
         assert!(hint.contains("`c.md` (lines 3-5)"));
         assert!(hint.contains("read_note"));
-        assert!(synapse_hint(&blocks[..1], "/b").is_none());
+        assert!(synapse_hint(&blocks[..1], "/b", None).is_none());
 
         // Una carpeta adjunta se lista, no se lee como nota
         let folder = PromptBlock::File {
             path: "/b/notas".into(),
             name: "notas/".into(),
         };
-        let only = synapse_hint(std::slice::from_ref(&folder), "/b").unwrap();
+        let only = synapse_hint(std::slice::from_ref(&folder), "/b", None).unwrap();
         assert!(only.contains("`notas`") && only.contains("list_folder_contents"));
         assert!(!only.contains("read_note"));
-        let both = synapse_hint(&[blocks[1].clone(), folder], "/b").unwrap();
+        let both = synapse_hint(&[blocks[1].clone(), folder], "/b", None).unwrap();
         assert!(both.contains("read_note") && both.contains("list_folder_contents"));
+    }
+
+    #[test]
+    fn resuelve_referencias_de_boveda_en_el_texto() {
+        use crate::application::service::vault_catalog::VaultRef;
+        use std::path::PathBuf;
+
+        struct FakeCatalog(Vec<VaultRef>);
+        impl VaultCatalog for FakeCatalog {
+            fn list(&self) -> Vec<VaultRef> {
+                self.0.clone()
+            }
+        }
+
+        let catalog = FakeCatalog(vec![
+            VaultRef {
+                name: "BCP-MAINFRAME".into(),
+                path: PathBuf::from("/vaults/BCP-MAINFRAME"),
+                open: true,
+            },
+            VaultRef {
+                name: "Mis Notas".into(),
+                path: PathBuf::from("/vaults/Mis Notas"),
+                open: true,
+            },
+        ]);
+        let blocks = vec![PromptBlock::Text {
+            text: "Revisa `@Mis_Notas:/guias/Guía CCE v2.1.pdf`, @BCP-MAINFRAME:/docs/flujo.md y https://ejemplo.com/x.".into(),
+        }];
+        let hint = synapse_hint(&blocks, "/vaults/BCP-MAINFRAME", Some(&catalog)).unwrap();
+        assert!(hint.contains("Active vault in `synapse_instance`: `BCP-MAINFRAME`"));
+        assert!(hint.contains("vault `Mis Notas`"));
+        assert!(hint.contains("relative_path: \"guias/Guía CCE v2.1.pdf\""));
+        assert!(hint.contains("read_pdf_document"));
+        assert!(hint.contains("vault: \"Mis Notas\""));
+        assert!(hint.contains("active vault `BCP-MAINFRAME`"));
+        assert!(hint.contains("relative_path: \"docs/flujo.md\""));
+        assert!(!hint.contains("ejemplo.com"));
+
+        // Una referencia a una bóveda inexistente no genera ruido
+        let unknown = vec![PromptBlock::Text {
+            text: "mira @OtraInexistente:/foo.md".into(),
+        }];
+        assert!(synapse_hint(&unknown, "/vaults/BCP-MAINFRAME", Some(&catalog)).is_none());
     }
 }
