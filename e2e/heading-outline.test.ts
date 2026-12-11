@@ -233,4 +233,37 @@ it('el diálogo Ctrl+F12 del índice se redimensiona arrastrando un borde y recu
   )) as number;
 
   expect(Math.round(reopenedWidth)).toBe(Math.round(afterWidth));
+
+  await s.browser.keys(['Control', 'F12']);
+  await s.browser.waitUntil(async () => !(await s.browser.$('.outline-dialog').isExisting()), { timeout: 5_000 });
+});
+
+it('la opción de numeración en el TOC alterna la numeración en el índice y en la vista de lectura', async () => {
+  await s.browser.$('.editor-outline-btn').click();
+  await s.browser.$('.heading-outline').waitForDisplayed({ timeout: 5_000 });
+  await s.browser.$('.heading-outline [aria-label="Expandir todo"]').click();
+
+  const outlineNumbers = () =>
+    s.browser.execute(() =>
+      [...document.querySelectorAll('.heading-outline .outline-number')].map((e) => e.textContent),
+    ) as Promise<string[]>;
+  const isReadingNumbered = () =>
+    s.browser.execute(() =>
+      document.querySelector('.tab-pane:not(.hidden) .markdown-body')?.classList.contains('heading-numbered') ?? false,
+    ) as Promise<boolean>;
+
+  expect(await outlineNumbers()).toEqual([]);
+  expect(await isReadingNumbered()).toBe(false);
+
+  await s.browser.$('.heading-outline [aria-label^="Estilo de títulos:"]').click();
+  expect(await outlineNumbers()).toEqual(['1.', '1.1.', '2.']);
+  expect(await isReadingNumbered()).toBe(true);
+
+  // Desactivar deja todo limpio
+  await s.browser.$('.heading-outline [aria-label^="Estilo de títulos:"]').click();
+  expect(await outlineNumbers()).toEqual([]);
+  expect(await isReadingNumbered()).toBe(false);
+
+  await s.browser.keys(['Escape']);
+  await s.browser.waitUntil(async () => !(await s.browser.$('.heading-outline').isExisting()), { timeout: 5_000 });
 });

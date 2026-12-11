@@ -11,6 +11,7 @@
     ChevronDown,
   } from 'lucide-svelte';
   import type { TableData, ColumnAlignment } from '../lib/table-parser';
+  import { resolveRowSpans } from '@shared/lib/markdown-tables';
   import { t } from '@shared/lib/i18n';
 
   interface Props {
@@ -24,8 +25,38 @@
   let headers = $state<string[]>(untrack(() => [...initialData.headers]));
   let alignments = $state<ColumnAlignment[]>(untrack(() => [...initialData.alignments]));
   let rows = $state<string[][]>(untrack(() => initialData.rows.map((r) => [...r])));
+  let headerColSpans = $state<number[]>(untrack(() => initialData.headerColSpans ? [...initialData.headerColSpans] : initialData.headers.map(() => 1)));
+  let rowColSpans = $state<number[][]>(untrack(() => initialData.rowColSpans ? initialData.rowColSpans.map((r) => [...r]) : initialData.rows.map((r) => r.map(() => 1))));
   let containerRef = $state<HTMLDivElement | null>(null);
   let isInternalChange = false;
+
+  interface BodyCellMeta {
+    colspan: number;
+    rowspan: number;
+    hidden: boolean;
+  }
+
+  let bodyCellMeta = $derived.by<BodyCellMeta[][]>(() => {
+    const colCount = headers.length;
+    const grid = rows.map((row, rIdx) => {
+      const spans = rowColSpans[rIdx];
+      const visible: Array<{ text: string; colspan: number; rowspan: number; hidden: boolean; col: number }> = [];
+      for (let c = 0; c < colCount; c++) {
+        const span = spans ? (spans[c] ?? 1) : 1;
+        if (span === 0) continue;
+        visible.push({ text: row[c] ?? '', colspan: span, rowspan: 1, hidden: false, col: c });
+      }
+      return visible;
+    });
+    resolveRowSpans(grid, colCount);
+    return grid.map((visible) => {
+      const rowMeta: BodyCellMeta[] = Array.from({ length: colCount }, () => ({ colspan: 0, rowspan: 1, hidden: true }));
+      for (const cell of visible) {
+        rowMeta[cell.col] = { colspan: cell.colspan, rowspan: cell.rowspan, hidden: cell.hidden };
+      }
+      return rowMeta;
+    });
+  });
 
   $effect(() => {
     const data = initialData;
@@ -34,6 +65,8 @@
         headers = [...data.headers];
         alignments = [...data.alignments];
         rows = data.rows.map((r) => [...r]);
+        headerColSpans = data.headerColSpans ? [...data.headerColSpans] : data.headers.map(() => 1);
+        rowColSpans = data.rowColSpans ? data.rowColSpans.map((r) => [...r]) : data.rows.map((r) => r.map(() => 1));
       });
     }
   });
@@ -43,15 +76,21 @@
     headers = [...data.headers];
     alignments = [...data.alignments];
     rows = data.rows.map((r) => [...r]);
+    headerColSpans = data.headerColSpans ? [...data.headerColSpans] : data.headers.map(() => 1);
+    rowColSpans = data.rowColSpans ? data.rowColSpans.map((r) => [...r]) : data.rows.map((r) => r.map(() => 1));
   }
 
   function emitUpdate() {
     isInternalChange = true;
     if (onUpdate) {
+      const hSpans = $state.snapshot(headerColSpans);
+      const rSpans = $state.snapshot(rowColSpans);
+      const hasSpans = hSpans.some((s) => s !== 1) || rSpans.some((r) => r.some((s) => s !== 1));
       onUpdate({
         headers: $state.snapshot(headers),
         alignments: $state.snapshot(alignments),
         rows: $state.snapshot(rows),
+        ...(hasSpans ? { headerColSpans: hSpans, rowColSpans: rSpans } : {}),
       });
     }
     setTimeout(() => {
@@ -71,22 +110,41 @@
   }
 
   function addColumn(afterIndex?: number) {
-    const insertIdx = afterIndex !== undefined ? afterIndex + 1 : headers.length;
+    const insertIdx = afterIndex !== undefined ? afterIndex + (headerColSpans[afterIndex] || 1) : headers.length;
     headers.splice(insertIdx, 0, `Columna ${headers.length + 1}`);
     alignments.splice(insertIdx, 0, 'none');
-    for (const r of rows) {
-      r.splice(insertIdx, 0, '');
+    headerColSpans.splice(insertIdx, 0, 1);
+    for (let r = 0; r < rows.length; r++) {
+      rows[r].splice(insertIdx, 0, '');
+      rowColSpans[r].splice(insertIdx, 0, 1);
     }
     emitUpdate();
     focusHeader(insertIdx);
+  }
+
+  function removeSpanAt(spans: number[], index: number) {
+    const current = spans[index] ?? 1;
+    if (current > 1 && index + 1 < spans.length) {
+      spans[index + 1] = current - 1;
+    } else if (current === 0) {
+      for (let i = index - 1; i >= 0; i--) {
+        if ((spans[i] ?? 1) > 1) {
+          spans[i] = spans[i] - 1;
+          break;
+        }
+      }
+    }
+    spans.splice(index, 1);
   }
 
   function deleteColumn(index: number) {
     if (headers.length <= 1) return;
     headers.splice(index, 1);
     alignments.splice(index, 1);
-    for (const r of rows) {
-      r.splice(index, 1);
+    removeSpanAt(headerColSpans, index);
+    for (let r = 0; r < rows.length; r++) {
+      rows[r].splice(index, 1);
+      removeSpanAt(rowColSpans[r], index);
     }
     emitUpdate();
   }
@@ -107,12 +165,14 @@
     const insertIdx = afterIndex !== undefined ? afterIndex + 1 : rows.length;
     const newRow = new Array(headers.length).fill('');
     rows.splice(insertIdx, 0, newRow);
+    rowColSpans.splice(insertIdx, 0, new Array(headers.length).fill(1));
     emitUpdate();
     focusCell(insertIdx, 0);
   }
 
   function deleteRow(index: number) {
     rows.splice(index, 1);
+    rowColSpans.splice(index, 1);
     emitUpdate();
   }
 
@@ -272,7 +332,9 @@
           <th class="table-corner-cell">#</th>
 
           {#each headers as header, colIndex}
-            <th class="table-header-cell">
+            {@const hSpan = headerColSpans[colIndex] ?? 1}
+            {#if hSpan > 0}
+            <th class="table-header-cell" colspan={hSpan > 1 ? hSpan : undefined}>
               <div class="header-content-wrapper">
                 <input
                   type="text"
@@ -326,6 +388,7 @@
                 </div>
               </div>
             </th>
+            {/if}
           {/each}
         </tr>
       </thead>
@@ -357,9 +420,15 @@
             </td>
 
             {#each headers as _, colIndex}
+              {@const meta = bodyCellMeta[rowIndex]?.[colIndex]}
+              {#if meta && !meta.hidden}
               {@const cellVal = row[colIndex] ?? ''}
               {@const checkboxMatch = /^\[([ xX])\]$/.exec(cellVal.trim())}
-              <td class="table-data-cell">
+              <td
+                class="table-data-cell"
+                colspan={meta.colspan > 1 ? meta.colspan : undefined}
+                rowspan={meta.rowspan > 1 ? meta.rowspan : undefined}
+              >
                 {#if checkboxMatch}
                   <div class="table-checkbox-wrap">
                     <input
@@ -383,6 +452,7 @@
                   />
                 {/if}
               </td>
+              {/if}
             {/each}
           </tr>
         {/each}

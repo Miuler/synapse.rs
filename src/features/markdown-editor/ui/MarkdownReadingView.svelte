@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { Marked } from 'marked';
+  import { tableSpanExtension, tableCellAttrs, type SpanTableCell } from '@shared/lib/markdown-tables';
   import { decorateFolderIndex, isGeneratedFolderIndex } from '../lib/folder-index-actions';
   import { taskAwareCopy } from '@shared/lib/rich-copy';
   import { Search, ChevronUp, ChevronDown, X } from 'lucide-svelte';
@@ -464,14 +465,16 @@
 
   const marked = new Marked();
 
+  marked.use(tableSpanExtension());
+
   marked.use({
     renderer: {
-      tablecell(token: { text: string; header: boolean; align: 'center' | 'left' | 'right' | null }) {
+      tablecell(token: SpanTableCell) {
+        if (token.hidden) return '';
         if (!token.header) {
           const m = /^\[([ xX])\]$/.exec(token.text.trim());
           if (m) {
-            const align = token.align ? ` align="${token.align}"` : '';
-            return `<td${align}><input type="checkbox" class="md-table-checkbox" disabled${m[1] !== ' ' ? ' checked' : ''} /></td>\n`;
+            return `<td${tableCellAttrs(token)}><input type="checkbox" class="md-table-checkbox" disabled${m[1] !== ' ' ? ' checked' : ''} /></td>\n`;
           }
         }
         return false;
@@ -1598,6 +1601,11 @@
   :global(.markdown-body th) {
     font-weight: 600;
     background-color: var(--bg-secondary, #f6f8fa);
+  }
+
+  :global(.markdown-body th[rowspan]),
+  :global(.markdown-body td[rowspan]) {
+    vertical-align: middle;
   }
 
   :global(.markdown-body pre) {

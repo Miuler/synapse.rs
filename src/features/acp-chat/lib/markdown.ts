@@ -1,9 +1,11 @@
 import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { Mention } from '@entities/acp-agent';
+import { tableSpanExtension } from '@shared/lib/markdown-tables';
 import { splitMentions } from './mentions';
 
 const marked = new Marked({ gfm: true, breaks: true });
+marked.use(tableSpanExtension());
 
 /** Enlaces permitidos: los de DOMPurify por defecto más `file:` */
 const ALLOWED_URIS = /^(?:(?:(?:f|ht)tps?|file|mailto|tel|callto|sms|cid|xmpp|matrix):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;

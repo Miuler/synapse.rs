@@ -1,4 +1,5 @@
 import type { Text } from '@codemirror/state';
+import { parseSpanRow } from '@shared/lib/markdown-tables';
 
 export type ColumnAlignment = 'left' | 'center' | 'right' | 'none';
 
@@ -6,6 +7,9 @@ export interface TableData {
   headers: string[];
   alignments: ColumnAlignment[];
   rows: string[][];
+  /** Colspan por columna visual (`0` indica columna absorbida por la celda anterior). */
+  headerColSpans?: number[];
+  rowColSpans?: number[][];
 }
 
 export interface MarkdownTableBlock {
@@ -80,44 +84,86 @@ export function parseDelimiterRow(rowStr: string): ColumnAlignment[] | null {
   return alignments;
 }
 
+/** Expande una fila parseada con spans a arreglos alineados de tamaño `colCount`. */
+function expandSpanCells(
+  cells: ReturnType<typeof parseSpanRow>,
+  colCount: number,
+  fallbackLabel?: (col: number) => string,
+): { values: string[]; spans: number[] } {
+  const values: string[] = [];
+  const spans: number[] = [];
+  for (const cell of cells) {
+    if (values.length >= colCount) break;
+    const span = Math.min(cell.colspan, colCount - values.length);
+    const val = cell.escapedCaret ? '\\^' : cell.text;
+    values.push(val);
+    spans.push(span);
+    for (let k = 1; k < span; k++) {
+      values.push('');
+      spans.push(0);
+    }
+  }
+  while (values.length < colCount) {
+    values.push(fallbackLabel ? fallbackLabel(values.length) : '');
+    spans.push(1);
+  }
+  return { values, spans };
+}
+
 /**
- * Parsea un bloque de texto Markdown completo que representa una tabla GFM.
+ * Parsea un bloque de texto Markdown completo que representa una tabla GFM (incluyendo `||` colspan).
  */
 export function parseMarkdownTableString(rawMarkdown: string): TableData | null {
   const lines = rawMarkdown.trim().split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length < 2) return null;
 
-  const headerCells = splitTableRow(lines[0]);
   const alignments = parseDelimiterRow(lines[1]);
   if (!alignments) return null;
 
-  const colCount = Math.max(headerCells.length, alignments.length, 1);
+  const parsedHeaders = parseSpanRow(lines[0]);
+  const headerVisualCols = parsedHeaders.reduce((sum, c) => sum + c.colspan, 0);
+  const colCount = Math.max(headerVisualCols, alignments.length, 1);
 
-  while (headerCells.length < colCount) {
-    headerCells.push(`Columna ${headerCells.length + 1}`);
-  }
   while (alignments.length < colCount) {
     alignments.push('none');
   }
 
+  const headerExpanded = expandSpanCells(parsedHeaders, colCount, (c) => `Columna ${c + 1}`);
   const rows: string[][] = [];
+  const rowColSpans: number[][] = [];
+  let hasAnySpan = headerExpanded.spans.some((s) => s !== 1);
+
   for (let i = 2; i < lines.length; i++) {
-    const rowCells = splitTableRow(lines[i]);
-    while (rowCells.length < colCount) {
-      rowCells.push('');
-    }
-    rows.push(rowCells.slice(0, colCount));
+    const parsedRow = parseSpanRow(lines[i], colCount);
+    const expanded = expandSpanCells(parsedRow, colCount);
+    rows.push(expanded.values);
+    rowColSpans.push(expanded.spans);
+    if (expanded.spans.some((s) => s !== 1)) hasAnySpan = true;
   }
 
   return {
-    headers: headerCells,
+    headers: headerExpanded.values,
     alignments,
     rows,
+    ...(hasAnySpan ? { headerColSpans: headerExpanded.spans, rowColSpans } : {}),
   };
 }
 
+function serializeRowWithSpans(cells: string[], spans: number[] | undefined, colCount: number, fallbackLabel?: (c: number) => string): string {
+  let out = '|';
+  for (let c = 0; c < colCount; c++) {
+    const span = spans ? (spans[c] ?? 1) : 1;
+    if (span === 0) continue;
+    const raw = (cells[c] || '').replace(/(?<!\\)\|/g, '\\|').trim();
+    const text = raw || (fallbackLabel ? fallbackLabel(c) : '');
+    const pipes = '|'.repeat(Math.max(1, span));
+    out += text ? ` ${text} ${pipes}` : `  ${pipes}`;
+  }
+  return out;
+}
+
 /**
- * Serializa los datos de la tabla de vuelta a formato Markdown GFM limpio.
+ * Serializa los datos de la tabla de vuelta a formato Markdown GFM limpio (preservando `||` colspan).
  */
 export function serializeMarkdownTable(table: TableData): string {
   const colCount = Math.max(
@@ -126,12 +172,6 @@ export function serializeMarkdownTable(table: TableData): string {
     ...table.rows.map((r) => r.length),
     1
   );
-
-  const safeHeaders: string[] = [];
-  for (let c = 0; c < colCount; c++) {
-    const h = (table.headers[c] || '').replace(/(?<!\\)\|/g, '\\|').trim();
-    safeHeaders.push(h || `Columna ${c + 1}`);
-  }
 
   const safeAlignments: ColumnAlignment[] = [];
   for (let c = 0; c < colCount; c++) {
@@ -152,17 +192,16 @@ export function serializeMarkdownTable(table: TableData): string {
     }
   });
 
-  const safeRows = table.rows.map((row) => {
-    const cells: string[] = [];
-    for (let c = 0; c < colCount; c++) {
-      const cell = (row[c] || '').replace(/(?<!\\)\|/g, '\\|').trim();
-      cells.push(cell);
-    }
-    return `| ${cells.join(' | ')} |`;
-  });
-
-  const headerLine = `| ${safeHeaders.join(' | ')} |`;
+  const headerLine = serializeRowWithSpans(
+    table.headers,
+    table.headerColSpans,
+    colCount,
+    (c) => `Columna ${c + 1}`,
+  );
   const delimiterLine = `| ${delimiterCells.join(' | ')} |`;
+  const safeRows = table.rows.map((row, rIdx) =>
+    serializeRowWithSpans(row, table.rowColSpans?.[rIdx], colCount),
+  );
 
   return [headerLine, delimiterLine, ...safeRows].join('\n');
 }

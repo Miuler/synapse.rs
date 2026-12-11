@@ -1,5 +1,9 @@
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import { writeRichClipboard } from '@shared/lib/rich-copy';
+import { tableSpanExtension } from '@shared/lib/markdown-tables';
+
+const exportMarked = new Marked({ gfm: true });
+exportMarked.use(tableSpanExtension());
 
 function stripFrontmatter(md: string): string {
   return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
@@ -16,7 +20,7 @@ function escapeHtml(text: string): string {
 /** Convierte Markdown a HTML limpio (sin frontmatter YAML). */
 export function markdownToCleanHtml(markdown: string): string {
   const body = stripFrontmatter(markdown);
-  return marked.parse(body, { async: false, gfm: true }) as string;
+  return exportMarked.parse(body, { async: false }) as string;
 }
 
 /** Copia el documento al portapapeles con ambos formatos: text/html (renderizado) y text/plain (Markdown). */

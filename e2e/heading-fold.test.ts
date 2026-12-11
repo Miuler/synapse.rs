@@ -52,6 +52,13 @@ it('Alt pliega todos los del nivel; zM y zR, todos', async () => {
   expect(await visible()).toEqual(['Inicio']);
 });
 
+it('los botones de contraer todo y expandir todo pliegan y despliegan los títulos en lectura', async () => {
+  await s.browser.$('.tab-pane:not(.hidden) [aria-label="Expandir todos los títulos"]').click();
+  expect(await visible()).toEqual(ALL);
+  await s.browser.$('.tab-pane:not(.hidden) [aria-label="Contraer todos los títulos"]').click();
+  expect(await visible()).toEqual(['Inicio']);
+});
+
 it('buscar despliega lo que oculta la coincidencia', async () => {
   await keys('/');
   await s.browser.$('.reading-search-input').waitForExist({ timeout: 5_000 });
