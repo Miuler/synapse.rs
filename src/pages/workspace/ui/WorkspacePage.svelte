@@ -92,7 +92,7 @@
   import {BreadCrumb} from "@widgets/breadcrumb";
   import {UnsavedChangesDialog} from "@shared/ui/unsaved-changes-dialog";
   import { copyMarkdownRich, buildStandaloneHtmlDocument, buildDocxBytes } from "@shared/lib/markdown-export";
-  import { Check, ListTree, ListOrdered } from "lucide-svelte";
+  import { Check, ChevronsDownUp, ChevronsUpDown, ListTree, ListOrdered } from "lucide-svelte";
   import {
     isSyntheticTab,
     isTabCopy,
@@ -5233,10 +5233,32 @@
                     >
                       <ListOrdered size={16} />
                     </button>
+                    {#if paneViewMode === 'reading'}
+                      <button
+                        type="button"
+                        class="editor-outline-btn"
+                        aria-label={t('workspace.expandAllHeadings')}
+                        title={t('workspace.expandAllHeadings')}
+                        onclick={() => markdownViewers[tabPath]?.foldAllHeadings(false)}
+                      >
+                        <ChevronsUpDown size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        class="editor-outline-btn"
+                        aria-label={t('workspace.collapseAllHeadings')}
+                        title={t('workspace.collapseAllHeadings')}
+                        onclick={() => markdownViewers[tabPath]?.foldAllHeadings(true)}
+                      >
+                        <ChevronsDownUp size={16} />
+                      </button>
+                    {/if}
                     {#if outlineOpenFor === tabPath}
                       <HeadingOutline
                         {content}
                         currentLine={headingLines[tabPath] ?? -1}
+                        numbered={headingStyleMode === 'numbered'}
+                        onToggleNumbered={toggleHeadingStyleMode}
                         onClose={() => (outlineOpenFor = null)}
                         onSelect={(h) => {
                           outlineOpenFor = null;
@@ -5751,6 +5773,8 @@
         label={isKeyOutlineFile(tab) ? t('workspace.keysOutline') : t('workspace.noteOutline')}
         emptyText={isKeyOutlineFile(tab) ? t('workspace.noKeysFound') : t('workspace.noHeadingsFound')}
         showLevel={!isKeyOutlineFile(tab)}
+        numbered={!isKeyOutlineFile(tab) && headingStyleMode === 'numbered'}
+        onToggleNumbered={isKeyOutlineFile(tab) ? undefined : toggleHeadingStyleMode}
         searchPlaceholder={isKeyOutlineFile(tab) ? t('workspace.searchKeyPlaceholder') : t('workspace.searchHeadingPlaceholder')}
         currentLine={o.current}
         onClose={() => (outlineDialogFor = null)}

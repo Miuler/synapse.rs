@@ -3,10 +3,10 @@
   // nivel), con botones para expandir y contraer todo. Abre desplegado hasta el título donde está la
   // vista, que se resalta, y arriba tiene una búsqueda rápida de títulos.
   import { tick, untrack } from 'svelte';
-  import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-svelte';
+  import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListOrdered, Search } from 'lucide-svelte';
   import { DialogResizeHandles, persistedDialogSize } from '@shared/ui/dialog-resize';
   import { t } from '@shared/lib/i18n';
-  import { extractHeadingTree, flattenHeadings, headingPathAt, normalizeHeadingText, type HeadingNode } from '../lib/heading-anchor';
+  import { computeHeadingNumbers, extractHeadingTree, flattenHeadings, headingPathAt, normalizeHeadingText, type HeadingNode } from '../lib/heading-anchor';
 
   interface Props {
     content: string;
@@ -17,6 +17,10 @@
     emptyText?: string;
     /** Mostrar el nivel (`H1`, `H2`…): solo tiene sentido con títulos de Markdown. */
     showLevel?: boolean;
+    /** Mostrar numeración jerárquica (`1.`, `1.1.`…) en los títulos H2–H6. */
+    numbered?: boolean;
+    /** Alternar la numeración desde la cabecera del índice. */
+    onToggleNumbered?: () => void;
     searchPlaceholder?: string;
     /** Dentro de un diálogo: sin fondo para cerrar ni posición flotante (lo maneja el diálogo). */
     embedded?: boolean;
@@ -28,7 +32,7 @@
     onClose: () => void;
   }
 
-  let { content, nodes, label, emptyText, showLevel = true, searchPlaceholder, embedded = false, align = 'left', currentLine = -1, onSelect, onClose }: Props = $props();
+  let { content, nodes, label, emptyText, showLevel = true, numbered = false, onToggleNumbered, searchPlaceholder, embedded = false, align = 'left', currentLine = -1, onSelect, onClose }: Props = $props();
 
   const popoverSize = persistedDialogSize(
     'synapse.outlinePopover.size',
@@ -38,6 +42,7 @@
   );
 
   let tree = $derived(nodes ?? extractHeadingTree(content));
+  let headingNumbers = $derived(numbered ? computeHeadingNumbers(tree) : null);
   // Abre desplegado hasta el título actual (sus ancestros abiertos)
   // Solo el valor inicial: después el usuario despliega y pliega a mano
   let expanded = $state<Record<number, boolean>>(
@@ -178,6 +183,18 @@
         onkeydown={onSearchKeydown}
       />
     </label>
+    {#if onToggleNumbered}
+      <button
+        type="button"
+        class="outline-btn"
+        class:active={numbered}
+        aria-label={numbered ? t('workspace.headingStyleNumbered') : t('workspace.headingStyleHierarchy')}
+        title={numbered ? t('workspace.headingStyleNumbered') : t('workspace.headingStyleHierarchy')}
+        onclick={onToggleNumbered}
+      >
+        <ListOrdered size={14} />
+      </button>
+    {/if}
     <button type="button" class="outline-btn" aria-label={t('headingOutline.expandAll')} title={t('headingOutline.expandAll')} onclick={() => setAll(true)}>
       <ChevronsUpDown size={14} />
     </button>
@@ -225,6 +242,7 @@
         onclick={() => onSelect(node)}
       >
         {#if showLevel}<span class="outline-level">H{node.level}</span>{/if}
+        {#if headingNumbers?.get(node.line)}<span class="outline-number">{headingNumbers.get(node.line)}</span>{/if}
         <span class="outline-text">{node.text}</span>
       </button>
     </div>
@@ -338,6 +356,10 @@
     background: var(--bg-hover, rgba(0, 0, 0, 0.06));
     color: var(--text-primary, #1f2328);
   }
+  .outline-btn.active {
+    background: color-mix(in srgb, var(--accent, #0969da) 14%, transparent);
+    color: var(--accent, #0969da);
+  }
   .outline-toggle-spacer {
     display: inline-block;
     width: 18px;
@@ -375,6 +397,11 @@
   }
   .outline-level {
     font-size: 10px;
+    color: var(--text-secondary, #656d76);
+    flex-shrink: 0;
+  }
+  .outline-number {
+    font-variant-numeric: tabular-nums;
     color: var(--text-secondary, #656d76);
     flex-shrink: 0;
   }

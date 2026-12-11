@@ -162,3 +162,22 @@ export function headingPathAt(nodes: HeadingNode[], line: number): HeadingNode[]
   }
   return [];
 }
+
+/** Numeración jerárquica por línea (1., 1.1., …) para H2–H6, igual que la vista de lectura. */
+export function computeHeadingNumbers(nodes: HeadingNode[]): Map<number, string> {
+  const counts = [0, 0, 0, 0, 0];
+  const numbers = new Map<number, string>();
+  const visit = (list: HeadingNode[]) => {
+    for (const node of list) {
+      if (node.level >= 2 && node.level <= 6) {
+        const idx = node.level - 2;
+        counts[idx]++;
+        for (let i = idx + 1; i < counts.length; i++) counts[i] = 0;
+        numbers.set(node.line, `${counts.slice(0, idx + 1).join('.')}.`);
+      }
+      if (node.children.length > 0) visit(node.children);
+    }
+  };
+  visit(nodes);
+  return numbers;
+}
