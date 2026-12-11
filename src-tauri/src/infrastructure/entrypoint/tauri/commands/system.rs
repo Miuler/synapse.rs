@@ -184,6 +184,7 @@ pub fn open_tab_in_new_window(
     let win = builder
         .build()
         .map_err(|e| format!("Failed to create new window: {}", e))?;
+    crate::attach_web_process_recovery(&win);
 
     let tabs_map = Arc::clone(&state.detached_tabs);
     let label_for_event = window_label.clone();
