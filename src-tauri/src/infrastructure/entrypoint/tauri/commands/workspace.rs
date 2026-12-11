@@ -497,9 +497,10 @@ pub fn open_workspace_in_new_window(app: tauri::AppHandle, path: String) -> Resu
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false);
 
-    builder
+    let win = builder
         .build()
         .map_err(|e| format!("Failed to create new workspace window: {}", e))?;
+    crate::attach_web_process_recovery(&win);
 
     Ok(())
 }

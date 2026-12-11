@@ -6885,6 +6885,7 @@ dependencies = [
  "url",
  "vergen",
  "vergen-gix",
+ "webkit2gtk",
  "webkit2gtk-nvidia-quirk",
  "zip",
 ]

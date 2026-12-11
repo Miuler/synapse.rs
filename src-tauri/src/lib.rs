@@ -424,6 +424,10 @@ pub fn run() {
                     }));
                 }
 
+            if let Some(main_win) = app.get_webview_window("main") {
+                attach_web_process_recovery(&main_win);
+            }
+
             let sig_handle = handle.clone();
             tauri::async_runtime::spawn(async move {
                 wait_for_termination_signal().await;
@@ -468,6 +472,64 @@ fn shutdown_fts_indexer(app: &tauri::AppHandle) {
         .and_then(|g| g.clone());
     if let Some(ft) = ft {
         ft.indexer.shutdown();
+    }
+}
+
+/// En Linux (WebKitGTK), si `WebKitWebProcess` muere (crash o límite de memoria), la ventana queda
+/// congelada en el último frame. Registra el motivo y recarga el webview con límite de reintentos.
+pub fn attach_web_process_recovery(_window: &tauri::WebviewWindow) {
+    #[cfg(all(target_os = "linux", feature = "desktop"))]
+    {
+        use std::cell::RefCell;
+        use std::time::{Duration, Instant};
+        use webkit2gtk::{WebProcessTerminationReason, WebViewExt};
+
+        const MAX_RELOADS_IN_WINDOW: usize = 3;
+        const RELOAD_WINDOW: Duration = Duration::from_secs(30);
+
+        let label = _window.label().to_string();
+        let _ = _window.with_webview(move |webview| {
+            let recent_reloads = RefCell::new(Vec::<Instant>::new());
+            webview.inner().connect_web_process_terminated(move |wv, reason| {
+                let reason_str = match reason {
+                    WebProcessTerminationReason::Crashed => "crashed",
+                    WebProcessTerminationReason::ExceededMemoryLimit => "exceeded_memory_limit",
+                    WebProcessTerminationReason::TerminatedByApi => "terminated_by_api",
+                    _ => "unknown",
+                };
+                log::error!(
+                    "[webkit] WebKitWebProcess terminated (window={}, reason={})",
+                    label,
+                    reason_str
+                );
+                eprintln!(
+                    "[webkit] WebKitWebProcess terminated (window={}, reason={})",
+                    label,
+                    reason_str
+                );
+
+                let now = Instant::now();
+                let mut reloads = recent_reloads.borrow_mut();
+                reloads.retain(|t| now.duration_since(*t) <= RELOAD_WINDOW);
+                if reloads.len() < MAX_RELOADS_IN_WINDOW {
+                    reloads.push(now);
+                    log::warn!(
+                        "[webkit] Reloading webview '{}' ({}/{})",
+                        label,
+                        reloads.len(),
+                        MAX_RELOADS_IN_WINDOW
+                    );
+                    wv.reload();
+                } else {
+                    log::error!(
+                        "[webkit] Auto-reload paused for '{}' after {} crashes in {}s",
+                        label,
+                        MAX_RELOADS_IN_WINDOW,
+                        RELOAD_WINDOW.as_secs()
+                    );
+                }
+            });
+        });
     }
 }
 
