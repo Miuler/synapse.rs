@@ -24,6 +24,7 @@
   import { minimalChange } from '../lib/minimal-change';
   import { jsonRefLinks, jumpToPointer } from '../lib/json-ref';
   import { gitDiffGutter, setGitBaseContent } from '../lib/git-diff-gutter';
+  import { vimReadOnlyEditExtension, exitVimInsertIfActive } from '../lib/vim-read-only-edit';
 
   registerVimFolding();
   import { d2Autocomplete, mermaidAutocomplete, plantumlAutocomplete } from '../lib/diagram-autocompletion';
@@ -73,6 +74,8 @@
     gitBaseContent?: string | null;
     /** Términos de una búsqueda global: se abre el buscador del editor con el primero cargado. */
     scrollToTerms?: string[];
+    /** Permite pasar de solo lectura a edición al usar un comando de inserción de Vim (`i`, `a`, `o`, …). */
+    onRequestEdit?: () => void;
   }
 
   let {
@@ -92,6 +95,7 @@
     onJumped,
     gitBaseContent = null,
     scrollToTerms = [],
+    onRequestEdit,
   }: Props = $props();
 
   let containerRef = $state<HTMLDivElement | null>(null);
@@ -448,6 +452,11 @@
           : [],
         Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => (onRun ? (onRun(), true) : false) }])),
         editableCompartment.of(EditorState.readOnly.of(readOnly)),
+        vimReadOnlyEditExtension({
+          compartment: editableCompartment,
+          requestEdit: () => onRequestEdit?.(),
+          canEdit: () => !!onRequestEdit,
+        }),
         updateListener,
         theme,
       ],
@@ -487,7 +496,9 @@
 
   $effect(() => {
     const ro = readOnly;
-    editorView?.dispatch({ effects: editableCompartment.reconfigure(EditorState.readOnly.of(ro)) });
+    if (!editorView) return;
+    if (ro) exitVimInsertIfActive(editorView);
+    editorView.dispatch({ effects: editableCompartment.reconfigure(EditorState.readOnly.of(ro)) });
   });
 
   $effect(() => {

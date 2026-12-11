@@ -411,6 +411,9 @@
         : quickOpenSearchQuery;
       isQuickOpenOpen = false;
       ftsSearchQuery = carriedQuery;
+    } else if (!isFullTextSearchOpen) {
+      const selected = captureSelection()?.text.replace(/\s+/g, " ").trim();
+      if (selected) ftsSearchQuery = selected;
     }
     if (isPaletteOpen) {
       isPaletteOpen = false;
@@ -1166,6 +1169,19 @@
       markdownViewMode = nextMode;
       storeModeOfTab(tab, nextMode);
     }
+  }
+
+  function enterCodeEditMode(tabPath: string, isRight: boolean) {
+    if (isRight) {
+      if (tabPath !== activeSplitTabPath) return;
+      isSplitEditing = true;
+      splitMarkdownViewMode = "live";
+    } else {
+      if (tabPath !== activeTabPath) return;
+      isEditing = true;
+      markdownViewMode = "live";
+    }
+    storeModeOfTab(tabPath, "live");
   }
 
   async function ensureContentLoaded(path: string) {
@@ -4963,6 +4979,7 @@
               isStaged={tabFile.startsWith("diff-staged:")}
               readOnly={tabFile.startsWith("diff-staged:") || !diffEditTabs.has(tabPath)}
               vimMode={isVimMode}
+              onRequestEdit={tabFile.startsWith("diff-staged:") ? undefined : () => diffEditTabs.add(tabPath)}
               onClose={() => (isRight ? requestCloseSplitTab(tabPath) : requestCloseTab(tabPath))}
               onOpenStaged={() => selectTab(`diff-staged:${tabFile.slice("diff:".length)}`)}
             />
@@ -5388,6 +5405,7 @@
                       {content}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      onRequestEdit={generatedIndex ? undefined : () => enterCodeEditMode(tabPath, isRight)}
                       mode={/\.ya?ml$/i.test(tabFile) ? 'yaml' : /\.json$/i.test(tabFile) ? 'json' : /\.sql$/i.test(tabFile) ? 'sql' : 'markdown'}
                       filePath={tabFile}
                       gitBaseContent={gitBaseContents[tabFile] ?? null}

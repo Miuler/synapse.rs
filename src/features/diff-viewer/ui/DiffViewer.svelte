@@ -60,9 +60,11 @@
     onClose?: () => void;
     /** Abre el diff de stage del archivo (cuando todos sus cambios ya están en stage). */
     onOpenStaged?: () => void;
+    /** Permite pasar de solo lectura a edición desde el visor CodeMirror en modo Vim. */
+    onRequestEdit?: () => void;
   }
 
-  let { filePath, isStaged = false, baseRevision, compareWith, commitRevision, fromRevision, readOnly = true, vimMode, onClose, onOpenStaged }: Props = $props();
+  let { filePath, isStaged = false, baseRevision, compareWith, commitRevision, fromRevision, readOnly = true, vimMode, onClose, onOpenStaged, onRequestEdit }: Props = $props();
 
   // Qué es cada lado, igual en todas las vistas: izquierda / «−» = antes, derecha / «+» = después
   const sides = $derived(diffSides({ filePath, isStaged, baseRevision, compareWith, commitRevision, fromRevision }));
@@ -620,15 +622,17 @@
     {:else if diffData}
       {#if showRawDiff}
         <div class="diff-raw-container">
-          <pre class="diff-raw-pre" class:wrap={enableWrap}><code>{#each diffData.diff.split('\n') as line}
-            <div
-              class="diff-raw-line"
-              class:add={line.startsWith('+') && !line.startsWith('+++')}
-              class:del={line.startsWith('-') && !line.startsWith('---')}
-              class:hunk={line.startsWith('@@')}
-              class:header={line.startsWith('diff --git') || line.startsWith('index ') || line.startsWith('---') || line.startsWith('+++')}
-            >{line}</div>
-          {/each}</code></pre>
+          <div class="diff-raw-pre" class:wrap={enableWrap}>
+            {#each diffData.diff.split('\n') as line}
+              <div
+                class="diff-raw-line"
+                class:add={line.startsWith('+') && !line.startsWith('+++')}
+                class:del={line.startsWith('-') && !line.startsWith('---')}
+                class:hunk={line.startsWith('@@')}
+                class:header={line.startsWith('diff --git') || line.startsWith('index ') || line.startsWith('---') || line.startsWith('+++')}
+              >{line}</div>
+            {/each}
+          </div>
         </div>
       {:else}
         <div class="diff-view-scroller">
@@ -643,6 +647,7 @@
             theme={currentTheme}
             editable={isEditable}
             vimMode={effectiveVimMode}
+            onRequestEdit={!isStaged && !baseRevision && !commitRevision && !compareWith ? onRequestEdit : undefined}
             onContentChange={handleEditorContentChange}
             onChunksChange={(info) => (chunkInfo = info)}
           />
@@ -1034,18 +1039,25 @@
 
   .diff-raw-pre {
     margin: 0;
-    white-space: pre;
+    width: max-content;
+    min-width: 100%;
     font-family: inherit;
   }
 
   .diff-raw-pre.wrap {
-    white-space: pre-wrap;
-    word-break: break-all;
+    width: 100%;
   }
 
   .diff-raw-line {
+    white-space: pre;
+    min-height: 1.6em;
     padding: 1px 8px;
     border-radius: 2px;
+  }
+
+  .diff-raw-pre.wrap .diff-raw-line {
+    white-space: pre-wrap;
+    word-break: break-all;
   }
 
   .diff-raw-line.add {
