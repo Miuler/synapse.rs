@@ -436,6 +436,18 @@
                         <Copy size={14} class="context-menu-item-icon" />
                         <span>{t('breadcrumb.copyFullPath')}</span>
                       </ContextMenu.Item>
+                      {#if path && fullPath.endsWith(path)}
+                        {@const vaultName = fullPath.slice(0, fullPath.length - path.length).replace(/[\\/]+$/, '').split(/[\\/]/).pop()}
+                        {#if vaultName}
+                          <ContextMenu.Item
+                            class="context-menu-item"
+                            onSelect={() => navigator.clipboard.writeText(`@${vaultName.replace(/\s+/g, '_')}:/${path}`)}
+                          >
+                            <Copy size={14} class="context-menu-item-icon" />
+                            <span>{t('breadcrumb.copySynapsePath')}</span>
+                          </ContextMenu.Item>
+                        {/if}
+                      {/if}
                     {/if}
 
                     <!-- Opciones de Git -->
