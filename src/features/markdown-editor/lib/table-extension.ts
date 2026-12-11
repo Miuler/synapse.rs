@@ -1,4 +1,4 @@
-import { EditorView, Decoration, type DecorationSet, WidgetType, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { EditorView, Decoration, type DecorationSet, WidgetType, ViewPlugin, type ViewUpdate, keymap } from '@codemirror/view';
 import { StateField, StateEffect, type EditorState, type Range } from '@codemirror/state';
 import { mount, unmount } from 'svelte';
 import InteractiveTable from '../ui/InteractiveTable.svelte';
@@ -462,8 +462,7 @@ function buildTableDecorations(state: EditorState, spacers: Map<number, number>)
           decos.push(Decoration.mark({ class: 'cm-md-table-pipe' }).range(p, p + 1));
         }
         if (i === 0) {
-          const end = state.doc.line(first).to;
-          decos.push(Decoration.widget({ widget: new TableVisualButtonWidget(block.from), side: 1 }).range(end));
+          decos.push(Decoration.widget({ widget: new TableVisualButtonWidget(block.from), side: -1 }).range(line.lineFrom));
         }
       });
     }
@@ -512,7 +511,7 @@ export const tableLineTheme = EditorView.baseTheme({
     color: 'var(--border-primary, #d0d7de) !important',
   },
   '.cm-md-table-visual-btn': {
-    marginLeft: '12px',
+    marginRight: '8px',
     padding: '0 6px',
     fontSize: '11px',
     fontWeight: '500',
@@ -522,11 +521,13 @@ export const tableLineTheme = EditorView.baseTheme({
     background: 'var(--bg-primary, #fff)',
     color: 'var(--text-secondary, #656d76)',
     cursor: 'pointer',
-    opacity: '0',
-    transition: 'opacity 0.15s',
+    opacity: '0.75',
+    transition: 'opacity 0.15s, border-color 0.15s, color 0.15s',
   },
-  '.cm-md-table-header:hover .cm-md-table-visual-btn, .cm-md-table-visual-btn:focus': {
+  '.cm-md-table-visual-btn:hover, .cm-md-table-visual-btn:focus': {
     opacity: '1',
+    color: 'var(--text-primary, #1f2328)',
+    borderColor: 'var(--accent, #0969da)',
   },
   '.cm-md-table-checkbox': {
     cursor: 'pointer',
@@ -535,6 +536,22 @@ export const tableLineTheme = EditorView.baseTheme({
     accentColor: 'var(--accent)',
   },
 });
+
+const tableLineBreakKeymap = keymap.of([
+  {
+    key: 'Shift-Enter',
+    run(view) {
+      const sel = view.state.selection.main;
+      const inTable = findTableBlocks(view.state.doc).some((b) => sel.from >= b.from && sel.to <= b.to);
+      if (!inTable) return false;
+      view.dispatch({
+        changes: { from: sel.from, to: sel.to, insert: '<br>' },
+        selection: { anchor: sel.from + 4 },
+      });
+      return true;
+    },
+  },
+]);
 
 /**
  * StateField que gestiona las decoraciones de tablas interactivas en modo Live Preview.
@@ -562,5 +579,5 @@ export const tableLivePreviewField = StateField.define<DecorationSet>({
     }
     return decorations.map(tr.changes);
   },
-  provide: (field) => [EditorView.decorations.from(field), tableLineTheme, tableSpacersField, tableAlignPlugin],
+  provide: (field) => [EditorView.decorations.from(field), tableLineTheme, tableSpacersField, tableAlignPlugin, tableLineBreakKeymap],
 });
