@@ -781,13 +781,26 @@
                     <span>{t('editorHeader.copyRelativePath')}</span>
                   </ContextMenu.Item>
                   {#if fullPathOf}
+                    {@const tabFullPath = fullPathOf(tab.path)}
                     <ContextMenu.Item
                       class="context-menu-item"
-                      onSelect={() => navigator.clipboard.writeText(fullPathOf(tab.path))}
+                      onSelect={() => navigator.clipboard.writeText(tabFullPath)}
                     >
                       <Copy size={14} class="context-menu-item-icon" />
                       <span>{t('editorHeader.copyFullPath')}</span>
                     </ContextMenu.Item>
+                    {#if tabFullPath.endsWith(tab.path) && tabFullPath.length > tab.path.length}
+                      {@const vaultName = tabFullPath.slice(0, tabFullPath.length - tab.path.length).replace(/[\\/]+$/, '').split(/[\\/]/).pop()}
+                      {#if vaultName}
+                        <ContextMenu.Item
+                          class="context-menu-item"
+                          onSelect={() => navigator.clipboard.writeText(`@${vaultName.replace(/\s+/g, '_')}:/${tab.path}`)}
+                        >
+                          <Copy size={14} class="context-menu-item-icon" />
+                          <span>{t('editorHeader.copySynapsePath')}</span>
+                        </ContextMenu.Item>
+                      {/if}
+                    {/if}
                   {/if}
                 {/if}
               </ContextMenu.Content>

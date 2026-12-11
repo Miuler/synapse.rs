@@ -156,12 +156,24 @@ export function mentionsPrompt(text: string, mentions: Mention[]): { prompt: str
   const used = mentions.filter(
     (m, i) => mentions.findIndex((x) => x.token === m.token) === i && new RegExp(`(^|\\s)${escape(m.token)}(?=$|[\\s.,;:!?])`).test(text),
   );
-  if (!used.length) return { prompt: text, used };
   const lines = used.map((m) =>
     m.file
       ? `- ${m.token}: ${m.title} (${t('acp.mentions.promptAttachment')})`
       : `- ${m.token}: ${m.title}. ${t('acp.mentions.promptReplyInstr', { to: m.to })}`,
   );
+
+  // Referencias pegadas con formato `@Bóveda:/ruta/archivo.md` para interactuar entre instancias
+  const seenRefs = new Set<string>();
+  for (const match of text.matchAll(/(?:^|\s)(@([^\s:/]+):\/([^\s]*))/g)) {
+    const [, full, vault, relPath] = match;
+    if (seenRefs.has(full)) continue;
+    seenRefs.add(full);
+    const vaultName = vault.replace(/_/g, ' ');
+    const pathDesc = relPath ? `/${relPath}` : '/';
+    lines.push(`- ${full}: ${t('acp.mentions.promptSynapseRef', { path: pathDesc, vault: vaultName, to: vault })}`);
+  }
+
+  if (!lines.length) return { prompt: text, used };
   return { prompt: `${text}\n\n${t('acp.mentions.promptHeader')}\n${lines.join('\n')}`, used };
 }
 

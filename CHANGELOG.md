@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Copy Synapse Path (`@<Vault>:/path`): added a **Copy Synapse path** option next to *Copy relative path* and *Copy full path* in the Vault Explorer, Editor Tabs, and Breadcrumb context menus; pasting `@<Vault>:/path` in an ACP agent chat is automatically explained to the agent so it can query that vault via `send_to_conversation`.
+- Unified `/` Folder Filter Chip in Quick Open & Full-Text Search: typing `/` in either Quick Open (`Ctrl+O`) or Full-Text Search opens folder autocomplete; selecting a folder (`Enter`, `Tab`, or click) attaches a visual folder chip to `SearchBox` to filter files or full-text results inside that folder (removable via `Backspace` on an empty input or the chip's clear button).
 - Markdown Export & Copy: added a **More file options** dropdown menu in the editor header with **Copy document** (rich clipboard with rendered HTML and raw Markdown), **Export as HTML (.html)**, and **Export as Word (.docx)** (`src/shared/lib/markdown-export`).
 - Reading View: added a heading style toggle button in the note title bar to switch between **visual hierarchy** (progressive indentation, guide bars, and level colors) and **numbered headings** (`1.`, `1.1.`, etc.), persisted in `localStorage`.
 - Indexing: added `vtt` (WebVTT subtitles) to default `supported_files.code` extensions.

@@ -11,6 +11,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Copiar ruta Synapse (`@<Bóveda>:/ruta`): añadida la opción **Copiar ruta Synapse** junto a *Copiar ruta relativa* y *Copiar ruta completa* en los menús contextuales del Explorador, Pestañas del editor y Breadcrumb; al pegar `@<Bóveda>:/ruta` en el chat del agente ACP, se le explica automáticamente al agente la bóveda y ruta destino para que pueda consultarla con `send_to_conversation`.
+- Filtro visual de carpeta con `/` homologado en Quick Open y Full-Text Search: escribir `/` tanto en Quick Open (`Ctrl+O`) como en Búsqueda de texto completo abre el autocompletado de carpetas; al elegir una (`Enter`, `Tab` o clic) se fija como chip visual en `SearchBox` para filtrar archivos o resultados dentro de esa carpeta (removible con `Backspace` en entrada vacía o con el botón `×`).
 - Exportación y copia de Markdown: añadido menú desplegable en «Más opciones del archivo» de la cabecera del editor con **Copiar documento** (portapapeles enriquecido con HTML renderizado y Markdown), **Exportar como HTML (.html)** y **Exportar como Word (.docx)** (`src/shared/lib/markdown-export`).
 - Vista de lectura: añadido botón en la barra de título de la nota para alternar el estilo de encabezados entre **jerarquía visual** (sangría progresiva, barras guía y colores por nivel) y **títulos numerados** (`1.`, `1.1.`, etc.), recordado en `localStorage`.
 - Indexado: añadida la extensión `vtt` (subtítulos WebVTT) a `supported_files.code` por defecto.

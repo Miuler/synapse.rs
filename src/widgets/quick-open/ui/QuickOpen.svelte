@@ -66,8 +66,26 @@
   let isSearching = $state(false);
 
   // Modo carpeta si la consulta inicia con '/'
+  let selectedFolder = $state<string | null>(null);
   const isFolderMode = $derived(searchQuery.trim().startsWith('/'));
   const folderQuery = $derived(isFolderMode ? searchQuery.trim().slice(1).trim() : '');
+
+  function matchesFolder(path: string, folder: string | null): boolean {
+    return !folder || path.startsWith(`${folder}/`);
+  }
+
+  function applyFolderFilter(folderPath: string) {
+    selectedFolder = folderPath;
+    searchQuery = '';
+    const input = (inline ? inlineRootEl : dialogEl)?.querySelector('input');
+    queueMicrotask(() => input?.focus());
+  }
+
+  function clearFolderFilter() {
+    selectedFolder = null;
+    const input = (inline ? inlineRootEl : dialogEl)?.querySelector('input');
+    queueMicrotask(() => input?.focus());
+  }
 
   // Carpetas visibles: en modo normal se muestran solo las 3 primeras a menos que se hayan expandido
   const visibleFolders = $derived.by<FolderMeta[]>(() => {
@@ -147,19 +165,21 @@
     const trimmed = searchQuery.trim();
     if (trimmed.length > 0) {
       if (nucleoResults.length > 0 && nucleoQuery === trimmed) {
-        return nucleoResults.map((r) => {
-          const path = r.note_path || r.text;
-          const fileName = displayFileName(path);
-          const isRecent = Boolean(r.is_recent || recentFiles.includes(path));
-          return {
-            id: path,
-            title: r.text,
-            path: path,
-            fileName,
-            isRecent,
-            tags: r.tags,
-          };
-        });
+        return nucleoResults
+          .filter((r) => matchesFolder(r.note_path || r.text, selectedFolder))
+          .map((r) => {
+            const path = r.note_path || r.text;
+            const fileName = displayFileName(path);
+            const isRecent = Boolean(r.is_recent || recentFiles.includes(path));
+            return {
+              id: path,
+              title: r.text,
+              path: path,
+              fileName,
+              isRecent,
+              tags: r.tags,
+            };
+          });
       }
 
       // Fallback instantáneo en cliente (0ms): mientras nucleo responde o si no hubo resultados de nucleo
@@ -177,7 +197,7 @@
 
       // Priorizar recientes
       for (const path of recentFiles) {
-        if (!path || path.startsWith('empty:') || added.has(path)) continue;
+        if (!path || path.startsWith('empty:') || added.has(path) || !matchesFolder(path, selectedFolder)) continue;
         const fileName = displayFileName(path);
         const item = vaultItemStore.get(path);
         const title = item ? item.title : fileName.replace(/\.[^/.]+$/, '');
@@ -198,7 +218,7 @@
 
       // Añadir el resto de archivos que coincidan
       for (const item of vaultItems) {
-        if (!item.relative_path || item.relative_path.startsWith('empty:') || added.has(item.relative_path)) continue;
+        if (!item.relative_path || item.relative_path.startsWith('empty:') || added.has(item.relative_path) || !matchesFolder(item.relative_path, selectedFolder)) continue;
         const fileName = displayFileName(item.relative_path);
         if (
           matchesKindFilter(item.relative_path, kindFilters, fileTypesManager) &&
@@ -276,7 +296,7 @@
 
     // 1. Si no hay búsqueda, PRIORIDAD a los últimos archivos que abrió el usuario
     for (const path of recentFiles) {
-      if (!path || path.startsWith('empty:') || addedPaths.has(path)) continue;
+      if (!path || path.startsWith('empty:') || addedPaths.has(path) || !matchesFolder(path, selectedFolder)) continue;
       const item = vaultItemStore.get(path);
       const fileName = displayFileName(path);
       list.push({
@@ -291,7 +311,7 @@
 
     // 2. Añadir el resto de archivos de la bóveda para permitir explorarlos paginados
     for (const item of vaultItems) {
-      if (!item.relative_path || item.relative_path.startsWith('empty:') || addedPaths.has(item.relative_path)) continue;
+      if (!item.relative_path || item.relative_path.startsWith('empty:') || addedPaths.has(item.relative_path) || !matchesFolder(item.relative_path, selectedFolder)) continue;
       const fileName = displayFileName(item.relative_path);
       list.push({
         id: item.relative_path,
@@ -312,7 +332,7 @@
   // Separadores "Recientes"/"Archivos": solo sin búsqueda, que es cuando la lista va agrupada
   // (recientes primero). Al buscar, el orden es por puntaje (que ya premia lo reciente) y los
   // recientes quedan mezclados con el resto, así que los separadores no corresponden.
-  let hasQuery = $derived(searchQuery.trim().length > 0);
+  let hasQuery = $derived(searchQuery.trim().length > 0 || selectedFolder !== null);
   let hasRecents = $derived(!hasQuery && fileList.some((f) => f.isRecent));
 
   let prevQuery = '';
@@ -372,16 +392,19 @@
   let prevNucleoQuery = '';
   let prevNucleoOpen = false;
   let prevNucleoFts = false;
+  let prevNucleoFolder: string | null = null;
 
   $effect(() => {
     const q = searchQuery.trim();
     const currentOpen = isOpen;
     const fts = isFtsMode;
+    const folder = selectedFolder;
 
-    if (q !== prevNucleoQuery || currentOpen !== prevNucleoOpen || fts !== prevNucleoFts) {
+    if (q !== prevNucleoQuery || currentOpen !== prevNucleoOpen || fts !== prevNucleoFts || folder !== prevNucleoFolder) {
       prevNucleoQuery = q;
       prevNucleoOpen = currentOpen;
       prevNucleoFts = fts;
+      prevNucleoFolder = folder;
 
       if (!q || !currentOpen || fts) {
         untrack(() => {
@@ -420,7 +443,8 @@
             }
           });
         } else {
-          vaultRepository.searchNotes(q).then((resp) => {
+          const effectiveQuery = folder ? `${folder} ${q}` : q;
+          vaultRepository.searchNotes(effectiveQuery).then((resp) => {
             if (active) {
               untrack(() => {
                 nucleoResults = resp.results;
@@ -456,7 +480,9 @@
   $effect(() => {
     const currentOpen = isOpen;
     const fts = isFtsMode;
-    const q = ftsQuery;
+    const folder = selectedFolder;
+    const pathPrefix = folder ? (folder.includes(' ') ? `path:"${folder}"` : `path:${folder}`) : '';
+    const q = pathPrefix ? (ftsQuery ? `${pathPrefix} ${ftsQuery}` : pathPrefix) : ftsQuery;
 
     if (currentOpen !== prevFtsOpen || fts !== prevFtsMode || q !== prevFtsQuery) {
       prevFtsOpen = currentOpen;
@@ -518,8 +544,19 @@
   }
 
   function handleKeydownRoot(e: KeyboardEvent) {
+    if (e.key === 'Backspace' && searchQuery === '' && selectedFolder) {
+      e.preventDefault();
+      clearFolderFilter();
+      return;
+    }
+    if (e.key === 'Tab' && isFolderMode && visibleFolders.length > 0) {
+      e.preventDefault();
+      applyFolderFilter(visibleFolders[0].relative_path);
+      return;
+    }
     if (inline && e.key === 'Escape') {
       searchQuery = '';
+      selectedFolder = null;
       return;
     }
     if (e.key === 'ArrowDown' && visibleCount < allCandidates.length) {
@@ -556,8 +593,10 @@
 
   function closeDialog() {
     // El diálogo recuerda lo escrito (y sus filtros) para la próxima vez; el de la pestaña vacía no
-    if (inline) searchQuery = '';
-    else isOpen = false;
+    if (inline) {
+      searchQuery = '';
+      selectedFolder = null;
+    } else isOpen = false;
     visibleCount = PAGE_SIZE;
     if (onClose) onClose();
   }
@@ -589,6 +628,8 @@
         <SearchBox
           class={isFtsMode ? 'is-fts' : isTagMode ? 'is-tag-mode' : isFolderMode ? 'is-folder-mode' : ''}
           bind:value={searchQuery}
+          folderFilter={selectedFolder}
+          onClearFolderFilter={clearFolderFilter}
           placeholder={isFtsMode ? t('quickOpen.placeholderFts') : isTagMode ? t('quickOpen.placeholderTag') : isFolderMode ? t('quickOpen.placeholderFolder') : t('quickOpen.placeholderDefault')}
           loading={isFtsLoading}
         >
@@ -729,8 +770,8 @@
                   value={`folder:${folder.relative_path} ${folder.name} ${(folder.dominant_tags || []).join(' ')}`}
                   forceMount={true}
                   onSelect={() => {
-                    // Enter en carpeta: autocompleta la ruta con '/' para drill-down inmediato
-                    searchQuery = `${folder.relative_path}/`;
+                    // Enter en carpeta: aplica el filtro visual de carpeta para buscar dentro
+                    applyFolderFilter(folder.relative_path);
                   }}
                 >
                   <Folder size={15} class="folder-item-icon" />

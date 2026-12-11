@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Command, Dialog } from 'bits-ui';
-  import { RefreshCw } from 'lucide-svelte';
+  import { RefreshCw, Folder } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
   import { SearchBox } from '@shared/ui/search-box';
   import { DialogResizeHandles, persistedDialogSize } from '@shared/ui/dialog-resize';
@@ -8,8 +8,10 @@
   import { handleRelativePageJump } from '@shared/lib/navigation';
   import {
     searchRepository,
+    vaultRepository,
     type FullTextHit,
     type FullTextIndexStatus,
+    type FolderMeta,
   } from '@shared/repositories';
 
   interface Props {
@@ -31,6 +33,31 @@
   let elapsedMs = $state(0);
   let isLoading = $state(false);
   let isRebuilding = $state(false);
+  let selectedFolder = $state<string | null>(null);
+  let folderResults = $state<FolderMeta[]>([]);
+
+  const isFolderMode = $derived(searchQuery.trim().startsWith('/'));
+  const folderQuery = $derived(isFolderMode ? searchQuery.trim().slice(1).trim() : '');
+
+  function buildEffectiveQuery(q: string, folder: string | null): string {
+    const trimmed = q.trim();
+    if (!folder) return trimmed;
+    const pathToken = folder.includes(' ') ? `path:"${folder}"` : `path:${folder}`;
+    return trimmed ? `${pathToken} ${trimmed}` : pathToken;
+  }
+
+  function applyFolderFilter(folderPath: string) {
+    selectedFolder = folderPath;
+    searchQuery = '';
+    const input = dialogEl?.querySelector('input');
+    queueMicrotask(() => input?.focus());
+  }
+
+  function clearFolderFilter() {
+    selectedFolder = null;
+    const input = dialogEl?.querySelector('input');
+    queueMicrotask(() => input?.focus());
+  }
 
   let status = $state<FullTextIndexStatus>({
     indexed_docs: 0,
@@ -64,10 +91,39 @@
     }
   });
 
+  // Autocompletado de carpetas cuando la consulta inicia con '/'
+  $effect(() => {
+    if (!isOpen || !isFolderMode) {
+      folderResults = [];
+      return;
+    }
+
+    const q = folderQuery;
+    let active = true;
+    const timer = setTimeout(() => {
+      vaultRepository
+        .searchFolders(q, 30, 0)
+        .then((folders) => {
+          if (active) {
+            folderResults = folders;
+            selectedCommandValue = folders[0] ? `folder:${folders[0].relative_path}` : '';
+          }
+        })
+        .catch(() => {
+          if (active) folderResults = [];
+        });
+    }, 40);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  });
+
   // Búsqueda con Tantivy y debounce de 120ms
   $effect(() => {
-    const q = searchQuery.trim();
-    if (!q || !isOpen) {
+    const effectiveQuery = isFolderMode ? '' : buildEffectiveQuery(searchQuery, selectedFolder);
+    if (!effectiveQuery || !isOpen) {
       hits = [];
       totalHits = 0;
       elapsedMs = 0;
@@ -80,7 +136,7 @@
 
     const timer = setTimeout(() => {
       searchRepository
-        .search(q, 50)
+        .search(effectiveQuery, 50)
         .then((resp) => {
           if (active) {
             hits = resp.hits;
@@ -110,6 +166,16 @@
   let selectedCommandValue = $state('');
 
   function handleKeyDownRoot(e: KeyboardEvent) {
+    if (e.key === 'Backspace' && searchQuery === '' && selectedFolder) {
+      e.preventDefault();
+      clearFolderFilter();
+      return;
+    }
+    if (e.key === 'Tab' && isFolderMode && folderResults.length > 0) {
+      e.preventDefault();
+      applyFolderFilter(folderResults[0].relative_path);
+      return;
+    }
     if (e.key === 'PageDown' || e.key === 'PageUp') {
       e.preventDefault();
       e.stopPropagation();
@@ -162,8 +228,9 @@
       await searchRepository.rebuildIndex();
       const updated = await searchRepository.getStatus();
       if (updated) status = updated;
-      if (searchQuery.trim()) {
-        const resp = await searchRepository.search(searchQuery.trim(), 50);
+      const effectiveQuery = buildEffectiveQuery(searchQuery, selectedFolder);
+      if (effectiveQuery) {
+        const resp = await searchRepository.search(effectiveQuery, 50);
         hits = resp.hits;
         totalHits = resp.total_hits;
         elapsedMs = resp.elapsed_ms;
@@ -206,13 +273,39 @@
         <!-- Barra de búsqueda superior -->
         <SearchBox
           bind:value={searchQuery}
-          placeholder={t('fullTextSearch.placeholder')}
+          folderFilter={selectedFolder}
+          onClearFolderFilter={clearFolderFilter}
+          placeholder={isFolderMode ? t('quickOpen.placeholderFolder') : t('fullTextSearch.placeholder')}
           loading={isLoading}
         />
 
         <!-- Contenedor de resultados -->
         <Command.List bind:ref={listContainerEl} class="fts-results-container">
-          {#if searchQuery.trim().length === 0}
+          {#if isFolderMode}
+            {#if folderResults.length === 0}
+              <Command.Empty class="empty-state">
+                {t('quickOpen.noFolders')}
+              </Command.Empty>
+            {:else}
+              {#each folderResults as folder (folder.relative_path)}
+                <Command.Item
+                  value={`folder:${folder.relative_path}`}
+                  forceMount={true}
+                  onSelect={() => applyFolderFilter(folder.relative_path)}
+                  class="fts-hit-item fts-folder-item"
+                >
+                  <div class="fts-folder-row">
+                    <Folder size={15} class="fts-folder-icon" />
+                    <span class="fts-folder-name">{folder.name}</span>
+                    {#if folder.parent}
+                      <span class="fts-folder-parent">{folder.parent}/</span>
+                    {/if}
+                    <span class="fts-folder-count">{folder.notes_count}</span>
+                  </div>
+                </Command.Item>
+              {/each}
+            {/if}
+          {:else if searchQuery.trim().length === 0 && !selectedFolder}
             <!-- Guía de sintaxis y tips cuando no hay texto -->
             <div class="fts-guide-box">
               <div class="guide-title">{t('fullTextSearch.guideTitle')}</div>
@@ -683,5 +776,39 @@
     border-radius: 3px;
     color: var(--text-primary, #1f2328);
     border: 1px solid var(--border-primary, #d0d7de);
+  }
+
+  .fts-folder-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :global(.fts-folder-icon) {
+    color: var(--accent, #0969da);
+    flex-shrink: 0;
+  }
+
+  .fts-folder-name {
+    font-weight: 500;
+    color: var(--text-primary, #1f2328);
+    white-space: nowrap;
+  }
+
+  .fts-folder-parent {
+    color: var(--text-muted, #656d76);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fts-folder-count {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-muted, #656d76);
+    flex-shrink: 0;
   }
 </style>

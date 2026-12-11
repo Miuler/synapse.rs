@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Command } from 'bits-ui';
-  import { Search } from 'lucide-svelte';
+  import { Search, Folder, X } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
 
   interface Props {
@@ -9,6 +9,8 @@
     placeholder?: string;
     loading?: boolean;
     class?: string;
+    folderFilter?: string | null;
+    onClearFolderFilter?: () => void;
     icon?: Snippet;
     badge?: Snippet;
     children?: Snippet;
@@ -19,6 +21,8 @@
     placeholder,
     loading = false,
     class: className = '',
+    folderFilter = null,
+    onClearFolderFilter,
     icon,
     badge,
     children,
@@ -30,6 +34,23 @@
     {@render icon()}
   {:else}
     <Search size={16} class="search-box-icon" />
+  {/if}
+
+  {#if folderFilter}
+    <span class="search-box-folder-chip" title={folderFilter}>
+      <Folder size={13} class="search-box-folder-chip-icon" />
+      <span class="search-box-folder-chip-label">{folderFilter}</span>
+      {#if onClearFolderFilter}
+        <button
+          type="button"
+          class="search-box-folder-chip-clear"
+          aria-label={t('searchBox.clearFolderFilter')}
+          onclick={onClearFolderFilter}
+        >
+          <X size={12} />
+        </button>
+      {/if}
+    </span>
   {/if}
 
   <Command.Input
@@ -78,6 +99,51 @@
     flex-shrink: 0;
     pointer-events: none;
     z-index: 1;
+  }
+
+  .search-box-folder-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px 2px 7px;
+    border-radius: 5px;
+    background: var(--bg-tertiary, #eaeef2);
+    border: 1px solid var(--border-primary, #d0d7de);
+    color: var(--text-primary, #1f2328);
+    font-size: 12px;
+    font-weight: 500;
+    max-width: 45%;
+    flex-shrink: 0;
+    line-height: 1.4;
+  }
+
+  :global(.search-box-folder-chip-icon) {
+    color: var(--accent, #0969da);
+    flex-shrink: 0;
+  }
+
+  .search-box-folder-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-box-folder-chip-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary, #656d76);
+    border-radius: 3px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .search-box-folder-chip-clear:hover {
+    color: var(--text-primary, #1f2328);
+    background: var(--border-primary, #d0d7de);
   }
 
   :global(.search-box-input) {

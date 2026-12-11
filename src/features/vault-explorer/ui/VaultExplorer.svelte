@@ -1715,6 +1715,21 @@
     }
   }
 
+  async function handleCopySynapsePath() {
+    if (!vaultPath) return;
+    const token = `@${vaultName.replace(/\s+/g, '_')}`;
+    const paths = getSelectedRelativePaths();
+    const refs = paths.length > 0 ? paths.map((p) => `${token}:/${p}`) : [`${token}:/`];
+    const ok = await copyTextToClipboard(refs.join('\n'));
+    if (ok) {
+      showToast(
+        refs.length > 1
+          ? t('explorer.toast.copiedSynapsePaths', { count: refs.length })
+          : t('explorer.toast.copiedSynapsePath')
+      );
+    }
+  }
+
   async function handleCopyFullPath() {
     const paths = getSelectedRelativePaths();
     if (paths.length === 0) return;
@@ -2864,6 +2879,16 @@
             hasConcreteSelection ? t('explorer.menu.copyFullPath') : t('explorer.menu.copyVaultPath')
           }</span>
         </ContextMenu.Item>
+
+        {#if vaultPath}
+          <ContextMenu.Item
+            class="context-menu-item"
+            onSelect={handleCopySynapsePath}
+          >
+            <Link class="context-menu-item-icon" />
+            <span>{selectedPaths.length > 1 ? t('explorer.menu.copySynapsePaths') : t('explorer.menu.copySynapsePath')}</span>
+          </ContextMenu.Item>
+        {/if}
 
         {#if isGitRepo}
           {@const isVaultRootGit = !contextMenuNode && selectedNodes.length <= 1}
