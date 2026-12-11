@@ -14,9 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Markdown Export & Copy: added a **More file options** dropdown menu in the editor header with **Copy document** (rich clipboard with rendered HTML and raw Markdown), **Export as HTML (.html)**, and **Export as Word (.docx)** (`src/shared/lib/markdown-export`).
 - Reading View: added a heading style toggle button in the note title bar to switch between **visual hierarchy** (progressive indentation, guide bars, and level colors) and **numbered headings** (`1.`, `1.1.`, etc.), persisted in `localStorage`.
 - Indexing: added `vtt` (WebVTT subtitles) to default `supported_files.code` extensions.
+- Vim Mode in CodeMirror Viewers: when viewing an editable code file or working-tree diff in read-only mode with Vim enabled, executing a Vim command that enters insert/replace mode (`i`, `a`, `I`, `A`, `o`, `O`, `s`, `S`, `C`, `R`, `gi`, `gI`, `c` + motion/text-object, or visual `I`/`A`/`c`/`s`/`C`/`S`/`R`) automatically switches the tab to edit mode and enters Vim insert mode in a single step.
 
 ### Changed
 
+- Full-Text Search (`Ctrl+Shift+F`): when opening with text selected (in the editor, reading view, or an input field), automatically fills and searches the selected text; when nothing is selected, keeps the previous query.
 - Quick Open: when the query matches a folder name, subpath, or full path, prioritize the folder's `index.md` first (displayed as `<folder> (index.md)`) followed by `<folder>.md` if it exists inside that folder.
 - MCP: migrated both stdio (`--mcp`) and embedded Streamable HTTP (`McpBackgroundRuntime`) server transports to the official `rmcp` v3 SDK, adding support for MCP `2026-07-28` (`server/discover`, stateless execution, `resultType`, SEP-2243 headers) while preserving backwards compatibility (`2025-11-25` through `2024-11-05`) and local `Host` validation against DNS-rebinding attacks.
 - ACP Chat: measure agent thinking block duration in Rust (`connection.rs`) and display "Thought for Xs" / "Pensó durante Xs" (falling back to "Thought" / "Pensamiento" without ellipsis) on completed thought blocks.
@@ -28,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Excalidraw & Persistence: prevented UI freezes during long Excalidraw editing sessions by making `save_note_content` async (`#[tauri::command(async)]`), releasing `active_vault_path` mutex before disk I/O in `save_note_content` and `read_note_content`, avoiding redundant scene re-serialization and spurious external-change reloads in `ExcalidrawViewer`, deferring serialization during active canvas drag/resize/draw interactions, and skipping word-count computation on content-detected Excalidraw Markdown notes.
+- Diff Viewer: replaced `@codemirror/merge`'s character-only default diff (`scanLimit: 500`) with a two-stage line-first Myers diff (`lineAwareDiff`) plus intra-hunk refinement so large files with scattered edits align accurately instead of collapsing into a single giant highlighted block, and removed the `<pre><code>` wrapper in **Patch** view that caused template indentation to render as phantom bordered boxes above each line.
 
 ## [1.0.0-beta.13] - 2026-12-05
 

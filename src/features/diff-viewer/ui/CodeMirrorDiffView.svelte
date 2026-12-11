@@ -30,8 +30,11 @@
     renameOccurrencesKeymap,
     lineKeymap,
     documentWordsCompletion,
+    vimReadOnlyEditExtension,
+    exitVimInsertIfActive,
   } from '@shared/ui/code-editor';
   import { t } from '@shared/lib/i18n';
+  import { lineAwareDiff } from '../lib/line-diff';
 
   registerVimFolding();
 
@@ -52,6 +55,8 @@
     vimMode?: boolean;
     onContentChange?: (content: string) => void;
     onChunksChange?: (info: DiffChunksInfo) => void;
+    /** Permite pasar de solo lectura a edición al usar un comando de inserción de Vim (`i`, `a`, `o`, …). */
+    onRequestEdit?: () => void;
   }
 
   let {
@@ -66,6 +71,7 @@
     vimMode = false,
     onContentChange,
     onChunksChange,
+    onRequestEdit,
   }: Props = $props();
 
   let containerEl = $state<HTMLDivElement | null>(null);
@@ -116,6 +122,7 @@
   function buildUnifiedMerge(original: string, collapse: boolean, canEdit: boolean): Extension {
     return unifiedMergeView({
       original,
+      diffConfig: { override: lineAwareDiff },
       highlightChanges: true,
       gutter: true,
       collapseUnchanged: collapse ? { margin: 3, minSize: 4 } : undefined,
@@ -293,6 +300,11 @@
     const targetExtensions: Extension[] = [
       ...sharedExtensions,
       readOnlyCompartment.of(EditorState.readOnly.of(!initialEditable)),
+      vimReadOnlyEditExtension({
+        compartment: readOnlyCompartment,
+        requestEdit: () => onRequestEdit?.(),
+        canEdit: () => !!onRequestEdit,
+      }),
       changeListener,
     ];
 
@@ -312,6 +324,7 @@
           doc: newContent,
           extensions: targetExtensions,
         },
+        diffConfig: { override: lineAwareDiff },
         highlightChanges: true,
         gutter: true,
         collapseUnchanged: collapseConfig,
@@ -361,12 +374,14 @@
     const canEdit = editable;
     const roExt = EditorState.readOnly.of(!canEdit);
     if (activeMergeView) {
+      if (!canEdit) exitVimInsertIfActive(activeMergeView.b);
       activeMergeView.b.dispatch({ effects: readOnlyCompartment.reconfigure(roExt) });
       activeMergeView.reconfigure({
         revertControls: canEdit ? 'a-to-b' : undefined,
         renderRevertControl: canEdit ? renderRevertButton : undefined,
       });
     } else if (activeUnifiedView) {
+      if (!canEdit) exitVimInsertIfActive(activeUnifiedView);
       const orig = untrack(() => oldContent);
       const collapse = untrack(() => collapseUnchanged);
       activeUnifiedView.dispatch({

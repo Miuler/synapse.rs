@@ -14,9 +14,11 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Exportación y copia de Markdown: añadido menú desplegable en «Más opciones del archivo» de la cabecera del editor con **Copiar documento** (portapapeles enriquecido con HTML renderizado y Markdown), **Exportar como HTML (.html)** y **Exportar como Word (.docx)** (`src/shared/lib/markdown-export`).
 - Vista de lectura: añadido botón en la barra de título de la nota para alternar el estilo de encabezados entre **jerarquía visual** (sangría progresiva, barras guía y colores por nivel) y **títulos numerados** (`1.`, `1.1.`, etc.), recordado en `localStorage`.
 - Indexado: añadida la extensión `vtt` (subtítulos WebVTT) a `supported_files.code` por defecto.
+- Modo Vim en visores CodeMirror: al visualizar un archivo de código editable o un diff del árbol de trabajo en modo lectura con Vim activo, ejecutar un comando de Vim que entra en modo inserción o reemplazo (`i`, `a`, `I`, `A`, `o`, `O`, `s`, `S`, `C`, `R`, `gi`, `gI`, `c` + movimiento/objeto de texto, o en visual `I`/`A`/`c`/`s`/`C`/`S`/`R`) cambia automáticamente la pestaña a modo edición y deja el cursor en modo inserción de Vim en un solo paso.
 
 ### Cambiado
 
+- Búsqueda de contenido (`Ctrl+Shift+F`): al abrirla con texto seleccionado (en el editor, en la vista de lectura o en un campo de texto), carga y busca automáticamente el texto seleccionado; sin selección, conserva la búsqueda anterior.
 - Quick Open: cuando la búsqueda coincide con el nombre, subruta o ruta completa de una carpeta, prioriza en primer lugar su `index.md` (mostrado como `<carpeta> (index.md)`) seguido de `<carpeta>.md` si existe dentro de esa carpeta.
 - MCP: migrados los transportes stdio (`--mcp`) y Streamable HTTP embebido (`McpBackgroundRuntime`) al SDK oficial `rmcp` v3, incorporando soporte para MCP `2026-07-28` (`server/discover`, ejecución stateless, `resultType` y cabeceras SEP-2243) manteniendo la compatibilidad hacia atrás (`2025-11-25` a `2024-11-05`) y la validación de cabecera `Host` local frente a ataques de DNS rebinding.
 - Chat ACP: medida la duración de los bloques de pensamiento del agente en Rust (`connection.rs`) para mostrar «Pensó durante Xs» / «Thought for Xs» (o «Pensamiento» / «Thought» sin puntos suspensivos en historial previo).
@@ -28,6 +30,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Corregido
 
 - Excalidraw y Persistencia: evitados los congelamientos de interfaz en sesiones largas de edición de Excalidraw haciendo `save_note_content` asíncrono (`#[tauri::command(async)]`), liberando el mutex `active_vault_path` antes del I/O en disco en `save_note_content` y `read_note_content`, eliminando la doble serialización y recargas espurias por cambio externo en `ExcalidrawViewer`, posponiendo la serialización durante arrastre/redimensionado/trazo activo en el lienzo y omitiendo el conteo de palabras en notas Markdown de Excalidraw detectadas por contenido.
+- Visor de diff: sustituido el diff por defecto solo por caracteres de `@codemirror/merge` (`scanLimit: 500`) por un diff en dos fases —Myers por líneas primero (`lineAwareDiff`) y refinamiento intralínea dentro de cada bloque modificado— para que archivos grandes con cambios dispersos se alineen con precisión en lugar de colapsar en un único bloque gigante, y eliminado el envoltorio `<pre><code>` en la vista **Parche** que dibujaba cajas vacías con borde encima de cada línea por la sangría de la plantilla.
 
 ## [1.0.0-beta.13] - 2026-12-05
 
