@@ -178,8 +178,8 @@
 
   function focusCell(r: number, c: number) {
     tick().then(() => {
-      const el = containerRef?.querySelector<HTMLInputElement>(
-        `input[data-row="${r}"][data-col="${c}"]`
+      const el = containerRef?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[data-row="${r}"][data-col="${c}"]`
       );
       if (el) {
         el.focus();
@@ -234,8 +234,12 @@
     }
   }
 
+  const toCellDisplay = (val: string) => val.replace(/<br\s*\/?>/gi, '\n');
+  const fromCellDisplay = (val: string) => val.replace(/\r?\n/g, '<br>');
+
   function handleCellKeyDown(e: KeyboardEvent, r: number, c: number) {
     if (e.key === 'Enter') {
+      if (e.shiftKey) return; // Shift+Enter inserta salto de línea real (serializado como <br>)
       e.preventDefault();
       if (r < rows.length - 1) {
         focusCell(r + 1, c);
@@ -439,17 +443,18 @@
                     />
                   </div>
                 {:else}
-                  <input
-                    type="text"
+                  {@const displayVal = toCellDisplay(cellVal)}
+                  <textarea
                     class="table-input cell-input"
                     style="text-align: {alignments[colIndex] === 'center' ? 'center' : alignments[colIndex] === 'right' ? 'right' : 'left'};"
-                    value={cellVal}
+                    rows={Math.max(1, displayVal.split('\n').length)}
+                    value={displayVal}
                     data-row={rowIndex}
                     data-col={colIndex}
                     placeholder=""
-                    oninput={(e) => updateCell(rowIndex, colIndex, (e.target as HTMLInputElement).value)}
+                    oninput={(e) => updateCell(rowIndex, colIndex, fromCellDisplay(e.currentTarget.value))}
                     onkeydown={(e) => handleCellKeyDown(e, rowIndex, colIndex)}
-                  />
+                  ></textarea>
                 {/if}
               </td>
               {/if}
@@ -735,5 +740,12 @@
 
   .header-input {
     font-weight: 600;
+  }
+
+  .cell-input {
+    display: block;
+    resize: none;
+    overflow: hidden;
+    line-height: 1.4;
   }
 </style>
