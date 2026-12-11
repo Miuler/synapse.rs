@@ -441,7 +441,10 @@
                         {#if vaultName}
                           <ContextMenu.Item
                             class="context-menu-item"
-                            onSelect={() => navigator.clipboard.writeText(`@${vaultName.replace(/\s+/g, '_')}:/${path}`)}
+                            onSelect={() => {
+                              const ref = `@${vaultName.replace(/\s+/g, '_')}:/${path}`;
+                              navigator.clipboard.writeText(/\s/.test(ref) ? `\`${ref}\`` : ref);
+                            }}
                           >
                             <Copy size={14} class="context-menu-item-icon" />
                             <span>{t('breadcrumb.copySynapsePath')}</span>
