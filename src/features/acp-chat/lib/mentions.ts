@@ -162,11 +162,13 @@ export function mentionsPrompt(text: string, mentions: Mention[]): { prompt: str
       : `- ${m.token}: ${m.title}. ${t('acp.mentions.promptReplyInstr', { to: m.to })}`,
   );
 
-  // Referencias pegadas con formato `@Bóveda:/ruta/archivo.md` para interactuar entre instancias
+  // Referencias pegadas con formato `@Bóveda:/ruta/archivo.md` (o entre backticks si contiene espacios)
   const seenRefs = new Set<string>();
-  for (const match of text.matchAll(/(?:^|\s)(@([^\s:/]+):\/([^\s]*))/g)) {
-    const [, full, vault, relPath] = match;
-    if (seenRefs.has(full)) continue;
+  for (const match of text.matchAll(/(?:^|\s)(?:`(@([^\s:/`]+):\/([^`\n]*))`|(@([^\s:/`]+):\/([^\s`]*)))/g)) {
+    const full = match[1] ?? match[4];
+    const vault = match[2] ?? match[5];
+    const relPath = match[3] ?? match[6];
+    if (!full || seenRefs.has(full)) continue;
     seenRefs.add(full);
     const vaultName = vault.replace(/_/g, ' ');
     const pathDesc = relPath ? `/${relPath}` : '/';

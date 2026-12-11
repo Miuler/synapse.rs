@@ -29,16 +29,16 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.6", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 anyhow = "1"
-vergen = { version = "10.0.4", features = ["build"] }
-vergen-gix = { version = "10.0.4", features = ["build"] }
+vergen = { version = "10.1.0", features = ["build"] }
+vergen-gix = { version = "10.1.0", features = ["build"] }
 
 [dependencies]
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 serde_json_lenient = "0.2.4"
-serde = { version = "1.0.229", features = ["derive"] }
-tauri = { version = "2.12.7", features = ["protocol-asset", "devtools"] }
+serde = { version = "1.0.230", features = ["derive"] }
+tauri = { version = "2.13.0", features = ["protocol-asset", "devtools"] }
 tauri-plugin-log = "2.10.2"
 nucleo-matcher = "0.3"
 nucleo = "0.5"
@@ -84,7 +84,7 @@ image = { version = "0.25", default-features = false, features = [
 ] }
 pixelmatch = "0.1"
 quick-xml = "0.42"
-zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 lopdf = "0.48"
 serde_yaml = "0.9.34"
 sha2 = "0.11"
@@ -120,7 +120,7 @@ bytes = "1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio", "http1"] }
 tokio-util = "0.7"
-calamine = { version = "0.39", default-features = false }
+calamine = { version = "0.40", default-features = false }
 # Beta fijada: la 3.x estable arrastra zip 8, con vulnerabilidades conocidas (RUSTSEC-2026-0548 y otras)
 umya-spreadsheet = "=4.0.0-beta.1"
 
@@ -129,7 +129,7 @@ umya-spreadsheet = "=4.0.0-beta.1"
 notify-rust = "4"
 webkit2gtk-nvidia-quirk = { version = "2.3.0", optional = true }
 # Llavero del sistema (Secret Service) para el token de Azure DevOps
-keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+keyring = { version = "4.2.0", features = ["dbus-secret-service-keyring-store"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -138,10 +138,10 @@ libc = "0.2"
 tauri-plugin-updater = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-keyring = { version = "3.6.3", features = ["apple-native"] }
+keyring = { version = "4.2.0", features = ["apple-native-keyring-store"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-keyring = { version = "3.6.3", features = ["windows-native"] }
+keyring = { version = "4.2.0", features = ["windows-native-keyring-store"] }
 
 [lints.clippy]
 # `note::note`: un módulo por capa y su tipo principal con el mismo nombre

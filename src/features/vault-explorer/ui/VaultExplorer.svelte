@@ -1717,9 +1717,13 @@
 
   async function handleCopySynapsePath() {
     if (!vaultPath) return;
-    const token = `@${vaultName.replace(/\s+/g, '_')}`;
+    const token = `@${vaultFolderName.replace(/\s+/g, '_')}`;
     const paths = getSelectedRelativePaths();
-    const refs = paths.length > 0 ? paths.map((p) => `${token}:/${p}`) : [`${token}:/`];
+    const formatRef = (p: string) => {
+      const ref = `${token}:/${p}`;
+      return /\s/.test(ref) ? `\`${ref}\`` : ref;
+    };
+    const refs = paths.length > 0 ? paths.map(formatRef) : [`${token}:/`];
     const ok = await copyTextToClipboard(refs.join('\n'));
     if (ok) {
       showToast(
