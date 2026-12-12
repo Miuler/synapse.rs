@@ -1,5 +1,6 @@
-// Archivos .dbml: se renderizan localmente en Rust con charts-rs como diagrama ER,
-// los errores de sintaxis se muestran en el editor, y se pueden exportar a SVG y PNG.
+// Archivos .dbml: lienzo interactivo ER con Svelte Flow + dbml-rs (tablas arrastrables,
+// agrupación por namespace/TableGroup, comentarios Note, persistencia de layout, edición en vivo,
+// diagnósticos de sintaxis y exportación a SVG/PNG).
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,17 +8,29 @@ import { startApp, type Session } from './harness';
 
 let s: Session;
 
-const SAMPLE_DBML = `Table users {
-  id integer [pk]
-  email varchar [unique]
+const SAMPLE_DBML = `Project ecommerce {
+  database_type: 'PostgreSQL'
+  Note: 'Base principal de comercio'
 }
 
-Table orders {
-  id integer [pk]
-  user_id integer
+Enum billing.order_status {
+  pending [note: 'Esperando pago']
+  paid
 }
 
-Ref: orders.user_id > users.id
+Table auth.users {
+  id integer [pk, increment]
+  email varchar [unique, not null, note: 'Correo principal']
+  Note: 'Cuentas registradas'
+}
+
+Table billing.orders {
+  id integer [pk]
+  user_id integer [not null]
+  status billing.order_status
+}
+
+Ref: billing.orders.user_id > auth.users.id [delete: cascade]
 `;
 
 const BROKEN_DBML = `Table broken {
@@ -36,23 +49,48 @@ afterAll(async () => {
   await s?.close();
 });
 
-const svgText = () =>
-  s.browser.execute(() =>
-    [...document.querySelectorAll('svg text')].map((t) => t.textContent ?? '').join('\n'),
-  ) as Promise<string>;
-
-it('renderiza un archivo .dbml localmente como diagrama ER SVG', async () => {
+it('renderiza tablas agrupadas por namespace, enums y comentarios Note en el lienzo interactivo', async () => {
   await s.browser.$('.file-tree-item[data-path="esquema.dbml"]').click();
+  await s.browser.$('[data-dbml-table="auth.users"]').waitForExist({ timeout: 15_000 });
+  await s.browser.$('[data-dbml-table="billing.orders"]').waitForExist({ timeout: 15_000 });
+  await s.browser.$('[data-dbml-group="auth"]').waitForExist({ timeout: 10_000 });
+  await s.browser.$('[data-dbml-group="billing"]').waitForExist({ timeout: 10_000 });
+  await s.browser.$('[data-dbml-enum="billing.order_status"]').waitForExist({ timeout: 10_000 });
+
+  const notesVisible = await s.browser.execute(() => {
+    const text = document.body.textContent ?? '';
+    return (
+      text.includes('Cuentas registradas') &&
+      text.includes('Correo principal') &&
+      text.includes('Base principal de comercio')
+    );
+  });
+  expect(notesVisible).toBe(true);
+}, 60_000);
+
+it('permite alternar agrupación (Plano / Namespace) y ocultar o mostrar notas', async () => {
+  await s.browser.$('[data-dbml-group-mode="none"]').click();
   await s.browser.waitUntil(
-    async () => {
-      const txt = await svgText();
-      return txt.includes('users') && txt.includes('orders');
-    },
-    { timeout: 15_000, timeoutMsg: 'no se renderizó el diagrama ER de esquema.dbml' },
+    () => s.browser.execute(() => document.querySelectorAll('[data-dbml-group]').length === 0) as Promise<boolean>,
+    { timeout: 10_000, timeoutMsg: 'los grupos deben desaparecer en modo plano' },
+  );
+
+  await s.browser.$('[data-dbml-group-mode="schema"]').click();
+  await s.browser.$('[data-dbml-group="auth"]').waitForExist({ timeout: 10_000 });
+
+  await s.browser.$('[data-dbml-toggle-notes]').click();
+  await s.browser.waitUntil(
+    () => s.browser.execute(() => document.querySelectorAll('.dbml-col-note').length === 0) as Promise<boolean>,
+    { timeout: 10_000, timeoutMsg: 'las notas inline deben ocultarse' },
+  );
+  await s.browser.$('[data-dbml-toggle-notes]').click();
+  await s.browser.waitUntil(
+    () => s.browser.execute(() => document.querySelectorAll('.dbml-col-note').length > 0) as Promise<boolean>,
+    { timeout: 10_000, timeoutMsg: 'las notas inline deben reaparecer' },
   );
 }, 60_000);
 
-it('al editar el DBML se vuelve a renderizar en vivo', async () => {
+it('al editar el DBML se agregan nuevas tablas en vivo', async () => {
   const content = s.browser.$('.cm-editor .cm-content');
   if (!(await content.isExisting())) await s.browser.keys(['F2']);
   await content.waitForExist({ timeout: 10_000 });
@@ -60,9 +98,9 @@ it('al editar el DBML se vuelve a renderizar en vivo', async () => {
   await s.browser.keys(['Control', 'End']);
   await s.browser.keys(['Enter']);
   await s.browser.keys('Table pagos { id int }'.split(''));
-  await s.browser.waitUntil(async () => (await svgText()).includes('pagos'), {
+  await s.browser.$('[data-dbml-table="pagos"]').waitForExist({
     timeout: 15_000,
-    timeoutMsg: 'no se actualizó el diagrama DBML tras editar',
+    timeoutMsg: 'no apareció la tabla pagos tras editar',
   });
 }, 60_000);
 

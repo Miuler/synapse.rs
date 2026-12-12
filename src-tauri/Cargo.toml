@@ -126,6 +126,8 @@ calamine = { version = "0.40", default-features = false }
 umya-spreadsheet = "=4.0.0-beta.1"
 # Renderizado puro en Rust de diagramas ER DBML a SVG y validación con número de línea
 charts-rs = { version = "2", default-features = false, features = ["dbml"] }
+# Parser DBML puro en Rust para construir el grafo interactivo (tablas, schemas, grupos, notas y refs)
+dbml-rs = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # La misma que usa tauri-plugin-notification: sin ella no se puede enviar la imagen de la notificación

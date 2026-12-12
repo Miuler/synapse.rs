@@ -7,7 +7,7 @@ use domain::vault::file_types::SupportedFileTypes;
 use infrastructure::entrypoint::tauri::commands::{
     AppState, check_community_plugin_updates, check_vault_path_exists, clone_git_workspace,
     copy_vault_items, is_drawio_image, import_external_items, copy_files_to_system_clipboard, read_system_clipboard_files, create_new_workspace, create_vault_folder, delete_vault_item,
-    diff_git_revisions, diff_vault_files, docx_bytes, docx_diff, docx_image, fetch_community_plugins, fetch_plantuml_svg, render_dbml_svg,
+    diff_git_revisions, diff_vault_files, docx_bytes, docx_diff, docx_image, fetch_community_plugins, fetch_plantuml_svg, render_dbml_svg, parse_dbml_schema, get_dbml_layout, save_dbml_layout,
     board_convert, board_read, board_task_delete, board_task_read, board_task_write, board_write,
     issues_activity, issues_add_comment, issues_check_connection, issues_connections, issues_create, issues_delete_connection, issues_fetch, issues_filter_query, issues_filter_values, issues_providers, issues_save_connection, issues_update, issues_update_comment,
     get_azure_token_setting, set_azure_token,
@@ -130,6 +130,9 @@ pub fn run() {
             toggle_devtools,
             fetch_plantuml_svg,
             render_dbml_svg,
+            parse_dbml_schema,
+            get_dbml_layout,
+            save_dbml_layout,
             board_convert,
             board_read,
             board_write,

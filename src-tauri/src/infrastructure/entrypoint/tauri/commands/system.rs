@@ -22,6 +22,36 @@ pub fn render_dbml_svg(source: String, dark_mode: bool) -> dbml_renderer::DbmlRe
 }
 
 #[tauri::command(async)]
+pub fn parse_dbml_schema(source: String) -> dbml_renderer::DbmlParseResponse {
+    dbml_renderer::parse_dbml_schema(&source)
+}
+
+#[tauri::command]
+pub fn get_dbml_layout(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<Option<dbml_renderer::DbmlLayoutState>, String> {
+    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
+    let Some(ref vault_path) = *guard else {
+        return Ok(None);
+    };
+    Ok(dbml_renderer::get_dbml_layout(vault_path, &path))
+}
+
+#[tauri::command]
+pub fn save_dbml_layout(
+    state: State<'_, AppState>,
+    path: String,
+    layout: dbml_renderer::DbmlLayoutState,
+) -> Result<(), String> {
+    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
+    let Some(ref vault_path) = *guard else {
+        return Ok(());
+    };
+    dbml_renderer::save_dbml_layout(vault_path, &path, layout)
+}
+
+#[tauri::command(async)]
 pub fn get_app_version() -> String {
     crate::version::VERSION.clone()
 }
