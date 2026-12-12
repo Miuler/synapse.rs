@@ -2270,6 +2270,8 @@ export const es: TranslationSchema = {
     d2Tooltip: 'Visualizador D2 basado en WebAssembly (D2 v0.9 + TALA)',
     loadingPlantUml: 'Cargando PlantUML...',
     plantUmlTooltip: 'Se renderiza en el servidor {server}: el código del diagrama se envía a ese servidor',
+    loadingDbml: 'Renderizando DBML...',
+    dbmlTooltip: 'Renderizado localmente en Rust con charts-rs (diagrama ER)',
   },
   diagramsCatalog: {
     mermanInitError: 'Error al inicializar Merman: {detail}',

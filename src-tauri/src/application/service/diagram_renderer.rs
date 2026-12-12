@@ -23,6 +23,7 @@ pub const DIAGRAM_EXTENSIONS: &[&str] = &[
     ".d2",
     ".puml",
     ".plantuml",
+    ".dbml",
 ];
 
 /// Tipo de diagrama según la extensión, o `None` si no es un diagrama.
@@ -33,6 +34,7 @@ pub fn diagram_kind(relative_path: &str) -> Option<&'static str> {
         ".mermaid" | ".mmd" => "mermaid",
         ".d2" => "d2",
         ".puml" | ".plantuml" => "plantuml",
+        ".dbml" => "dbml",
         _ => "excalidraw",
     })
 }
@@ -47,6 +49,7 @@ mod tests {
         assert_eq!(diagram_kind("x.MMD"), Some("mermaid"));
         assert_eq!(diagram_kind("dibujo.excalidraw.md"), Some("excalidraw"));
         assert_eq!(diagram_kind("seq.puml"), Some("plantuml"));
+        assert_eq!(diagram_kind("esquema.dbml"), Some("dbml"));
         assert_eq!(diagram_kind("nota.md"), None);
     }
 }

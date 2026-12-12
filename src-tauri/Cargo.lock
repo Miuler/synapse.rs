@@ -861,6 +861,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "charts-rs"
+version = "2.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aea5a698b0cc7ed71565b01ca6be0ab982017a6cf881e7a9e7178c989baf9456"
+dependencies = [
+ "arc-swap",
+ "serde",
+ "serde_json",
+ "ttf-parser",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6830,6 +6842,7 @@ dependencies = [
  "bytes",
  "calamine",
  "chardetng",
+ "charts-rs",
  "compact_str",
  "dashmap",
  "dom_query",
@@ -7921,6 +7934,12 @@ name = "try-lock"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
+
+[[package]]
+name = "ttf-parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
 name = "typed-path"

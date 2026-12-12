@@ -11,6 +11,7 @@
     isDiagramFile,
     isD2File,
     isPlantUmlFile,
+    isDbmlFile,
     isMarkdownFile,
   } from '@entities/file-type';
   import { ImageViewer } from '@features/image-viewer';
@@ -19,6 +20,7 @@
   import { MermaidViewer } from '@features/mermaid-editor';
   import { D2Viewer } from '@features/d2-editor';
   import { PlantUmlViewer } from '@features/plantuml-editor';
+  import { DbmlViewer } from '@features/dbml-editor';
   import { MermanViewer } from '@features/merman-editor';
   import { MarkdownViewer } from '@features/markdown-editor';
   import { OpenApiViewer, isOpenApiContent } from '@features/openapi-viewer';
@@ -324,6 +326,12 @@
             />
           {:else if isPlantUmlFile(filePath)}
             <PlantUmlViewer
+              content={revData.content || ''}
+              readOnly={true}
+              showEditor={showMermaidEditor}
+            />
+          {:else if isDbmlFile(filePath)}
+            <DbmlViewer
               content={revData.content || ''}
               readOnly={true}
               showEditor={showMermaidEditor}

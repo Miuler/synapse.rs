@@ -1,8 +1,8 @@
 import { vaultRepository } from '@shared/repositories';
 import { parseExcalidrawContent } from '@shared/obsidian-api';
-import { renderD2Svg, renderMermaidJsSvg, renderPlantUmlSvg } from '@shared/lib/diagrams';
+import { renderD2Svg, renderDbmlSvg, renderMermaidJsSvg, renderPlantUmlSvg } from '@shared/lib/diagrams';
 import { t } from '@shared/lib/i18n';
-import { isD2File, isDrawingFile, isPlantUmlFile } from '@entities/file-type';
+import { isD2File, isDbmlFile, isDrawingFile, isPlantUmlFile } from '@entities/file-type';
 import { appSettings } from '@entities/settings';
 
 export type DiagramExportFormat = 'png' | 'svg';
@@ -11,9 +11,9 @@ export type DiagramExportFormat = 'png' | 'svg';
 const PNG_SCALE = 2;
 const EXPORT_PADDING = 20;
 
-const DIAGRAM_EXTENSIONS = ['.excalidraw.excalidraw', '.excalidraw.json', '.excalidraw.md', '.excalidraw', '.mermaid', '.mmd', '.d2', '.puml', '.plantuml'];
+const DIAGRAM_EXTENSIONS = ['.excalidraw.excalidraw', '.excalidraw.json', '.excalidraw.md', '.excalidraw', '.mermaid', '.mmd', '.d2', '.puml', '.plantuml', '.dbml'];
 
-/** Si el archivo es un diagrama que se puede exportar (Excalidraw, Mermaid, D2 o PlantUML). */
+/** Si el archivo es un diagrama que se puede exportar (Excalidraw, Mermaid, D2, PlantUML o DBML). */
 export function isExportableDiagram(path: string): boolean {
   const lower = path.toLowerCase().split('?')[0].split('#')[0];
   return DIAGRAM_EXTENSIONS.some((e) => lower.endsWith(e));
@@ -82,6 +82,8 @@ async function exportCodeDiagram(path: string, code: string, format: DiagramExpo
     result = await renderD2Svg(code);
   } else if (isPlantUmlFile(path)) {
     result = await renderPlantUmlSvg(code, appSettings.settings.plantumlServer);
+  } else if (isDbmlFile(path)) {
+    result = await renderDbmlSvg(code);
   } else {
     // Las etiquetas HTML de Mermaid (foreignObject) ensucian el canvas y WebKit no deja leer el PNG.
     const source = format === 'png' ? `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%\n${code}` : code;

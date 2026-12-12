@@ -58,7 +58,7 @@
     isActive?: boolean;
     /** Ctrl+Enter: acción del editor (en los diagramas, redibujar ya). */
     onRun?: () => void;
-    mode?: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'yaml' | 'json' | 'sql';
+    mode?: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'dbml' | 'yaml' | 'json' | 'sql';
     diagnostics?: EditorDiagnostic[];
     onChange?: (content: string) => void;
     onSelectionChange?: (info: SelectionInfo) => void;
@@ -403,13 +403,15 @@
           ? [withCommentTokens(mermaidLanguage, { line: '%%' }), braceFolding({ lineComment: '%%' })]
           : mode === 'plantuml'
             ? [withCommentTokens(plantumlLanguage, { line: "'" }), braceFolding({ lineComment: "'" })]
-            : mode === 'yaml'
-              ? yaml()
-              : mode === 'json'
-                ? json()
-                : mode === 'sql'
-                  ? sql()
-                  : markdown();
+            : mode === 'dbml'
+              ? [sql(), braceFolding({ lineComment: '//' })]
+              : mode === 'yaml'
+                ? yaml()
+                : mode === 'json'
+                  ? json()
+                  : mode === 'sql'
+                    ? sql()
+                    : markdown();
 
     const autocompleteExtension =
       mode === 'd2'

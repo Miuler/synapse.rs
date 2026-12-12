@@ -12,7 +12,7 @@
     content: string;
     engineName: string;
     engineTooltip?: string;
-    mode: 'd2' | 'mermaid' | 'plantuml';
+    mode: 'd2' | 'mermaid' | 'plantuml' | 'dbml';
     /** Identifica el diagrama para recordar la proporción del panel de código */
     filePath?: string;
     svgContent: string;

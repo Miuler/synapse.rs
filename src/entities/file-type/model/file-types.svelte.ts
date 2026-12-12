@@ -147,6 +147,12 @@ class FileTypesManager {
     return lower.endsWith('.puml') || lower.endsWith('.plantuml');
   }
 
+  isDbmlFile(path: string | null | undefined): boolean {
+    if (!path) return false;
+    const lower = path.toLowerCase().split('?')[0].split('#')[0];
+    return lower.endsWith('.dbml');
+  }
+
   isDrawingFile(path: string | null | undefined): boolean {
     if (!path) return false;
     const lower = path.toLowerCase().split('?')[0].split('#')[0];
@@ -226,6 +232,7 @@ export const isDiagramFile = (path: string | null | undefined) => fileTypesManag
 export const isD2File = (path: string | null | undefined) => fileTypesManager.isD2File(path);
 export const isMermaidFile = (path: string | null | undefined) => fileTypesManager.isMermaidFile(path);
 export const isPlantUmlFile = (path: string | null | undefined) => fileTypesManager.isPlantUmlFile(path);
+export const isDbmlFile = (path: string | null | undefined) => fileTypesManager.isDbmlFile(path);
 export const isDrawingFile = (path: string | null | undefined) => fileTypesManager.isDrawingFile(path);
 export const isBoardFile = (path: string | null | undefined) => fileTypesManager.isBoardFile(path);
 export const isDrawioFile = (path: string | null | undefined) => fileTypesManager.isDrawioFile(path);

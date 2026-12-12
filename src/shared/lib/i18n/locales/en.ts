@@ -2269,6 +2269,8 @@ export const en = {
     d2Tooltip: 'D2 viewer powered by WebAssembly (D2 v0.9 + TALA)',
     loadingPlantUml: 'Loading PlantUML...',
     plantUmlTooltip: 'Rendered on server {server}: diagram code is sent to that server',
+    loadingDbml: 'Rendering DBML...',
+    dbmlTooltip: 'Rendered locally in Rust with charts-rs (ER schema diagram)',
   },
   diagramsCatalog: {
     mermanInitError: 'Failed to initialize Merman: {detail}',

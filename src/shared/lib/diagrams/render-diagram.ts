@@ -1,13 +1,14 @@
 import { renderMermaidJsSvg } from './mermaid-service';
 import { renderMermaidSvg, ensureMerman, isMermanInitialized } from './merman-service';
 import { renderD2Svg } from './d2-service';
+import { renderDbmlSvg } from './dbml-service';
 import { recordSpan } from '../perf-probe';
 import { t } from '@shared/lib/i18n';
 
-export type DiagramRendererType = 'mermaid' | 'mermaidjs' | 'merman' | 'd2';
+export type DiagramRendererType = 'mermaid' | 'mermaidjs' | 'merman' | 'd2' | 'dbml';
 
 /**
- * Renderiza código de diagrama (Mermaid o D2) a SVG utilizando el motor correspondiente.
+ * Renderiza código de diagrama (Mermaid, D2 o DBML) a SVG utilizando el motor correspondiente.
  */
 export async function renderUnifiedDiagramSvg(
   code: string,
@@ -33,6 +34,10 @@ async function renderDiagramSvg(
 
   if (renderer === 'd2') {
     return await renderD2Svg(code);
+  }
+
+  if (renderer === 'dbml') {
+    return await renderDbmlSvg(code);
   }
 
   if (renderer === 'merman') {

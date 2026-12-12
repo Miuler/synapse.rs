@@ -22,13 +22,14 @@
       "markdown"
     ],
 
-    // Diagramas Mermaid y D2
+    // Diagramas Mermaid, D2, PlantUML y DBML
     "diagrams": [
       "mmd",
       "mermaid",
       "d2",
       "puml",
-      "plantuml"
+      "plantuml",
+      "dbml"
     ],
 
     // Dibujos y bocetos Excalidraw

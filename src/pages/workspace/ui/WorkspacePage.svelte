@@ -23,6 +23,7 @@
   import {MermaidViewer} from "@features/mermaid-editor";
   import {D2Viewer} from "@features/d2-editor";
   import {PlantUmlViewer} from "@features/plantuml-editor";
+  import {DbmlViewer} from "@features/dbml-editor";
   import {DrawioViewer} from "@features/drawio-editor";
   import {ExcalidrawViewer, ObsidianExcalidrawViewer} from "@features/excalidraw-editor";
   import {BoardEditor, createDefaultBoardMarkdown, markNewBoard, refreshBoard, resetConfigDraft} from "@features/board-editor";
@@ -67,6 +68,7 @@
     isDiagramFile,
     isD2File,
     isPlantUmlFile,
+    isDbmlFile,
     isDrawingFile,
     isDrawioFile,
     isDrawioPngFile,
@@ -5106,6 +5108,21 @@
                     />
                   {:else if isPlantUmlFile(tabFile)}
                     <PlantUmlViewer
+                      {content}
+                      isActive={tabPath === activePath}
+                      filePath={tabFile}
+                      readOnly={!paneEditing}
+                      vimMode={isVimMode}
+                      onChange={(updatedContent) => {
+                        if (openedNotes[tabFile]) {
+                          openedNotes[tabFile].content = updatedContent;
+                        }
+                        debouncedPersistVaultItemToRust(vaultItem);
+                      }}
+                      onSelectionChange={(info: SelectionInfo) => handleSelectionChange(tabPath, info)}
+                    />
+                  {:else if isDbmlFile(tabFile)}
+                    <DbmlViewer
                       {content}
                       isActive={tabPath === activePath}
                       filePath={tabFile}

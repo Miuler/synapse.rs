@@ -14,6 +14,7 @@
     isDiagramFile,
     isD2File,
     isPlantUmlFile,
+    isDbmlFile,
   } from '@entities/file-type';
   import { ImageViewer } from '@features/image-viewer';
   import { PdfViewer } from '@features/pdf-viewer';
@@ -21,6 +22,7 @@
   import { MermaidViewer } from '@features/mermaid-editor';
   import { D2Viewer } from '@features/d2-editor';
   import { PlantUmlViewer } from '@features/plantuml-editor';
+  import { DbmlViewer } from '@features/dbml-editor';
   import { MermanViewer } from '@features/merman-editor';
   import { AlertCircle, HardDrive, GitCommit, Split, Eye, Pencil } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
@@ -228,6 +230,12 @@
               readOnly={!isLocalEditable}
               onChange={(updated) => persistLocalChanges(updated)}
             />
+          {:else if isDbmlFile(filePath)}
+            <DbmlViewer
+              content={localContent}
+              readOnly={!isLocalEditable}
+              onChange={(updated) => persistLocalChanges(updated)}
+            />
           {:else if appSettings.mermaidRenderer === 'mermaidjs'}
             <MermaidViewer
               content={localContent}
@@ -294,6 +302,8 @@
             <D2Viewer content={gitRevision.content || ''} readOnly={true} />
           {:else if isPlantUmlFile(filePath)}
             <PlantUmlViewer content={gitRevision.content || ''} readOnly={true} />
+          {:else if isDbmlFile(filePath)}
+            <DbmlViewer content={gitRevision.content || ''} readOnly={true} />
           {:else if appSettings.mermaidRenderer === 'mermaidjs'}
             <MermaidViewer content={gitRevision.content || ''} readOnly={true} />
           {:else}

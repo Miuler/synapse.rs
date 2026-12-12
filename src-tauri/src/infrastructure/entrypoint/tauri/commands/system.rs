@@ -2,6 +2,7 @@ use crate::application::dto::system::open_file_with_default_app_command::OpenFil
 use crate::application::dto::system::show_item_in_folder_command::ShowItemInFolderCommand;
 use crate::domain::config::startup::StartupTarget;
 use crate::infrastructure::config::state::AppState;
+use crate::infrastructure::service::dbml_renderer;
 use crate::infrastructure::service::http::plantuml_client;
 use std::path::Path;
 use std::sync::Arc;
@@ -13,6 +14,11 @@ pub async fn fetch_plantuml_svg(
     encoded: String,
 ) -> Result<plantuml_client::PlantUmlResponse, String> {
     plantuml_client::fetch_svg(&server, &encoded).await
+}
+
+#[tauri::command(async)]
+pub fn render_dbml_svg(source: String, dark_mode: bool) -> dbml_renderer::DbmlRenderResponse {
+    dbml_renderer::render_dbml_svg(&source, dark_mode)
 }
 
 #[tauri::command(async)]
