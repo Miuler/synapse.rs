@@ -12,7 +12,7 @@ beforeAll(async () => {
     'nota.md': '# Hola\n',
     '.synapse/themes/rojo.css': ':root, html[data-theme] { --accent: rgb(255, 0, 0); }\n',
     '.synapse/snippets/titulos.css': '.markdown-body h1 { letter-spacing: 7px; }\n',
-  });
+  }, { isolated: true });
   await s.browser.$('.file-tree-item[data-path="nota.md"]').waitForExist({ timeout: 30_000 });
 }, 120_000);
 afterAll(() => s?.close());

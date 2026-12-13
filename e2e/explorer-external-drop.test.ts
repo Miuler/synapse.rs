@@ -32,7 +32,7 @@ beforeAll(async () => {
   writeFileSync(join(outside, 'carpeta/sub/x.md'), 'dentro');
   writeFileSync(join(outside, 'raiz.md'), 'raíz');
   writeFileSync(join(outside, 'secreto.md'), 'no soltado');
-  s = await startApp({ 'nota.md': '# Nota\n', 'destino/leeme.md': 'x', 'zeta.md': 'zeta' });
+  s = await startApp({ 'nota.md': '# Nota\n', 'destino/leeme.md': 'x', 'zeta.md': 'zeta' }, { isolated: true });
   await s.browser.$('.file-tree-item[data-path="destino"]').waitForExist({ timeout: 30_000 });
 }, 120_000);
 afterAll(async () => {

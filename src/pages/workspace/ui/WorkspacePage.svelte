@@ -3129,7 +3129,7 @@
         lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY);
         // «Ajustes sin versión vista» = actualización desde una versión que no la guardaba; solo
         // tiene sentido en builds publicadas (en desarrollo/e2e se recarga con ajustes a medias)
-        hadSettings = hadStoredSettingsAtStartup && !import.meta.env.DEV;
+        hadSettings = hadStoredSettingsAtStartup && !import.meta.env.DEV && import.meta.env.VITE_SYNAPSE_E2E !== '1';
         localStorage.setItem(LAST_SEEN_VERSION_KEY, version);
       } catch {
         /* sin almacenamiento: no se abre nada */
@@ -3137,7 +3137,7 @@
       const news = newsToOpenOnStartup(CHANGELOG_RAW[i18n.locale], version, lastSeen, hadSettings);
       if (news) selectTab(news.since ? `${NEWS_TAB}:${news.since}` : NEWS_TAB);
     });
-    if (appSettings.autoCheckUpdates && !import.meta.env.DEV) {
+    if (appSettings.autoCheckUpdates && !import.meta.env.DEV && import.meta.env.VITE_SYNAPSE_E2E !== '1') {
       timer = setTimeout(() => void appUpdates.check(true), 8000);
     }
     return () => clearTimeout(timer);
@@ -3393,6 +3393,7 @@
     }
 
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if ((window as { __e2eForceUnload?: boolean }).__e2eForceUnload) return;
       const allTabs = Array.from(new Set([...openTabPaths, ...splitTabPaths]));
       const dirtyLocked = allTabs.filter((p) => lockedFiles.has(p) && isTabDirty(p));
       if (dirtyLocked.length > 0) {

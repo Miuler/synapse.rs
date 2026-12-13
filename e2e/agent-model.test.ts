@@ -5,7 +5,7 @@ import { startApp, type Session } from './harness';
 
 let s: Session;
 beforeAll(async () => {
-  s = await startApp({ 'nota.md': '# Nota\n', 'flujo.mmd': 'graph TD\n  A --> B\n' });
+  s = await startApp({ 'nota.md': '# Nota\n', 'flujo.mmd': 'graph TD\n  A --> B\n' }, { isolated: true });
   await s.browser.$('.file-tree-item[data-path="nota.md"]').waitForExist({ timeout: 30_000 });
   await s.browser.$('.editor-header .agent-toggle').click();
   await s.browser.$('.synapse-agent-panel button[title="Ajustes de agentes"]').click();

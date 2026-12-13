@@ -84,7 +84,7 @@ beforeAll(async () => {
     'adr/adr-0002-eventos.md': ADR,
     'adr/adr-0001-monolito-modular.md': ADR1,
     'README.md': '# Arquitectura de la tienda\n\nTodo es código: diagramas D2/Mermaid y decisiones en ADR.\n',
-  });
+  }, { isolated: true });
   await s.browser.setWindowSize(1500, 940);
   await s.browser.execute(() => localStorage.setItem('synapse_settings', JSON.stringify({ vimMode: false })));
   await s.browser.refresh();

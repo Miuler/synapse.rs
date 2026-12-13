@@ -17,7 +17,6 @@
     "test:e2e:hiden": "GDK_BACKEND=x11 xvfb-run -a bun run test:e2e",
     "test:e2e:embedded:x11": "Xephyr :100 -screen 1030x1860 -resizeable",
     "test:e2e:embedded:run": "GDK_BACKEND=x11 DISPLAY=:100 bun run test:e2e",
-    "test:e2e:parallel": "bun e2e/run-parallel.ts",
     "test:e2e:quick": "bun e2e/quick.ts"
   },
   "devDependencies": {

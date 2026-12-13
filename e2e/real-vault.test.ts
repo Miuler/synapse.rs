@@ -44,7 +44,7 @@ describe.skipIf(!VAULT)('bóveda real', () => {
 
   beforeAll(async () => {
     const t0 = performance.now();
-    s = await startAppOnVault(VAULT!);
+    s = await startAppOnVault(VAULT!, { isolated: true });
     await s.browser.$('.file-tree-item').waitForExist({ timeout: 120_000 });
     explorerMs = performance.now() - t0;
     await s.browser.pause(8000); // dejar terminar índice, plugins y escaneo

@@ -15,7 +15,7 @@ beforeAll(async () => {
     'flujo.mmd': 'graph TD\n  A[Inicio] --> B[Fin]\n',
     'docs/guias/alta.md': '# Alta\n',
     'docs/algo con espacio.md': '# Algo\n',
-  });
+  }, { isolated: true });
   await s.browser.$('.file-tree-item[data-path="nota.md"]').waitForExist({ timeout: 30_000 });
   await s.browser.$('.file-tree-item[data-path="nota.md"]').click();
 }, 120_000);

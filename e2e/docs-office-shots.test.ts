@@ -131,7 +131,7 @@ beforeAll(async () => {
   writeFileSync(join(base, 'presupuesto.xlsx'), buildXlsx());
   writeFileSync(join(base, 'guia-arquitectura.pdf'), buildPdf());
   writeFileSync(join(base, 'openapi.yaml'), OPENAPI);
-  s = await startAppOnVault(base);
+  s = await startAppOnVault(base, { isolated: true });
   await s.browser.setWindowSize(1500, 940);
   await s.browser.$('.file-tree-item[data-path="informe.docx"]').waitForExist({ timeout: 30_000 });
 }, 120_000);

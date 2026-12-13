@@ -32,7 +32,7 @@ async function openWelcomeScreen(): Promise<void> {
 beforeAll(async () => {
   s = await startApp({
     'inicio.md': '# Inicio\n',
-  });
+  }, { isolated: true });
   await s.browser.$('.file-tree-item').waitForExist({ timeout: 30_000 });
 
   const baseDir = dirname(s.vault);

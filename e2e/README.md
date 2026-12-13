@@ -21,8 +21,12 @@ bun run test:e2e:quick   # smoke + las e2e tocadas (sin commitear o en el últim
 bun run test:e2e:quick drawio compare   # … y las que contengan esos nombres
 ```
 
-Vite se arranca una vez por proceso de `bun test` y se reutiliza entre archivos (cada archivo
-sigue con su propia app, HOME y bóveda); un vigilante lo cierra cuando termina el proceso.
+Entre archivos compatibles del mismo proceso de `bun test`, el arnés reutiliza una única
+ventana de `synapsers` + `tauri-driver` (reiniciando estado y navegando a `/?vault=...`) y sirve
+un bundle precompilado cacheado (`vite preview` sobre `node_modules/.cache/synapse-e2e-dist`).
+Las pruebas que tocan variables de entorno o usan `{ isolated: true }` arrancan su propia
+instancia limpia; con `E2E_DEV=1` se usa `vite dev` y con `E2E_NO_REUSE=1` se desactiva la
+reutilización. Un vigilante cierra la app y el servidor al terminar el proceso.
 
 Con `E2E_SHOTS=/ruta/carpeta` las pruebas guardan capturas de pantalla en esa carpeta.
 

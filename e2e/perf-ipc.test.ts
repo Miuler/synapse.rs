@@ -13,7 +13,7 @@ beforeAll(async () => {
     const dir = `Proyectos/Cliente-${i % 25}/Repositorio-${i % 40}/documentacion/arquitectura`;
     files[`${dir}/nota-${i}-con-un-nombre-bastante-largo-para-parecerse-a-la-realidad.md`] = `# Nota ${i}\nContenido.\n`;
   }
-  s = await startApp(files);
+  s = await startApp(files, { isolated: true });
   await s.browser.$('.file-tree-item').waitForExist({ timeout: 60_000 });
 }, 300_000);
 

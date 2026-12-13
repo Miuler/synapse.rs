@@ -24,6 +24,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- Pruebas E2E: añadida reutilización automática secuencial de ventana/sesión entre suites E2E compatibles (`e2e/harness.ts` limpia `localStorage`, `.config/synapsers` y `diagram_split_ratios`, y recarga `/?vault=...`), detección automática de cambios en `process.env` para pruebas aisladas, opción `{ isolated: true }` y servido mediante bundle cacheado con `vite preview` (`E2E_DEV=1` para usar `vite dev`, `E2E_NO_REUSE=1` para desactivar la reutilización).
 - Búsqueda de contenido (`Ctrl+Shift+F`): al abrirla con texto seleccionado (en el editor, en la vista de lectura o en un campo de texto), carga y busca automáticamente el texto seleccionado; sin selección, conserva la búsqueda anterior.
 - Quick Open: cuando la búsqueda coincide con el nombre, subruta o ruta completa de una carpeta, prioriza en primer lugar su `index.md` (mostrado como `<carpeta> (index.md)`) seguido de `<carpeta>.md` si existe dentro de esa carpeta.
 - MCP: migrados los transportes stdio (`--mcp`) y Streamable HTTP embebido (`McpBackgroundRuntime`) al SDK oficial `rmcp` v3, incorporando soporte para MCP `2026-07-28` (`server/discover`, ejecución stateless, `resultType` y cabeceras SEP-2243) manteniendo la compatibilidad hacia atrás (`2025-11-25` a `2024-11-05`) y la validación de cabecera `Host` local frente a ataques de DNS rebinding.
