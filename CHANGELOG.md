@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Markdown Editor: keep the editable note title input visible when entering edit mode at the top of a note (`scrollTop === 0`) instead of immediately replacing it with the heading breadcrumb before scrolling.
 - Vault Explorer: fixed **Copy Synapse path** failing with a `ReferenceError` due to referencing `vaultName` instead of `vaultFolderName`.
 - Build (Linux): set `AWS_LC_SYS_USE_SYSTEM=0` in `src-tauri/.cargo/config.toml` to prevent `aws-lc-sys` from linking dynamically against a system-installed `/usr/lib/aws-lc/libcrypto.so` (which collided with OpenSSL under `mold`), and updated `keyring` features for v4.2.0.
 - Excalidraw & Persistence: prevented UI freezes during long Excalidraw editing sessions by making `save_note_content` async (`#[tauri::command(async)]`), releasing `active_vault_path` mutex before disk I/O in `save_note_content` and `read_note_content`, avoiding redundant scene re-serialization and spurious external-change reloads in `ExcalidrawViewer`, deferring serialization during active canvas drag/resize/draw interactions, and skipping word-count computation on content-detected Excalidraw Markdown notes.

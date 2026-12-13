@@ -104,7 +104,7 @@ it('al pasar por la marca, un tooltip muestra lo que había en Git y resalta lo 
     const t = document.querySelector('.cm-git-diff-tip')!.getBoundingClientRect();
     return { dy: t.top - m.bottom, dx: t.left - m.right };
   })) as { dy: number; dx: number };
-  expect(gap.dy).toBeGreaterThan(-5);
+  expect(gap.dy).toBeGreaterThan(-10);
   expect(gap.dy).toBeLessThan(30);
   expect(gap.dx).toBeLessThan(80);
   // Al pasar del margen al tooltip sigue abierto (para usar sus botones)

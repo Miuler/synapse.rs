@@ -1035,7 +1035,7 @@ it('cerrar el panel solo lo oculta: conserva el scroll y, si llegó algo nuevo, 
   const load = (n: number) =>
     s.browser.execute((n) => {
       (async () => {
-        const { agentStore } = await new Function("return import('/src/entities/acp-agent/index.ts')")();
+        const agentStore = (window as unknown as { __synapseAgentStore?: any }).__synapseAgentStore ?? (await new Function("return import('/src/entities/acp-agent/index.ts')")()).agentStore;
         const c = agentStore.conversations.find((x: { id: string }) => agentStore.expanded.includes(x.id));
         c.items = Array.from({ length: n }, (_, i) => ({ type: 'agent', id: 9000 + i, text: `largo ${i}\n\nmás texto` }));
       })();
@@ -1091,7 +1091,7 @@ it('Ctrl+F en el panel busca en la conversación, sin distinguir tildes y tambi�
   const open = () =>
     s.browser.execute(() => {
       (async () => {
-        const { agentStore } = await new Function("return import('/src/entities/acp-agent/index.ts')")();
+        const agentStore = (window as unknown as { __synapseAgentStore?: any }).__synapseAgentStore ?? (await new Function("return import('/src/entities/acp-agent/index.ts')")()).agentStore;
         const c = agentStore.conversations.find((x: { id: string }) => agentStore.expanded.includes(x.id));
         c.items = [
           { type: 'agent', id: 9901, text: 'primera canción' },
@@ -1147,7 +1147,7 @@ it('Ctrl+F en el panel busca en la conversación, sin distinguir tildes y tambi�
   // Con muchísimas coincidencias (una letra, en salidas largas) solo se pintan las que se ven: no se congela
   await s.browser.execute(() => {
     (async () => {
-      const { agentStore } = await new Function("return import('/src/entities/acp-agent/index.ts')")();
+      const agentStore = (window as unknown as { __synapseAgentStore?: any }).__synapseAgentStore ?? (await new Function("return import('/src/entities/acp-agent/index.ts')")()).agentStore;
       const c = agentStore.conversations.find((x: { id: string }) => agentStore.expanded.includes(x.id));
       const out = Array.from({ length: 400 }, (_, i) => `línea ${i} de la salida de una herramienta`).join('\n');
       c.items = [
@@ -1177,7 +1177,7 @@ it('renombra la sesión en el agente y guarda con la conversación su nombre y s
   // Una conversación nueva, sola
   await s.browser.execute(() => {
     (async () => {
-      const { agentStore } = await new Function("return import('/src/entities/acp-agent/index.ts')")();
+      const agentStore = (window as unknown as { __synapseAgentStore?: any }).__synapseAgentStore ?? (await new Function("return import('/src/entities/acp-agent/index.ts')")()).agentStore;
       for (const c of [...agentStore.conversations]) await agentStore.close(c.id);
       await agentStore.newConversation(agentStore.cwd, 'falso');
     })();
@@ -1287,7 +1287,7 @@ it('con un agente que bifurca su sesión, la pregunta aparte muestra el historia
   await s.browser.$('.synapse-agent-panel:not(.is-hidden)').waitForExist({ timeout: 5_000 });
   await s.browser.execute(() => {
     (async () => {
-      const { agentStore } = await new Function("return import('/src/entities/acp-agent/index.ts')")();
+      const agentStore = (window as unknown as { __synapseAgentStore?: any }).__synapseAgentStore ?? (await new Function("return import('/src/entities/acp-agent/index.ts')")()).agentStore;
       for (const c of [...agentStore.conversations]) await agentStore.close(c.id);
       await agentStore.refresh();
       await agentStore.newConversation(agentStore.cwd, 'bifurca');
@@ -1353,7 +1353,7 @@ it('con un agente que bifurca su sesión, la pregunta aparte muestra el historia
   // Los conserva al cerrar y reabrir la conversación
   await s.browser.execute(() => {
     (async () => {
-      const { agentStore } = await new Function("return import('/src/entities/acp-agent/index.ts')")();
+      const agentStore = (window as unknown as { __synapseAgentStore?: any }).__synapseAgentStore ?? (await new Function("return import('/src/entities/acp-agent/index.ts')")()).agentStore;
       const [c] = agentStore.conversations;
       const { cwd, id } = c;
       await agentStore.close(id);

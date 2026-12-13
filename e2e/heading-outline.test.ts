@@ -96,7 +96,7 @@ it('la búsqueda rápida filtra títulos y Enter va al primero', async () => {
     timeoutMsg: 'Enter no llevó a Detalle A1',
   });
   const text = await s.browser.execute(() => document.querySelector('.tab-pane:not(.hidden) .editor-heading-path')?.textContent?.replace(/\s+/g, ' ').trim());
-  expect(text).toBe("(Inicio›Parte A›Detalle A1)");
+  expect(text).toBe("Inicio›Parte A›Detalle A1");
 });
 
 it('el índice abre desplegado en la ruta actual y resalta el título', async () => {

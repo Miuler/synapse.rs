@@ -1905,3 +1905,7 @@ function loadVaultState(cwd: string): VaultAgentState | null {
 }
 
 export const agentStore = new AgentStore();
+
+if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.VITE_SYNAPSE_E2E === '1')) {
+  (window as unknown as { __synapseAgentStore?: AgentStore }).__synapseAgentStore = agentStore;
+}

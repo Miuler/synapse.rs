@@ -185,6 +185,7 @@
       return line;
     }
     if (!editorView) return -1;
+    if (editorView.scrollDOM.scrollTop <= 0) return -1;
     const block = editorView.lineBlockAtHeight(top - editorView.documentTop);
     const lineNo = editorView.state.doc.lineAt(Math.min(block.from, editorView.state.doc.length)).number - 1;
     let line = -1;
