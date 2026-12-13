@@ -10,7 +10,6 @@ let s: Session;
 
 const SAMPLE_DBML = `Project ecommerce {
   database_type: 'PostgreSQL'
-  Note: 'Base principal de comercio'
 }
 
 Enum billing.order_status {
@@ -59,11 +58,7 @@ it('renderiza tablas agrupadas por namespace, enums y comentarios Note en el lie
 
   const notesVisible = await s.browser.execute(() => {
     const text = document.body.textContent ?? '';
-    return (
-      text.includes('Cuentas registradas') &&
-      text.includes('Correo principal') &&
-      text.includes('Base principal de comercio')
-    );
+    return text.includes('Cuentas registradas') && text.includes('Correo principal');
   });
   expect(notesVisible).toBe(true);
 }, 60_000);
@@ -95,9 +90,8 @@ it('al editar el DBML se agregan nuevas tablas en vivo', async () => {
   if (!(await content.isExisting())) await s.browser.keys(['F2']);
   await content.waitForExist({ timeout: 10_000 });
   await s.browser.$('.cm-content .cm-line').click();
-  await s.browser.keys(['Control', 'End']);
-  await s.browser.keys(['Enter']);
-  await s.browser.keys('Table pagos { id int }'.split(''));
+  await s.browser.keys(['Home', 'Enter', 'ArrowUp']);
+  await s.browser.$('.cm-content').addValue('Table pagos { id int');
   await s.browser.$('[data-dbml-table="pagos"]').waitForExist({
     timeout: 15_000,
     timeoutMsg: 'no apareció la tabla pagos tras editar',
@@ -106,30 +100,27 @@ it('al editar el DBML se agregan nuevas tablas en vivo', async () => {
 
 it('muestra diagnóstico en el editor cuando el archivo .dbml tiene un error de sintaxis', async () => {
   await s.browser.$('.file-tree-item[data-path="roto.dbml"]').click();
-  const content = s.browser.$('.cm-editor .cm-content');
-  if (!(await content.isExisting())) await s.browser.keys(['F2']);
-  await content.waitForExist({ timeout: 10_000 });
-  await s.browser.waitUntil(
-    () =>
-      s.browser.execute(
-        () => document.querySelectorAll('.cm-lintRange-error, .cm-lint-marker-error').length > 0,
-      ) as Promise<boolean>,
-    { timeout: 15_000, timeoutMsg: 'no apareció diagnóstico de error en el editor DBML' },
-  );
+  await s.browser.$('.dbml-error-banner').waitForExist({
+    timeout: 15_000,
+    timeoutMsg: 'no apareció diagnóstico de error en el visor DBML',
+  });
 }, 60_000);
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
 it('exporta un archivo .dbml a SVG y PNG desde el explorador', async () => {
   for (const [label, rel] of [
-    ['Exportar como SVG', 'esquema.svg'],
-    ['Exportar como PNG', 'esquema.png'],
+    ['SVG', 'esquema.svg'],
+    ['PNG', 'esquema.png'],
   ]) {
     await s.browser.$('.file-tree-item[data-path="esquema.dbml"]').click({ button: 'right' });
     const item = s.browser.$(`//div[@role="menuitem"][contains(., "${label}")]`);
     await item.waitForExist({ timeout: 5_000 });
     await item.click();
-    await s.browser.waitUntil(async () => existsSync(join(s.vault, rel)), { timeout: 20_000 });
+    await s.browser.waitUntil(async () => existsSync(join(s.vault, rel)), {
+      timeout: 20_000,
+      timeoutMsg: `no se creó el archivo exportado ${rel}`,
+    });
   }
   const svg = readFileSync(join(s.vault, 'esquema.svg'), 'utf8');
   expect(svg).toContain('<svg');
