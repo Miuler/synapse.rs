@@ -8,6 +8,7 @@
 import { setDefaultTimeout } from 'bun:test';
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { remote, type Browser } from 'webdriverio';
@@ -35,15 +36,29 @@ async function servesSynapse(port: number): Promise<boolean> {
 }
 const NEEDS_VITE = !process.env.E2E_APP;
 const DRIVER = join(process.env.HOME ?? '', '.cargo/bin/tauri-driver');
-// Puertos de tauri-driver y de WebKitWebDriver: E2E_DRIVER_PORT permite correr varios procesos de
-// pruebas a la vez (cada uno con su par, p. ej. 4444/4445, 4446/4447…) sin pisarse.
-const DRIVER_PORT = Number(process.env.E2E_DRIVER_PORT ?? 4444);
-const NATIVE_PORT = DRIVER_PORT + 1;
+// Puertos de tauri-driver y de WebKitWebDriver: si no se fija E2E_DRIVER_PORT, se asigna un par libre
+// dinámicamente para permitir ejecución paralela sin colisiones.
+const EXPLICIT_DRIVER_PORT = process.env.E2E_DRIVER_PORT ? Number(process.env.E2E_DRIVER_PORT) : null;
+
+async function getFreePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const srv = createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      srv.close(() => resolvePort(port));
+    });
+  });
+}
 
 export interface Session {
   browser: Browser;
   vault: string;
   home: string;
+  /** Cambia la ventana actual a una bóveda temporal nueva sin reiniciar la app. */
+  switchVault(files: Record<string, string>): Promise<string>;
   /** Texto reenviado por Vite desde la consola del webview (vacío si Vite ya estaba corriendo). */
   consoleLog(): Promise<string>;
   close(): Promise<void>;
@@ -214,20 +229,22 @@ async function launch(base: string, vault: string, args = ['--vault', vault]): P
     // Los index.md OKF por carpeta ensuciarían las bóvedas de prueba (Git, explorador): solo su prueba los activa
     SYNAPSE_OKF_INDEX: process.env.SYNAPSE_OKF_INDEX ?? '0',
   };
+  const driverPort = EXPLICIT_DRIVER_PORT ?? (await getFreePort());
+  const nativePort = EXPLICIT_DRIVER_PORT ? driverPort + 1 : await getFreePort();
   // Si el puerto sigue tomado por el WebDriver anterior, conectarse a él fallaría a mitad de la prueba
-  await waitForPortFree(DRIVER_PORT, 10_000);
+  await waitForPortFree(driverPort, 10_000);
   // Grupo propio: tauri-driver lanza WebKitWebDriver como hijo, y si tauri-driver muere ese hijo
-  // quedaba huérfano (con el puerto 4445 y la salida del proceso de pruebas abiertos)
-  const driver = spawn(DRIVER, ['--port', String(DRIVER_PORT), '--native-port', String(NATIVE_PORT)], { env, stdio: ['ignore', 'inherit', 'inherit'], detached: true });
+  // quedaba huérfano (con el puerto nativo y la salida del proceso de pruebas abiertos)
+  const driver = spawn(DRIVER, ['--port', String(driverPort), '--native-port', String(nativePort)], { env, stdio: ['ignore', 'inherit', 'inherit'], detached: true });
   children.push(driver);
   // Si el WebDriver se cae, las pruebas que quedan fallan al instante en vez de esperar su timeout
   let dead: string | null = null;
   driver.on('exit', (code) => (dead ??= `el WebDriver terminó (código ${code})`));
-  await waitForPort(DRIVER_PORT, 15_000);
+  await waitForPort(driverPort, 15_000);
 
   const raw = await remote({
     hostname: '127.0.0.1',
-    port: DRIVER_PORT,
+    port: driverPort,
     logLevel: 'warn',
     // WebdriverIO v9+ activa strictSelectors por defecto y falla si `$()` coincide con >1 elemento
     strictSelectors: false,
@@ -241,11 +258,30 @@ async function launch(base: string, vault: string, args = ['--vault', vault]): P
   });
 
   const browser = guardBrowser(raw, () => dead, (why) => (dead ??= why));
+  let currentVault = vault;
+  const extraVaults: string[] = [];
 
   return {
     browser,
-    vault,
+    get vault() {
+      return currentVault;
+    },
     home,
+    async switchVault(nextFiles: Record<string, string>) {
+      const nextVault = mkdtempSync(join(tmpdir(), 'synapse-e2e-vault-'));
+      extraVaults.push(nextVault);
+      for (const [rel, content] of Object.entries(nextFiles)) {
+        const dest = join(nextVault, rel);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, content, 'utf8');
+      }
+      await browser.execute(async (path: string) => {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('set_vault_path', { path });
+      }, nextVault);
+      currentVault = nextVault;
+      return nextVault;
+    },
     async consoleLog() {
       const f = Bun.file(viteLog);
       return (await f.exists()) ? await f.text() : '';
@@ -256,13 +292,14 @@ async function launch(base: string, vault: string, args = ['--vault', vault]): P
       try {
         process.kill(-driver.pid!, 'SIGTERM');
       } catch {}
-      await waitForPortFree(DRIVER_PORT, 10_000).catch(() => {});
+      await waitForPortFree(driverPort, 10_000).catch(() => {});
       // Si la sesión se cortó, la app puede quedar abierta: cerrar la de esta bóveda de prueba
       spawnSync('pkill', ['-f', `synapsers ${args.join(' ')}`]);
       // El log de Vite de este archivo termina aquí; el siguiente abre el suyo
       await viteOut?.end();
       viteOut = null;
       rmSync(base, { recursive: true, force: true });
+      for (const v of extraVaults) rmSync(v, { recursive: true, force: true });
     },
   };
 }
