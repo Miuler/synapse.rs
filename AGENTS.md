@@ -213,6 +213,19 @@ Si falla porque la pantalla `:100` no existe, ábrela **en segundo plano** y rei
 bun run test:e2e:embedded:x11
 ```
 
+En **entornos virtuales/headless (VM o contenedor sin `Xephyr`)**, ejecutar con `xvfb-run` desactivando el renderizado DMA-BUF/compositing de WebKitGTK (requiere `tauri-driver` y `webkit2gtk-driver` / `WebKitWebDriver`):
+
+```bash
+# Limpiar procesos previos si el puerto 4444 quedó ocupado
+pkill -x tauri-driver || true; pkill -x WebKitWebDriver || true
+
+# Ejecutar un archivo E2E concreto
+WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 GDK_BACKEND=x11 xvfb-run -a bun test --timeout 60000 e2e/<archivo>.test.ts
+
+# O la suite completa
+WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 bun run test:e2e:hiden
+```
+
 <!-- braid:agents:start v8 -->
 ## braid workflow
 
