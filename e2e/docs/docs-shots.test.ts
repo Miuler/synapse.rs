@@ -172,9 +172,9 @@ it('captura: arquitectura como código', async () => {
   await s.browser.pause(1500);
   await shot('docs_adr_enlaces_y_transclusion');
 
-  await open('modelo-datos.dbml');
-  await s.browser.waitUntil(() => s.browser.execute(() => !!document.querySelector('.tab-pane:not(.hidden) .preview-pane svg, .tab-pane:not(.hidden) svg')) as Promise<boolean>, { timeout: 30_000 });
-  await s.browser.pause(800);
+  await s.browser.$('.file-tree-item[data-path="modelo-datos.dbml"]').click();
+  await s.browser.$('.tab-pane:not(.hidden) .svelte-flow').waitForExist({ timeout: 30_000 });
+  await s.browser.pause(1000);
   await shot('docs_dbml_esquema');
 
   await open('markdown-enriquecido.md');

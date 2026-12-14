@@ -333,6 +333,23 @@ dialog#lb::backdrop{background:rgba(4,4,10,.92);backdrop-filter:blur(6px)}
         <h3>{{Decisions connected to the diagram}}</h3>
         <p>{{ADRs are Markdown notes with properties and hierarchical tags. Link to exact sections with <code>[[adr#Decision]]</code> and reuse them with transclusion <code>![[adr#Decision]]</code>.}}</p>
       </div>
+    </div>
+
+    <div class="split rev reveal">
+      <figure class="frame"><img src="%BASE%docs_dbml_esquema.png" alt="{{Interactive DBML schema diagram}}" loading="lazy"><figcaption>{{DBML: interactive entity-relationship schema}}</figcaption></figure>
+      <div>
+        <h3>{{Database schemas as code (DBML)}}</h3>
+        <p>{{Visualize tables, columns, enums and foreign keys on an interactive canvas directly from <code>.dbml</code> files, with live syntax diagnostics and SVG/PNG export.}}</p>
+      </div>
+    </div>
+
+    <div class="split reveal">
+      <div>
+        <h3>{{Rich Markdown: callouts and merged-cell tables}}</h3>
+        <p>{{Highlight key context with native <code>[!NOTE]</code>, <code>[!TIP]</code> and <code>[!WARNING]</code> callouts, and build complex matrices with horizontal (<code>||</code>) and vertical (<code>^</code>) merged cells.}}</p>
+      </div>
+      <figure class="frame"><img src="%BASE%docs_markdown_tablas_y_callouts.png" alt="{{Markdown note with callouts and merged-cell tables}}" loading="lazy"><figcaption>{{Markdown: native callouts and merged-cell tables}}</figcaption></figure>
+    </div>
       <figure class="frame"><img src="%BASE%docs_adr_enlaces_y_transclusion.png" alt="{{ADR with properties, links and transclusion}}" loading="lazy"><figcaption>{{ADR-0002 reuses the decision from ADR-0001}}</figcaption></figure>
     </div>
   </div>

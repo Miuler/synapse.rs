@@ -87,6 +87,10 @@ Todo viene integrado de serie, sin instalar plugins para trabajar con documentac
   - **Word (`.docx`, `.docm`, `.dotx`):** Visor nativo de solo lectura con páginas, tablas, imágenes, encabezados y zoom proporcional de página completa (`50 %–300 %`) con «Ajustar al ancho».
   - **Hojas de cálculo (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xls`, `.xlsb`, `.ods`):** Visor virtualizado ultrarrápido que pinta solo las filas/columnas visibles y carga libros grandes por tramos, con estilos, celdas combinadas, barra de fórmulas, vista de fórmulas (`Ctrl+\``), pestañas de hojas y zoom proporcional.
 
+![Markdown con callouts y tablas con celdas unidas en Synapse.rs](docs/docs_markdown_tablas_y_callouts.png)
+
+![Diagrama DBML interactivo en Synapse.rs](docs/docs_dbml_esquema.png)
+
 ![Visor nativo de Word en Synapse.rs](docs/docs_word_visor.png)
 
 ![Visor virtualizado de hojas de cálculo Excel/ODS en Synapse.rs](docs/docs_excel_visor.png)
