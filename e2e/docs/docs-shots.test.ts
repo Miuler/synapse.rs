@@ -67,6 +67,59 @@ Publicamos **eventos de dominio** en un broker. Cada consumidor decide qué hace
 Relacionado: [[adr-0001-monolito-modular#Decisión]] · diagrama: [[secuencia-pedido.mmd]]
 `;
 
+const DBML = `Table clientes {
+  id uuid [pk]
+  nombre varchar [not null]
+  email varchar [unique, not null]
+  creado_en timestamp
+}
+
+Table pedidos {
+  id uuid [pk]
+  cliente_id uuid [not null]
+  estado varchar [not null]
+  total decimal(10,2)
+  creado_en timestamp
+}
+
+Table productos {
+  id uuid [pk]
+  sku varchar [unique, not null]
+  nombre varchar [not null]
+  precio decimal(10,2)
+}
+
+Table items_pedido {
+  pedido_id uuid [not null]
+  producto_id uuid [not null]
+  cantidad int [not null]
+}
+
+Ref: pedidos.cliente_id > clientes.id
+Ref: items_pedido.pedido_id > pedidos.id
+Ref: items_pedido.producto_id > productos.id
+`;
+
+const MARKDOWN_RICH = `# Guía de Diseño · Tienda Online
+
+> [!NOTE] Arquitectura viva
+> Las tablas Markdown soportan **celdas unidas** (\`||\` horizontal y \`^\` vertical) y los diagramas **DBML** se renderizan de forma nativa.
+
+> [!TIP] Buenas prácticas
+> Mantén los acuerdos de nivel de servicio (SLA) junto al código para auditar cambios en cada commit.
+
+> [!WARNING] Consistencia eventual
+> El envío de notificaciones es asíncrono; el correo puede tardar unos segundos tras confirmar el pedido.
+
+## Matriz de Servicios y SLA
+
+| Capa || Servicio | Latencia p95 | Disponibilidad |
+| --- | --- | --- | --- | --- |
+| Backend | API de Pedidos || < 45 ms | 99.95 % |
+| ^ | Broker de Eventos | Kafka | < 15 ms | 99.99 % |
+| Datos | Base Principal | PostgreSQL | < 10 ms | 99.99 % |
+`;
+
 const ADR1 = `---
 tags: [arquitectura/adr]
 estado: reemplazado
@@ -81,6 +134,8 @@ beforeAll(async () => {
   s = await startApp({
     'sistema.d2': D2,
     'secuencia-pedido.mmd': MERMAID,
+    'modelo-datos.dbml': DBML,
+    'markdown-enriquecido.md': MARKDOWN_RICH,
     'adr/adr-0002-eventos.md': ADR,
     'adr/adr-0001-monolito-modular.md': ADR1,
     'README.md': '# Arquitectura de la tienda\n\nTodo es código: diagramas D2/Mermaid y decisiones en ADR.\n',
@@ -116,6 +171,16 @@ it('captura: arquitectura como código', async () => {
   await open('adr/adr-0002-eventos.md');
   await s.browser.pause(1500);
   await shot('docs_adr_enlaces_y_transclusion');
+
+  await open('modelo-datos.dbml');
+  await s.browser.waitUntil(() => s.browser.execute(() => !!document.querySelector('.tab-pane:not(.hidden) .preview-pane svg, .tab-pane:not(.hidden) svg')) as Promise<boolean>, { timeout: 30_000 });
+  await s.browser.pause(800);
+  await shot('docs_dbml_esquema');
+
+  await open('markdown-enriquecido.md');
+  await s.browser.waitUntil(() => s.browser.execute(() => !!document.querySelector('.tab-pane:not(.hidden) .markdown-body table td[colspan], .tab-pane:not(.hidden) .markdown-body table th[colspan]')) as Promise<boolean>, { timeout: 15_000 });
+  await s.browser.pause(800);
+  await shot('docs_markdown_tablas_y_callouts');
   expect(true).toBe(true);
 }, 180_000);
 

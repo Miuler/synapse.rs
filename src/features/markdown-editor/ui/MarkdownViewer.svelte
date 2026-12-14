@@ -24,6 +24,7 @@
   import { wikilinkAutocomplete } from '../lib/wikilink-autocomplete';
   import { imagePasteExtension } from '../lib/image-paste';
   import { taskToggleExtension } from '../lib/task-toggle';
+  import { calloutLiveExtension } from '../lib/callout-extension';
   import MarkdownReadingView from './MarkdownReadingView.svelte';
   import { useWallpaper } from '@entities/settings';
   import { recordSpan } from '@shared/lib/perf-probe';
@@ -553,6 +554,7 @@
     youtubeLivePreviewField,
     tableRawField,
     tableLivePreviewField,
+    calloutLiveExtension,
     wikilinkLivePreviewField,
     ctrlClickLinkExtension,
   ];

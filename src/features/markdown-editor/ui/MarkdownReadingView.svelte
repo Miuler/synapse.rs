@@ -2,6 +2,8 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { Marked } from 'marked';
   import { tableSpanExtension, tableCellAttrs, type SpanTableCell } from '@shared/lib/markdown-tables';
+  import { calloutMarkedExtension } from '@shared/lib/markdown-callouts';
+  import '@shared/lib/markdown-callouts/callouts.css';
   import { decorateFolderIndex, isGeneratedFolderIndex } from '../lib/folder-index-actions';
   import { taskAwareCopy } from '@shared/lib/rich-copy';
   import { Search, ChevronUp, ChevronDown, X } from 'lucide-svelte';
@@ -467,6 +469,7 @@
   const marked = new Marked();
 
   marked.use(tableSpanExtension());
+  marked.use(calloutMarkedExtension());
 
   marked.use({
     renderer: {

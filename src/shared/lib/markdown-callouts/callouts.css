@@ -1,0 +1,70 @@
+.callout {
+  --callout-color: 68, 138, 255;
+  margin: 1em 0;
+  border-radius: 6px;
+  border-left: 4px solid rgb(var(--callout-color));
+  background-color: rgba(var(--callout-color), 0.08);
+  overflow: hidden;
+}
+
+.callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 0.95em;
+  line-height: 1.4;
+  color: rgb(var(--callout-color));
+  user-select: none;
+}
+
+details.callout > summary.callout-title {
+  cursor: pointer;
+  list-style: none;
+}
+
+details.callout > summary.callout-title::-webkit-details-marker {
+  display: none;
+}
+
+.callout-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: rgb(var(--callout-color));
+}
+
+.callout-title-inner {
+  flex: 1;
+  min-width: 0;
+}
+
+.callout-fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: rgb(var(--callout-color));
+  transition: transform 0.15s ease;
+  transform: rotate(-90deg);
+}
+
+details.callout[open] > summary.callout-title .callout-fold,
+.callout.is-open .callout-fold {
+  transform: rotate(0deg);
+}
+
+.callout-content {
+  padding: 0 14px 10px 14px;
+  color: var(--text-primary, inherit);
+}
+
+.callout-content > :first-child {
+  margin-top: 0;
+}
+
+.callout-content > :last-child {
+  margin-bottom: 0;
+}
