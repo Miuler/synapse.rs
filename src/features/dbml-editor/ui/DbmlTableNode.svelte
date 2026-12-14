@@ -17,6 +17,7 @@
   class:is-compact={isCompact}
   data-dbml-table={table.id}
   style:--table-accent={nodeData.accentColor}
+  ondblclick={() => nodeData.onToggleExpand?.(table.id)}
 >
   <!-- Handles de respaldo a nivel de tabla -->
   <Handle type="target" position={Position.Left} id="tgt:__table__" class="dbml-table-fallback-handle" />

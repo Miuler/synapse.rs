@@ -348,6 +348,8 @@ export function buildDbmlGraph(
           accentColor: child.table.header_color ?? grp.color,
           showNotes,
           detailLevel,
+          isExpanded: expandedTableIds?.has(child.table.id) ?? false,
+          onToggleExpand,
           highlighted: highlightedTableId === child.table.id,
         } satisfies DbmlTableNodeData,
       });

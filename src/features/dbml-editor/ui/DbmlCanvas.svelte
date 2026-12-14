@@ -216,6 +216,7 @@
 <div
   class="dbml-canvas-root"
   class:laser-active={isLaserMode}
+  oncontextmenu={(e) => e.preventDefault()}
   style:--laser-cursor={LASER_CURSOR}
   onpointerdowncapture={handleLaserPointerDownCapture}
   onpointermove={handleLaserPointerMove}
