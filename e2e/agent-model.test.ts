@@ -30,8 +30,10 @@ afterAll(() => s?.close());
 const chip = () => s.browser.execute(() => document.querySelector('.acp-model-chip')?.textContent?.trim() ?? '') as Promise<string>;
 const heads = () => s.browser.execute(() => [...document.querySelectorAll('.acp-opts-head')].map((e) => e.textContent)) as Promise<string[]>;
 const open = async () => {
-  await s.browser.$('.acp-opts-btn').click();
-  await s.browser.$('.acp-opts-menu').waitForExist({ timeout: 5_000 });
+  if (!(await s.browser.$('.acp-opts-menu').isExisting())) {
+    await s.browser.$('.acp-opts-btn').click();
+    await s.browser.$('.acp-opts-menu').waitForExist({ timeout: 5_000 });
+  }
 };
 const choose = (label: string) =>
   s.browser.execute((l) => ([...document.querySelectorAll('.acp-opts-menu button')].find((b) => b.textContent?.trim() === l) as HTMLElement).click(), label);
@@ -41,7 +43,8 @@ const waitChip = (want: string) =>
 it('muestra modelo y esfuerzo, y el esfuerzo depende del modelo', async () => {
   await waitChip('Modelo uno');
   await open();
-  expect(await heads()).toEqual(['Modelo', 'Esfuerzo', 'Modo']);
+  expect(await heads()).toEqual(['Modelo', 'Modo']);
+  await choose('Modelo uno');
   await choose('high');
   await waitChip('Modelo uno · high');
   await open();
@@ -55,6 +58,7 @@ it('muestra modelo y esfuerzo, y el esfuerzo depende del modelo', async () => {
 
 it('una conversación nueva usa el modelo y el esfuerzo recordados', async () => {
   await open();
+  await choose('Modelo uno');
   await choose('low');
   await waitChip('Modelo uno · low');
   await s.browser.$('button[aria-label="Nueva conversación"]').click();

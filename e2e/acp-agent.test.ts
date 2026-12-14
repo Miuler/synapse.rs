@@ -1344,7 +1344,9 @@ it('con un agente que bifurca su sesión, la pregunta aparte muestra el historia
   const remembered = () =>
     s.browser.execute(() => [localStorage.getItem('synapse.agent.model.bifurca'), localStorage.getItem('synapse.agent.effort.bifurca')]);
   const before = await remembered();
-  await choose('high');
+  await s.browser.$('.acp-side .acp-opts-btn').click();
+  await s.browser.$('.acp-side .acp-opts-menu').$('button=Modelo uno').click();
+  await s.browser.$('.acp-side .acp-opts-menu').$('button=high').click();
   await s.browser.waitUntil(async () => (await chip()).includes('high'), { timeout: 5_000, timeoutMsg: 'no cambió el esfuerzo' });
   expect(await remembered()).toEqual(before);
   const mainChip = async () =>
