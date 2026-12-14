@@ -84,6 +84,7 @@ exports[`Compatibilidad con el API oficial de Obsidian exportaciones del módulo
     "iterateCacheRefs",
     "iterateRefs",
     "livePreviewState",
+    "loadPixi",
     "loadPrism",
     "parseFrontMatterAliases",
     "parseFrontMatterStringArray",
@@ -100,6 +101,6 @@ exports[`Compatibilidad con el API oficial de Obsidian exportaciones del módulo
     "stripHeading",
     "stripHeadingForLink",
   ],
-  "total": 159,
+  "total": 160,
 }
 `;
