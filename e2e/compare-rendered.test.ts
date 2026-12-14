@@ -1,7 +1,7 @@
 // Diff de píxeles entre archivos que se pueden convertir en imagen aunque sean de tipos distintos
 // (imagen contra Excalidraw), dos Mermaid y dos draw.io (con un draw.io falso local que exporta un
 // SVG distinto según el XML).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';

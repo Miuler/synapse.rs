@@ -1,6 +1,6 @@
 // Búsqueda de Vim (`/`) en el editor de código: el texto escrito en el cuadro debe verse (color
 // distinto del fondo) en tema claro y oscuro.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

@@ -1,6 +1,6 @@
 // Pestaña vacía: el fondo por defecto (según el tema) va en el binario y el WebView lo puede
 // decodificar (WebKitGTK no siempre trae AVIF, por eso es WebP).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

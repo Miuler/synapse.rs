@@ -10,6 +10,7 @@
   import { ContextMenu } from 'bits-ui';
   import { gitDialogState, gitApi, repoOf, repoLabel, parseGitStatusInfo, GitStatusBadge, type NormalizedGitStatus, type GitCommitFileItem } from '@entities/git';
   import { FolderIcon } from '@shared/ui/icons';
+  import { openPrompt } from '@shared/ui/prompt-dialog';
   import { FileIcon, isImageFile, isPdfFile, isDrawingFile, isDrawioPngFile, isDiagramFile, isOfficeFile, isSupportedFile } from '@entities/file-type';
   import { medianRowPitch } from '../lib/row-pitch';
   import { buildGitTree, buildDeletedTree, childrenAt, mergeDeleted, collectFolderPaths, foldersWithUnstaged, sortSiblings, type GitTreeNode } from '../lib/git-tree';
@@ -1279,7 +1280,7 @@
     const target = fromKeyboard
       ? (lastFocusedPath ?? selectedPaths[0] ?? null)
       : (contextMenuNode?.relativePath ?? lastFocusedPath ?? selectedPaths[0] ?? null);
-    if (!target) return '';
+    if (!target || /^(empty|diff|diff-staged|git|compare):/.test(target)) return '';
     return isFolderPath(target) ? target : parentDir(target);
   }
 
@@ -1425,8 +1426,10 @@
     const isKbd = typeof fromKeyboard === 'boolean' ? fromKeyboard : false;
     const destDir = getTargetDirectory(isKbd);
 
-    const folderName = window.prompt(
-      destDir ? t('explorer.prompts.createSubfolder', { dir: destDir }) : t('explorer.prompts.createFolder')
+    const folderName = (
+      await openPrompt(
+        destDir ? t('explorer.prompts.createSubfolder', { dir: destDir }) : t('explorer.prompts.createFolder'),
+      )
     )?.trim();
     if (!folderName) return;
 
@@ -1543,7 +1546,7 @@
   async function handleMoveTo() {
     const paths = getSelectedRelativePaths();
     if (paths.length === 0) return;
-    const answer = window.prompt(t('explorer.prompts.moveTo'), getTargetDirectory(false));
+    const answer = await openPrompt(t('explorer.prompts.moveTo'), getTargetDirectory(false));
     if (answer === null) return;
     await moveToDirectory(paths, answer.trim().replace(/^\/+|\/+$/g, ''));
   }
@@ -1889,7 +1892,7 @@
     const isFolder = node.isFolder;
     const oldName = node.name;
     const promptLabel = isFolder ? t('explorer.prompts.renameFolder') : t('explorer.prompts.renameFile');
-    const newName = window.prompt(promptLabel, oldName)?.trim();
+    const newName = (await openPrompt(promptLabel, oldName))?.trim();
     if (!newName || newName === oldName) return;
 
     try {

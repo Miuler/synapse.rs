@@ -4,7 +4,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 // Un Azure DevOps de mentira: solo «Actualizar» puede pedirle algo

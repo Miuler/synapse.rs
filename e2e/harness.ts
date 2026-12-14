@@ -10,7 +10,7 @@
 //
 // Requisitos (solo desarrollo): `cargo install tauri-driver --locked`, `WebKitWebDriver`
 // (paquete webkitgtk) y `cargo build` en src-tauri (binario en modo dev, que carga Vite).
-import { setDefaultTimeout } from 'bun:test';
+import { expect } from 'vitest';
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
 import { createServer } from 'node:net';
@@ -18,10 +18,18 @@ import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { remote, type Browser } from 'webdriverio';
 
-// Las acciones sobre la app real tardan más que el límite por defecto de bun test (5 s)
-setDefaultTimeout(60_000);
+// Matcher de compatibilidad con bun:test usado en varias pruebas e2e
+expect.extend({
+  toStartWith(received: unknown, expected: string) {
+    const pass = typeof received === 'string' && received.startsWith(expected);
+    return {
+      pass,
+      message: () => `expected ${JSON.stringify(received)} ${pass ? 'not ' : ''}to start with ${JSON.stringify(expected)}`,
+    };
+  },
+});
 
-const ROOT = resolve(import.meta.dir, '..');
+const ROOT = resolve(import.meta.dirname, '..');
 // E2E_APP permite usar otro binario, p. ej. el de producción (target/release/synapsers), que ya
 // trae el front incluido y no necesita Vite.
 // Las e2e usan el mismo binario de desarrollo (`target/debug`, el de `cargo build` o `tauri dev`), que carga
@@ -557,7 +565,6 @@ function registerExitCleanup(): void {
       } catch {}
       ownVite = null;
     }
-    printFinalReport();
   };
   process.on('exit', cleanupOnExit);
   process.on('SIGINT', () => {
@@ -665,71 +672,6 @@ function makeBorrowedSession(s: SharedSession, base: string, vault: string, owns
   };
 }
 
-const TOTAL_TEST_FILES = readdirSync(import.meta.dir).filter((f) => f.endsWith('.test.ts')).length;
-const SUITE_START_MS = Date.now();
-let completedFiles = 0;
-const fileStats: { name: string; ms: number; reused: boolean }[] = [];
-
-function callerTestFile(): string {
-  const stack = new Error().stack ?? '';
-  const match = stack.match(/e2e\/([^\s/:)]+\.test\.ts)/);
-  return match?.[1] ?? `sesión-${completedFiles + 1}`;
-}
-
-function fmtDuration(ms: number): string {
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  const rem = Math.round(s % 60);
-  return `${m}m${rem.toString().padStart(2, '0')}s`;
-}
-
-function trackProgress(session: Session, reused: boolean): Session {
-  const fileStartMs = Date.now();
-  const name = callerTestFile();
-  const origClose = session.close;
-  session.close = async () => {
-    try {
-      await origClose();
-    } finally {
-      completedFiles++;
-      const fileMs = Date.now() - fileStartMs;
-      fileStats.push({ name, ms: fileMs, reused });
-      const elapsedMs = Date.now() - SUITE_START_MS;
-      const avgMs = elapsedMs / completedFiles;
-      const remaining = Math.max(0, TOTAL_TEST_FILES - completedFiles);
-      const eta = remaining > 0 ? ` | ETA ~${fmtDuration(avgMs * remaining)}` : '';
-      const mode = reused ? 'reusada' : 'nueva';
-      console.error(
-        `[e2e ${completedFiles}/${TOTAL_TEST_FILES} archivos] ${name}: ${fmtDuration(fileMs)} | transcurrido ${fmtDuration(elapsedMs)}${eta} (${mode})`,
-      );
-    }
-  };
-  return session;
-}
-
-function printFinalReport(): void {
-  if (fileStats.length === 0) return;
-  const totalMs = Date.now() - SUITE_START_MS;
-  const reusedCount = fileStats.filter((s) => s.reused).length;
-  const newCount = fileStats.length - reusedCount;
-  const sumMs = fileStats.reduce((acc, s) => acc + s.ms, 0);
-  const avgMs = sumMs / fileStats.length;
-  const sorted = [...fileStats].sort((a, b) => b.ms - a.ms);
-  const fastest = sorted[sorted.length - 1];
-  const slowest = sorted.slice(0, 5);
-
-  console.error('\n--- Resumen E2E ---');
-  console.error(`Archivos ejecutados : ${fileStats.length}/${TOTAL_TEST_FILES}`);
-  console.error(`Sesiones            : ${reusedCount} reusadas, ${newCount} nuevas`);
-  console.error(`Tiempo total        : ${fmtDuration(totalMs)} (promedio ${fmtDuration(avgMs)}/archivo, más rápido ${fastest.name} ${fmtDuration(fastest.ms)})`);
-  console.error('Más lentos          :');
-  for (const s of slowest) {
-    console.error(`  - ${s.name}: ${fmtDuration(s.ms)} (${s.reused ? 'reusada' : 'nueva'})`);
-  }
-  console.error('-------------------\n');
-}
-
 async function launchOrReuse(
   base: string,
   vault: string,
@@ -748,9 +690,8 @@ async function launchOrReuse(
     let currentVault = vault;
     const extraDirs: string[] = [];
 
-    return trackProgress(
-      {
-        browser: raw.browser,
+    return {
+      browser: raw.browser,
       get vault() {
         return currentVault;
       },
@@ -770,13 +711,11 @@ async function launchOrReuse(
         const f = Bun.file(viteLogPath);
         return (await f.exists()) ? await f.text() : '';
       },
-        async close() {
-          await raw.closeRaw();
-          for (const d of extraDirs) rmSync(d, { recursive: true, force: true });
-        },
+      async close() {
+        await raw.closeRaw();
+        for (const d of extraDirs) rmSync(d, { recursive: true, force: true });
       },
-      false,
-    );
+    };
   }
 
   if (shared) {
@@ -799,7 +738,7 @@ async function launchOrReuse(
         await ensureVite(viteLog);
         await resetAndNavigate(shared.raw.browser, vault);
         flushPendingDirs(shared);
-        return trackProgress(makeBorrowedSession(shared, base, vault, ownsBase), true);
+        return makeBorrowedSession(shared, base, vault, ownsBase);
       } catch {
         await closeShared();
       }
@@ -812,7 +751,7 @@ async function launchOrReuse(
   mkdirSync(join(idleVault, '.synapse'), { recursive: true });
   const raw = await launchRaw(sharedBase, args, true);
   shared = { raw, idleVault, pendingCleanupDirs: [] };
-  return trackProgress(makeBorrowedSession(shared, base, vault, ownsBase), false);
+  return makeBorrowedSession(shared, base, vault, ownsBase);
 }
 
 /**

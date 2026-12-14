@@ -8,7 +8,7 @@
 // Junta tres fuentes en una línea de tiempo por tramos de 500 ms: CPU por proceso (de /proc),
 // bloqueos del hilo de JS del webview (`__synapseLagLog`) y llamadas IPC (`__synapseIpcLog`). Al
 // final lista los hilos que más CPU usaron, para saber qué parte del backend o del webview trabaja.
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
 import { startAppOnVault, type Session } from '../harness';
 

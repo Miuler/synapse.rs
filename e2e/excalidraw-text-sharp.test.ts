@@ -1,6 +1,6 @@
 // Excalidraw: con zoom, el cuadro de edición de texto no se amplía con `scale()` (WebKitGTK lo
 // rasteriza a escala 1 y se ve borroso), sino con su tamaño de letra real, en el mismo sitio.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

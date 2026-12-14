@@ -1,6 +1,6 @@
 // El cursor del editor de código (D2/Mermaid) debe verse en tema oscuro: su color no puede ser
 // el negro por defecto de CodeMirror sobre el fondo oscuro.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;

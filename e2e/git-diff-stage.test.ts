@@ -1,6 +1,6 @@
 // «Diff» de una imagen compara lo local con el stage (como `git diff`), no con HEAD; y si todos los
 // cambios ya están en stage, avisa y ofrece abrir «Diff --staged».
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

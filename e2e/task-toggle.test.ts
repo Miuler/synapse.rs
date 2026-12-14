@@ -1,6 +1,6 @@
 // Ctrl+Enter (atajo `toggle_task`) marca y desmarca la tarea de la línea del cursor en el editor de
 // Markdown, también con Vim en modo normal e inserción (sin crear una línea nueva).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;

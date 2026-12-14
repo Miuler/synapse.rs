@@ -1,6 +1,6 @@
 // Explorador: «Copiar» deja los archivos en el portapapeles del sistema (como un explorador de
 // archivos) y «Pegar» trae lo copiado fuera de la instancia (otra instancia, el gestor de archivos…).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

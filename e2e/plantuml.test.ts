@@ -1,6 +1,6 @@
 // Archivos .puml: se renderizan en el servidor PlantUML configurado (aquí uno falso local), los errores
 // marcan la línea en el editor, el SVG recibido se limpia de scripts y se pueden exportar.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decode } from 'plantuml-encoder';

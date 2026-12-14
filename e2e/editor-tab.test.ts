@@ -1,5 +1,5 @@
 // Tab inserta 4 espacios sin perder el foco, en los editores de código y Markdown, y respeta los modos de Vim.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;

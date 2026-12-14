@@ -1,5 +1,6 @@
 <script lang="ts">
   import { listenNativeDrop } from '@shared/lib/native-drop';
+  import { openPrompt } from '@shared/ui/prompt-dialog';
   import {debug, info, warn, error} from '@tauri-apps/plugin-log';
   import {onMount, tick, untrack} from "svelte";
   import {Ribbon} from "@widgets/ribbon";
@@ -600,14 +601,16 @@
 
   // Botones del índice de una carpeta (index.md): crear un archivo o una subcarpeta en ella
   $effect(() => {
-    const onAction = (e: Event) => {
+    const onAction = async (e: Event) => {
       const d = (e as CustomEvent<FolderIndexAction>).detail;
       if (!d) return;
       if (d.action === 'new-file') {
         void createNewVaultItem(folderIndexTab(focusedTabPath()) ?? undefined, d.kind, d.folder);
         return;
       }
-      const name = window.prompt(d.folder ? t('workspace.newSubfolderPrompt', { folder: d.folder }) : t('workspace.newFolderPrompt'))?.trim();
+      const name = (
+        await openPrompt(d.folder ? t('workspace.newSubfolderPrompt', { folder: d.folder }) : t('workspace.newFolderPrompt'))
+      )?.trim();
       if (!name) return;
       if (/[\\/]/.test(name) || name === '.' || name === '..') {
         showWorkspaceToast(t('workspace.invalidFolderName'));
@@ -3993,8 +3996,8 @@
       {
         id: "cmd-set-plantuml-server",
         category: "settings",
-        action: () => {
-          const server = window.prompt(t('palette.plantumlPrompt'), appSettings.settings.plantumlServer)?.trim();
+        action: async () => {
+          const server = (await openPrompt(t('palette.plantumlPrompt'), appSettings.settings.plantumlServer))?.trim();
           if (!server) return;
           if (/^https?:\/\//i.test(server)) appSettings.setPlantumlServer(server);
           else window.alert(t('palette.plantumlInvalid'));

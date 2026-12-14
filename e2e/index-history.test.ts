@@ -1,5 +1,5 @@
 // Un enlace de un index.md abre el destino en su pestaña: Atrás vuelve al índice.
-import { afterAll, beforeAll, it } from 'bun:test';
+import { afterAll, beforeAll, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Key } from 'webdriverio';

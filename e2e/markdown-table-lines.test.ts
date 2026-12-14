@@ -1,6 +1,6 @@
 // Tablas en el editor de Markdown: las líneas se decoran (no se reemplazan), así que la numeración
 // queda alineada con el texto de debajo y el cursor entra en la tabla fila por fila.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 const DOC = ['# Contratos', '', '| API | CUD |', '|---|---|', '| [[core.yaml]] | x |', '| otra | y |', '', 'debajo 1', 'debajo 2', ''].join('\n');

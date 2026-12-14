@@ -1,7 +1,7 @@
 // Rama local por detrás de su remota (tras un `git fetch`): el badge muestra ↓N, el diálogo de ramas
 // la actualiza con «Actualizar desde origin/main» (fast-forward) y el menú del Git Log ofrece
 // «Avanzar «main» hasta aquí» en un commit posterior; el menú sale junto al puntero.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

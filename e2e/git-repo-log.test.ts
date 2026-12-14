@@ -1,6 +1,6 @@
 // Git Log de todas las ramas (paleta de comandos): grafo con dos carriles, etiquetas de ramas y
 // tags, filtro por rama y texto, detalles del commit y diff de un archivo cambiado.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,6 +1,6 @@
 // Historial de Git: «Diff entre versiones» cambia las acciones por casillas, deja elegir exactamente
 // dos commits y abre el diff entre esas dos versiones del archivo (de la más antigua a la más nueva).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

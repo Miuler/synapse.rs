@@ -1,6 +1,6 @@
 // El botón del láser (diagramas e imágenes): el punto es redondo (no lo estira la regla del «100%») y toma el color del
 // tema (`--laser`), igual que el trazo.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

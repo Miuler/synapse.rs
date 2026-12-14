@@ -1,6 +1,6 @@
 // Visor de diagramas (Mermaid): la rueda hace zoom con el cursor como ancla y, con cualquier zoom,
 // arrastrar mueve el diagrama exactamente lo mismo que el mouse.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

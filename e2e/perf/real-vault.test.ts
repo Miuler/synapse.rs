@@ -5,7 +5,7 @@
 // Mide la apertura (tiempo hasta ver el explorador e IPC), la memoria real de los procesos de la
 // app (RSS de la app y del proceso web de WebKit) y la latencia del Quick Open. No crea, edita ni
 // borra notas.
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
 import { startAppOnVault, type Session } from '../harness';
 

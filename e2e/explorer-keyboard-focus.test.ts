@@ -1,6 +1,6 @@
 // Con el teclado: Alt+2 abre y cierra el agente; el atajo del explorador lo muestra con el foco en el árbol, las flechas mueven la
 // selección y Enter abre el archivo. Vale para «ubicar» (Ctrl+Alt+1) y para mostrarlo (Alt+1).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

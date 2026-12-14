@@ -4,7 +4,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 const GOOD = "SELECT [System.Id] FROM WorkItems WHERE [System.WorkItemType] = 'Bug'";
@@ -64,7 +64,7 @@ beforeAll(async () => {
     name: 'Asistente falso',
     source: 'custom',
     installed: true,
-    launch: { command: process.execPath, args: [join(import.meta.dir, 'fixtures/fake-config-agent.ts')] },
+    launch: { command: process.execPath, args: [join(import.meta.dirname, 'fixtures/fake-config-agent.ts')] },
   };
   writeFileSync(join(config, 'agents.json'), JSON.stringify([agent]));
   await s.browser.$('.file-tree-item[data-path="nota.md"]').waitForExist({ timeout: 30_000 });

@@ -1,12 +1,12 @@
 // Panel del agente: se registra un agente ACP personalizado (uno falso) desde Ajustes y se conversa con él:
 // nota activa y `@` como adjuntos, comandos `/`, modos, MCP de Synapse inyectado, plan, diff y permisos.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { startApp, type Session } from './harness';
 
 let s: Session;
-const FAKE_AGENT = join(import.meta.dir, 'fixtures/fake-acp-agent.ts');
+const FAKE_AGENT = join(import.meta.dirname, 'fixtures/fake-acp-agent.ts');
 
 beforeAll(async () => {
   s = await startApp({

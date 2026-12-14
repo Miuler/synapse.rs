@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- macOS Dialogs & Folder Creation: replaced all `window.prompt()` calls (not supported in macOS WKWebView) with a cross-platform `PromptDialog` (`@shared/ui/prompt-dialog`) for creating folders, renaming, moving items, and setting the PlantUML server, and prevented `getTargetDirectory` from using virtual tab paths (e.g., `empty:`) as the parent folder.
 - Markdown Editor: keep the editable note title input visible when entering edit mode at the top of a note (`scrollTop === 0`) instead of immediately replacing it with the heading breadcrumb before scrolling.
 - Vault Explorer: fixed **Copy Synapse path** failing with a `ReferenceError` due to referencing `vaultName` instead of `vaultFolderName`.
 - Build (Linux): set `AWS_LC_SYS_USE_SYSTEM=0` in `src-tauri/.cargo/config.toml` to prevent `aws-lc-sys` from linking dynamically against a system-installed `/usr/lib/aws-lc/libcrypto.so` (which collided with OpenSSL under `mold`), and updated `keyring` features for v4.2.0.

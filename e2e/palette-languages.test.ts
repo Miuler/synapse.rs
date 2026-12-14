@@ -1,5 +1,5 @@
 // Paleta de comandos: se encuentran también en inglés.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

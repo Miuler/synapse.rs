@@ -1,6 +1,6 @@
 // Visor de diff: las vistas ya calculadas («2 Paneles», «Diferencias», texto) quedan en memoria al
 // cambiar de modo. Pestañas: «Duplicar pestaña» abre otra pestaña igual en el mismo panel.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

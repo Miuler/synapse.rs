@@ -1,7 +1,7 @@
 // Carga de imágenes de la bóveda en el webview: protocolo de assets de Tauri frente a data URL en
 // base64 por IPC. Usa rutas con emojis, espacios, '@' y acentos, que son las que motivaron el uso
 // de data URL.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { deflateSync } from 'zlib';

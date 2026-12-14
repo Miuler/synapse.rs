@@ -1,7 +1,7 @@
 // Un tablero se crea desde el explorador (o la paleta), se abre en su editor y guarda sus cambios.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

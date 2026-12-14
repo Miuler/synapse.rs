@@ -1,6 +1,6 @@
 // Al cambiar de pestaña y volver, el editor conserva el cursor y recupera el foco; y si el archivo
 // cambia en disco, el contenido nuevo se aplica sin mandar el cursor al inicio.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';

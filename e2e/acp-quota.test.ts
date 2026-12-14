@@ -1,6 +1,6 @@
 // Cuota de la cuenta en el chat del agente: se pregunta a `agy` (uno falso en el PATH) o la adjunta el
 // agente a la conversación, y se ve junto al contexto y en `/usage`.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -33,7 +33,7 @@ beforeAll(async () => {
   writeFileSync(
     join(bin, 'agy'),
     `#!/bin/sh
-if [ "$1" = acp ]; then exec '${process.execPath}' '${join(import.meta.dir, 'fixtures/fake-acp-agent.ts')}'; fi
+if [ "$1" = acp ]; then exec '${process.execPath}' '${join(import.meta.dirname, 'fixtures/fake-acp-agent.ts')}'; fi
 echo "$*" >> '${calls}'
 sleep 1
 cat '${join(bin, 'usage.json')}'

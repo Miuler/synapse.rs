@@ -1,6 +1,6 @@
 // Los diálogos de commit, historial y ramas de Git abren grandes, se agrandan arrastrando un borde
 // y recuerdan el tamaño al volver a abrirlos.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

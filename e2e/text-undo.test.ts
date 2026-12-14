@@ -1,11 +1,11 @@
 // Ctrl+Z, Ctrl+Shift+Z y Ctrl+Y deshacen y rehacen en los cuadros de texto (<input> y <textarea>),
 // incluida la entrada del agente, manteniendo sincronizado el estado reactivo de Svelte.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';
 
 let s: Session;
-const FAKE_AGENT = join(import.meta.dir, 'fixtures/fake-acp-agent.ts');
+const FAKE_AGENT = join(import.meta.dirname, 'fixtures/fake-acp-agent.ts');
 
 beforeAll(async () => {
   s = await startApp({ 'nota.md': '# Nota\n', 'flujo.mmd': 'graph TD\n  A --> B\n' });

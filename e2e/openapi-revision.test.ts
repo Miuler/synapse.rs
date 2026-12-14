@@ -1,6 +1,6 @@
 // «Ver archivo» de una versión de un OpenAPI en el historial de Git: se ve con Scalar, como en Lectura,
 // y el botón Raw muestra el YAML.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

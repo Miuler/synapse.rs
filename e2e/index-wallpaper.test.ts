@@ -1,6 +1,6 @@
 // Los index.md llevan el fondo de la pestaña vacía como marca de agua; un tema ajusta cuánto se
 // difumina y las demás notas no lo llevan.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session } from './harness';
 

@@ -1,6 +1,6 @@
 // `$ref` en YAML: Ctrl+Enter o Ctrl+clic abren el archivo referido y saltan a la clave del puntero `#/...`;
 // los punteros internos saltan dentro del mismo archivo; una referencia rota avisa.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 const MAIN = [

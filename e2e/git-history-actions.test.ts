@@ -1,5 +1,5 @@
 // En el Git Log: squash desde un commit (sin tocar lo sin confirmar), deshacerlo, revert y reset.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

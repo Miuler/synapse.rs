@@ -1,7 +1,7 @@
 // Archivos .dbml: lienzo interactivo ER con Svelte Flow + dbml-rs (tablas arrastrables,
 // agrupación por namespace/TableGroup, comentarios Note, persistencia de layout, edición en vivo,
 // diagnósticos de sintaxis y exportación a SVG/PNG).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';

@@ -1,5 +1,5 @@
 // Modelo y esfuerzo anunciados en `configOptions` (Claude): se eligen en el menú y se recuerdan.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';
 
@@ -13,7 +13,7 @@ beforeAll(async () => {
   await s.browser.$('input[placeholder="Identificador (mi-agente)"]').setValue('falso');
   await s.browser.$('input[placeholder="Nombre"]').setValue('Agente falso');
   await s.browser.$('input[placeholder="Comando (ruta o nombre en el PATH)"]').setValue(process.execPath);
-  await s.browser.$('input[placeholder="Argumentos separados por espacios"]').setValue(`${join(import.meta.dir, 'fixtures/fake-acp-agent.ts')} --config`);
+  await s.browser.$('input[placeholder="Argumentos separados por espacios"]').setValue(`${join(import.meta.dirname, 'fixtures/fake-acp-agent.ts')} --config`);
   await s.browser.$('.agent-form button[type="submit"]').click();
   await s.browser.waitUntil(() => s.browser.execute(() => [...document.querySelectorAll('.agent-row .row-label')].some((e) => e.textContent?.includes('Agente falso'))), { timeout: 5_000 });
   await s.browser.keys('Escape');

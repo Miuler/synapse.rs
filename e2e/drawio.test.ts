@@ -1,7 +1,7 @@
 // Diagramas draw.io: los .drawio se abren en el editor embebido y al guardar se escribe el XML; los
 // .drawio.png se ven como imagen y se editan desde el menú contextual o el visor, reescribiendo el PNG.
 // Se usa un draw.io falso local que habla el protocolo embed (init/load/save/export) y guarda solo.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';

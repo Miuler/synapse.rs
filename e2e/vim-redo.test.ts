@@ -1,5 +1,5 @@
 // En el editor de D2 con Vim, `u` deshace y Ctrl+R rehace (no recarga el archivo).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;

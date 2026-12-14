@@ -1,5 +1,5 @@
 // Alt+E alterna entre lectura y edición (igual que F2): una pulsación entra a edición y otra vuelve a lectura.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session, paneReady } from './harness';
 

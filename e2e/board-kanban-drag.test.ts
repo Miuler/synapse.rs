@@ -1,7 +1,7 @@
 // En el Kanban, una tarjeta se arrastra a otra columna (cambia su estado) o se mueve con el teclado.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 const board = `---

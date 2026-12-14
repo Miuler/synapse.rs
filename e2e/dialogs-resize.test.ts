@@ -1,6 +1,6 @@
 // Todos los diálogos unificados con @shared/ui/dialog-resize se redimensionan arrastrando
 // bordes/esquinas y recuerdan su tamaño al volver a abrirlos.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session } from './harness';
 

@@ -1,5 +1,5 @@
 // «Comparar archivos» con dos imágenes: lado a lado y diferencias píxel por píxel.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';

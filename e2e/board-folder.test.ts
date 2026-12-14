@@ -2,7 +2,7 @@
 // cambios se escriben en el archivo que toca y lo que cambia por fuera se vuelve a leer.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 const board = `---

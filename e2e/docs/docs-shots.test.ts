@@ -1,11 +1,11 @@
 // Genera las capturas de docs/ (arquitectura como código y agentes). No es una prueba de regresión:
 // solo corre con E2E_SHOTS=/ruta (p. ej. E2E_SHOTS=docs bun test e2e/docs-shots.test.ts).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { startApp, paneReady, type Session } from '../harness';
 
 const SHOTS = process.env.E2E_SHOTS;
-const FAKE = join(import.meta.dir, '../fixtures/docs-acp-agent.ts');
+const FAKE = join(import.meta.dirname, '../fixtures/docs-acp-agent.ts');
 let s: Session;
 
 const D2 = `direction: down

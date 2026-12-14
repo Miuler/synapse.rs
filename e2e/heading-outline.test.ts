@@ -1,6 +1,6 @@
 // Clic en el título de la nota: índice de títulos contraído (solo primer nivel), expandir/contraer
 // todo e ir a un subtítulo.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

@@ -2,7 +2,7 @@
 // tenía y sin que un guardado pendiente vuelva a escribir la tabla encima.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 const board = `---

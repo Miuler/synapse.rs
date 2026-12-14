@@ -1,7 +1,7 @@
 // Explorador: arrastrar archivos desde otra aplicación los copia, y arrastrar los propios los mueve.
 // El gesto es real (una ventana GTK como origen y xdotool como ratón): WebKitGTK oculta los datos a la
 // página y un evento simulado no lo reproduciría. Necesita X11 (Xephyr o xvfb), xdotool y PyGObject.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

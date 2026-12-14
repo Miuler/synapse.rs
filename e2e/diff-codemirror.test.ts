@@ -1,6 +1,6 @@
 // Mejoras del visor de diff de CodeMirror: navegación entre bloques, búsqueda (Ctrl+F),
 // controles de revertir y edición en el árbol de trabajo con guardado a disco.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

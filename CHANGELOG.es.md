@@ -37,6 +37,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Diálogos en macOS y creación de carpetas: reemplazadas todas las llamadas a `window.prompt()` (no soportado en WKWebView de macOS) por un `PromptDialog` multiplataforma (`@shared/ui/prompt-dialog`) para crear carpetas, renombrar, mover elementos y configurar el servidor PlantUML, además de evitar que `getTargetDirectory` tome rutas virtuales de pestaña (como `empty:`) como carpeta destino.
 - Editor Markdown: mantener visible y editable el título de la nota al entrar en modo edición al inicio del documento (`scrollTop === 0`) en lugar de reemplazarlo de inmediato por el breadcrumb de encabezados antes de hacer scroll.
 - Explorador de bóveda: corregido el error en **Copiar ruta Synapse** que fallaba con `ReferenceError` al referenciar `vaultName` en lugar de `vaultFolderName`.
 - Compilación (Linux): configurado `AWS_LC_SYS_USE_SYSTEM=0` en `src-tauri/.cargo/config.toml` para evitar que `aws-lc-sys` enlace dinámicamente contra `/usr/lib/aws-lc/libcrypto.so` del sistema (que colisionaba con OpenSSL usando `mold`), y actualizadas las features de `keyring` para v4.2.0.

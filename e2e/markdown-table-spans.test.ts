@@ -1,5 +1,5 @@
 // Tablas Markdown con celdas combinadas: colspan (||, |||) y rowspan (^) en Modo Lectura y Editor Visual.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 const DOC = [

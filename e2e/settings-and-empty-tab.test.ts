@@ -1,6 +1,6 @@
 // La pestaña vacía trae el buscador de Ctrl+O con el foco puesto, y el botón de
 // configuración abre un panel que, entre otras cosas, guarda atajos en shortcuts.jsonc.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Key } from 'webdriverio';

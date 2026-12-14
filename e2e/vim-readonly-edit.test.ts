@@ -1,6 +1,6 @@
 // En un visor CodeMirror en Lectura con modo Vim, los comandos de inserción (i, a, o, cw, visual c…)
 // pasan automáticamente a modo Edición y dejan el cursor en modo inserción de Vim.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;
@@ -46,7 +46,7 @@ it('navegación y comandos no-inserción mantienen el archivo en Lectura', async
   await ensureReading();
   await s.browser.$('.tab-pane:not(.hidden) .cm-content .cm-line').click();
   expect(await modeText()).toContain('Lectura');
-  expect(await hasNormalCursor()).toBe(true);
+  await s.browser.waitUntil(hasNormalCursor, { timeout: 5_000, timeoutMsg: 'no apareció el cursor normal de Vim' });
 
   const before = await lines();
   // Movimiento, búsqueda en línea (`fa`) y borrado (`x`) no deben sacar de Lectura ni modificar el texto

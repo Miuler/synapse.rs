@@ -1,6 +1,6 @@
 // Historial de Git de un archivo con el grafo de ramas: dos ramas crean el mismo archivo por su
 // cuenta y se fusionan; el commit de la otra rama sale en su propia columna y marcado.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

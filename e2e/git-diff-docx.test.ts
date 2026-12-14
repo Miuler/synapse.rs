@@ -1,5 +1,5 @@
 // Diff de un documento de Word: cambios de texto, tablas e imágenes, y las dos versiones lado a lado.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,5 +1,5 @@
 // Menú contextual de la pestaña: renombrar (lo hace el breadcrumb de esa pestaña) y copiar rutas.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';

@@ -2,7 +2,7 @@
 // quita, y al eliminar el tablero se pregunta si su carpeta se elimina también.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 const TASK = '# Tarea protegida\n\n- status: todo\n';

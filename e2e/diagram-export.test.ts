@@ -1,6 +1,6 @@
 // Exportar diagramas desde el menú contextual del explorador: Excalidraw, Mermaid y D2 a PNG y SVG,
 // junto al archivo original.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';

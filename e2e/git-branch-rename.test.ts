@@ -1,5 +1,5 @@
 // Renombrar ramas locales desde el diálogo de ramas (edición en línea) y desde el menú contextual del Git Log.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

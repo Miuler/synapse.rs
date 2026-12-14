@@ -1,6 +1,6 @@
 // Copiar desde el modo lectura una lista de tareas: las casillas llegan como ☐ / ✅ (los correos y
 // Teams quitan los <input>), con la negrita y la lista, en HTML y en texto plano.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;

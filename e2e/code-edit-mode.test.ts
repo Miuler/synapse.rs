@@ -1,5 +1,5 @@
 // Archivos de código (xml, json, …): Lectura no deja escribir pero sí buscar (Ctrl+F); Edición deja escribir.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

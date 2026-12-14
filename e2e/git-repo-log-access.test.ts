@@ -1,6 +1,6 @@
 // Vault que es un único repositorio: «Git Log…» en el clic derecho del espacio vacío del explorador,
 // del nombre del vault y del badge de la rama.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

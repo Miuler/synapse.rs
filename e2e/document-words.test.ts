@@ -1,6 +1,6 @@
 // Autocompletado con las palabras del documento en el editor de D2: un nombre definido en el
 // archivo aparece como sugerencia aunque el lenguaje no lo conozca.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;

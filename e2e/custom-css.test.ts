@@ -1,6 +1,6 @@
 // Temas y fragmentos CSS de la bóveda: se eligen en Configuración, se aplican sin reiniciar y quedan
 // guardados en .synapse/appearance.json.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';

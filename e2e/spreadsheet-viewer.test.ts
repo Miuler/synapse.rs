@@ -1,7 +1,7 @@
 // Visor de hojas de cálculo: un .xlsx se abre en una pestaña (no en la app del sistema) con sus
 // valores, la negrita y el relleno, la celda combinada, la fórmula en la barra y en «Fórmulas», una
 // fórmula sin resultado guardado, y las pestañas de hojas (la oculta solo al pedirla).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

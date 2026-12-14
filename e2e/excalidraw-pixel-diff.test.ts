@@ -1,6 +1,6 @@
 // Diff de píxeles de un dibujo de Excalidraw: las dos versiones (disco y git) se exportan a imagen
 // con el mismo marco y se resaltan los píxeles distintos.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

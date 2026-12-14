@@ -1,5 +1,5 @@
 // Al abrir un resultado de la búsqueda global, el buscador del editor queda cargado con el término.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session, paneReady } from './harness';
 

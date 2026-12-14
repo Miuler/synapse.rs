@@ -1,7 +1,7 @@
 // Render de diagramas al editar: no se encola un render por tecla, Ctrl+Enter fuerza el redibujado y
 // la barra de estado muestra el render en curso y lo que tardó. El D2 usa TALA, que es lento.
 // Con E2E_D2=/ruta/diagrama.d2 se prueba con un diagrama propio en vez del generado.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { startApp, type Session, paneReady } from './harness';
 

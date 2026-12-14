@@ -1,6 +1,6 @@
 // Shift+F6 en el editor de código de D2: selecciona la palabra bajo el cursor y sus coincidencias
 // exactas, y lo que se escribe las cambia todas (como renombrar en JetBrains).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 const DOC = 'server -> db\nservers: x\nclient -> server\n';

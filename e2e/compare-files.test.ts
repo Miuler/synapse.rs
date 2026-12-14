@@ -1,5 +1,5 @@
 // «Comparar archivos» del explorador: solo aparece con dos archivos seleccionados y abre su diff.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

@@ -1,5 +1,5 @@
 // Indicadores de diff de Git en el gutter de CodeMirror (líneas añadidas y modificadas respecto a HEAD).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

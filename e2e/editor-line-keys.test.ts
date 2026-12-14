@@ -1,6 +1,6 @@
 // Atajos del editor de código: F2 alterna vista previa y edición, Ctrl+E/Ctrl+Y desplazan la
 // pantalla una línea y Ctrl+D duplica la línea, con y sin Vim.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 const DOC = Array.from({ length: 200 }, (_, i) => `nodo${i} -> nodo${i + 1}`).join('\n') + '\n';

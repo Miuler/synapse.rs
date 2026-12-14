@@ -1,5 +1,5 @@
 // Plegado por títulos en la vista de lectura y en el editor de Markdown.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

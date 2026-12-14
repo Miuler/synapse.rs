@@ -1,6 +1,6 @@
 // Plegado entre llaves en el editor de código de D2: el margen ofrece plegar el bloque y al
 // hacerlo sus líneas se ocultan tras el marcador.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session, paneReady } from './harness';
 
 let s: Session;

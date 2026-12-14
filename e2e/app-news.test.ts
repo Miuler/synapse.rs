@@ -1,6 +1,6 @@
 // Novedades: el comando de la paleta abre el CHANGELOG empaquetado en una pestaña en memoria
 // (no es un archivo del vault), y Ajustes tiene la sección de actualizaciones.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

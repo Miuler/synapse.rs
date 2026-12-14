@@ -1,7 +1,7 @@
 // Sin Git que funcione (aquí: config.jsonc apunta a un git que no existe), al abrir una bóveda que es
 // un repositorio se ofrece elegir el ejecutable; Ajustes → Git muestra el estado y permite volver
 // al del sistema, que queda guardado en config.jsonc.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

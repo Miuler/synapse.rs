@@ -1,6 +1,6 @@
 // Merge desde el Git Log: menú del commit, lista de conflictos, editor de tres paneles, confirmar,
 // deshacer y cancelar.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,5 +1,5 @@
 // Ctrl+←/→ cambian de pestaña fuera de los campos de texto; al escribir, la tecla es del editor.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session, paneReady } from './harness';
 

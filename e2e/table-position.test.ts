@@ -1,5 +1,5 @@
 // Al cambiar de modo en medio de una tabla larga se conserva la fila visible, no el principio de la tabla.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { paneReady, startApp, type Session } from './harness';
 
 const table = (name: string) =>

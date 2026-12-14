@@ -1,6 +1,6 @@
 // Al pasar de lectura a edición, el cursor queda en la primera línea que se veía en lectura,
 // y al volver a lectura se conserva la parte del documento que se veía al editar.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

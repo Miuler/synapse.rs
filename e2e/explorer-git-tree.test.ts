@@ -1,6 +1,6 @@
 // Explorador con Git: expandir/contraer todo (con y sin filtro), archivos borrados tachados y el
 // filtro de Git mostrando todo lo que entraría en un commit, aunque no sea un tipo de archivo soportado.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

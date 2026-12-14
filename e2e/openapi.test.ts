@@ -1,5 +1,5 @@
 // Archivos OpenAPI: en Lectura se ven con Scalar; en Edición, el YAML en el editor de código.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

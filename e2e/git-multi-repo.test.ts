@@ -1,6 +1,6 @@
 // Varios repositorios Git en una bóveda: la rama junto a la carpeta-repositorio, el estado de sus
 // archivos, el diálogo de ramas de ese repositorio y un commit que va a ese repositorio y no a la raíz.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

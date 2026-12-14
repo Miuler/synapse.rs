@@ -1,6 +1,6 @@
 // La pestaña vacía lista los 3 últimos archivos abiertos (sección plegable, que se recuerda) y su
 // botón de crear ofrece los tipos de archivo.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session } from './harness';
 

@@ -1,6 +1,6 @@
 // Al volver a lectura se conserva la posición aunque la nota tarde en pintarse (muchos enlaces e
 // imágenes), y no se vuelve al destino de una navegación anterior.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { paneReady, startApp, type Session } from './harness';
 
 const links = Array.from({ length: 150 }, (_, i) => `Ver [[otra-${i}]] y ![[falta-${i}.png]].`).join('\n\n');

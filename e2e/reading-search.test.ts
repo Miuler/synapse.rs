@@ -1,5 +1,5 @@
 // La búsqueda del modo lectura no debe bloquear al escribir en una nota grande, y navega por las coincidencias.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

@@ -1,7 +1,7 @@
 // Rendimiento real del IPC de Tauri en el webview: cuánto tarda el front en recibir y parsear
 // las dos listas de la bóveda (explorador y fachada de Obsidian) con una bóveda grande.
 // No necesita plugins: llama a los comandos desde la página y mide con performance.now().
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from '../harness';
 
 const NOTES = 6000;

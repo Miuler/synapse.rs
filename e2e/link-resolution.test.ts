@@ -1,7 +1,7 @@
 // Regla única de enlaces: tal cual, el único con ese nombre, o (si hay varios) una lista para
 // elegir: Enter solo abre, Ctrl+Enter abre y fija el enlace en la nota. Una imagen incrustada
 // ambigua avisa en lugar de mostrar una cualquiera.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startApp, type Session, paneReady } from './harness';

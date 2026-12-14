@@ -2,7 +2,7 @@
 // y los atributos que se leen (título, etiqueta accesible, marcador) en cada vista.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 // La cabecera de la tabla es parte del formato del archivo: no se ve en ninguna vista salvo «Raw»

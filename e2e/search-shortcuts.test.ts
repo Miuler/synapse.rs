@@ -1,6 +1,6 @@
 // Ctrl+Shift+F abre la búsqueda global con una nota abierta, y Ctrl+R abre reemplazar en un editor.
 // Las propiedades de la nota muestran las listas en línea.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session, paneReady } from './harness';
 

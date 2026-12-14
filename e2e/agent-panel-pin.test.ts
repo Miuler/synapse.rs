@@ -1,6 +1,6 @@
 // Panel del agente fijado (ocupa su espacio a la derecha) o suelto (flota sobre el editor y se
 // oculta al hacer clic fuera o con Esc), como el explorador. La elección se recuerda por bóveda.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

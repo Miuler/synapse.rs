@@ -1,6 +1,6 @@
 // Diffs visuales de dibujos y diagramas: comparar dos Excalidraw o dos Mermaid (2 Paneles, Texto y
 // Diferencias píxel por píxel) y el diff de Git de un Mermaid con modo Diferencias.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,6 +1,6 @@
 // En una bóveda con Git, «Diff» del menú con dos archivos seleccionados los compara entre sí
 // (antes hacía el diff de Git de uno solo y mostraba «Sin diferencias»).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

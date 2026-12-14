@@ -1,6 +1,6 @@
 // Capturas de los visores integrados (Word, Excel, PDF y OpenAPI) para docs/.
 // Uso: E2E_SHOTS=docs bun test e2e/docs-office-shots.test.ts
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -127,7 +127,7 @@ paths:
 beforeAll(async () => {
   base = mkdtempSync(join(tmpdir(), 'synapse-e2e-docs-office-'));
   mkdirSync(join(base, '.synapse'), { recursive: true });
-  copyFileSync(join(import.meta.dir, '../fixtures/informe.docx'), join(base, 'informe.docx'));
+  copyFileSync(join(import.meta.dirname, '../fixtures/informe.docx'), join(base, 'informe.docx'));
   writeFileSync(join(base, 'presupuesto.xlsx'), buildXlsx());
   writeFileSync(join(base, 'guia-arquitectura.pdf'), buildPdf());
   writeFileSync(join(base, 'openapi.yaml'), OPENAPI);

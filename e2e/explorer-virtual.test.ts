@@ -1,6 +1,6 @@
 // Explorador virtualizado: con muchas notas en una carpeta solo se pintan las filas visibles, y el
 // desplazamiento, «ubicar archivo» y contraer la carpeta siguen funcionando.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 const TOTAL = 400;

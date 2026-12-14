@@ -1,5 +1,5 @@
 // Ctrl++, Ctrl+-, Ctrl+0 y Ctrl+rueda cambian el tamaño del texto del editor y de la lectura.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Key } from 'webdriverio';
 import { startApp, type Session } from './harness';
 

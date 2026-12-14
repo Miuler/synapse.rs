@@ -1,7 +1,7 @@
 // Comandos IPC que el front llama al abrir una bóveda grande, con su duración real.
 // En modo dev, invokeTauri (shared/api/tauri-client.ts) anota cada llamada y su duración en
 // window.__synapseIpcLog.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from '../harness';
 
 const NOTES = 6000;

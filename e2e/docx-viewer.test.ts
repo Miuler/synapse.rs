@@ -1,6 +1,6 @@
 // Visor de Word: un .docx se abre en una pestaña (no en la aplicación del sistema) con su texto,
 // la negrita y la tabla, y con el botón «Abrir en la aplicación». El .doc antiguo no se abre aquí.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ beforeAll(async () => {
   mkdirSync(join(base, '.synapse'), { recursive: true });
   writeFileSync(join(base, 'nota.md'), '# Nota\n');
   // Generado con LibreOffice desde HTML (negrita, párrafo y una tabla de 2×2)
-  copyFileSync(join(import.meta.dir, 'fixtures/informe.docx'), join(base, 'informe.docx'));
+  copyFileSync(join(import.meta.dirname, 'fixtures/informe.docx'), join(base, 'informe.docx'));
   s = await startAppOnVault(base);
   await s.browser.$('.file-tree-item[data-path="informe.docx"]').waitForExist({ timeout: 30_000 });
 }, 120_000);

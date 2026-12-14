@@ -1,6 +1,6 @@
 // Historial de Git de un archivo que se renombró: «Ver archivo» de un commit anterior al renombre
 // muestra su contenido (antes decía «El archivo no existía en la revisión»).
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

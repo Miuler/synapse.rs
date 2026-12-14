@@ -1,6 +1,6 @@
 // Flujos que dependen de la lista de la bóveda (store de la entidad vault-item): explorador,
 // Quick Open, pestañas, título editable y creación de notas.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { startApp, type Session } from './harness';

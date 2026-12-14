@@ -1,6 +1,6 @@
 // Explorador fijado (ocupa su espacio) o suelto (flota sobre el editor sin desplazarlo, y se oculta
 // al abrir un archivo, con Esc o al hacer clic fuera). La elección se recuerda.
-import { afterAll, beforeAll, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
 let s: Session;

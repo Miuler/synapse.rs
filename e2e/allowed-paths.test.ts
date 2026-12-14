@@ -1,5 +1,5 @@
 // La interfaz solo accede a la bóveda y a los archivos elegidos; lo demás del disco queda fuera.
-import { afterAll, expect, it } from 'bun:test';
+import { afterAll, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
