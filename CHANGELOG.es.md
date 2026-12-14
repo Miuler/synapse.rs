@@ -9,6 +9,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+## [1.0.0-beta.14] - 2026-12-14
+
 ### Añadido
 
 - Centro de notificaciones y errores en la barra de estado (`@shared/lib/notifications` y `StatusBar`): añadido un icono de campana con contador de no leídos/errores en la barra de estado que abre un popover con el historial de errores y notificaciones (con hora, origen, detalle seleccionable, copiar, descartar y limpiar todo), conectado a eventos `app://notification` del backend para errores de entrega entre instancias y turnos de agente en segundo plano.
@@ -1338,6 +1340,7 @@ No requieren instalación de dependencias pesadas; simplemente descarga y ejecut
 > [!NOTE]
 > Esta es una versión **Alpha**. Si encuentras algún comportamiento inesperado o tienes sugerencias, eres bienvenido a abrir un issue en el repositorio.
 
+[1.0.0-beta.14]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.14
 [1.0.0-beta.13]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.13
 [1.0.0-beta.12]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.12
 [1.0.0-beta.11]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.11

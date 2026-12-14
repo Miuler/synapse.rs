@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.14] - 2026-12-14
+
 ### Added
 
 - Status Bar Notification Center (`@shared/lib/notifications` & `StatusBar`): added a bell icon with an unread/error badge in the status bar that opens a popover with current and past notifications/errors (with timestamps, source, selectable details, copy, dismiss, and clear all), wired to backend `app://notification` events for inter-instance peer delivery and background agent errors so silent failures are surfaced.
@@ -1338,6 +1340,7 @@ No heavy dependencies need to be installed; just download and run:
 > [!NOTE]
 > This is an **Alpha** version. If you find any unexpected behavior or have suggestions, you are welcome to open an issue in the repository.
 
+[1.0.0-beta.14]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.14
 [1.0.0-beta.13]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.13
 [1.0.0-beta.12]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.12
 [1.0.0-beta.11]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.11
