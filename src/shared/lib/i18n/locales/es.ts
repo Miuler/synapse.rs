@@ -1195,6 +1195,7 @@ export const es: TranslationSchema = {
       mermaidSample: 'graph TD\n  A[Inicio] --> B[Fin]\n',
       d2Sample: 'x -> y: conexión\n',
       pumlSample: '@startuml\nAlice -> Bob: Hola\n@enduml\n',
+      dbmlSample: 'Table usuarios {\n  id integer [pk]\n  nombre varchar\n}\n',
     },
     prompts: {
       createSubfolder: 'Crear subcarpeta en "{dir}":',
@@ -1284,6 +1285,7 @@ export const es: TranslationSchema = {
       newMermaid: 'Nuevo diagrama Mermaid (.mmd)',
       newD2: 'Nuevo diagrama D2 (.d2)',
       newPlantuml: 'Nuevo diagrama PlantUML (.puml)',
+      newDbml: 'Nuevo esquema DBML (.dbml)',
       newExcalidraw: 'Nuevo dibujo Excalidraw (.excalidraw)',
       newObsidianExcalidraw: 'Nuevo dibujo Excalidraw Obsidian (.excalidraw.md)',
       copyMultiple: 'Copiar ({count} elementos)',

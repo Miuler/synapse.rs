@@ -1194,6 +1194,7 @@ export const en = {
       mermaidSample: 'graph TD\n  A[Start] --> B[End]\n',
       d2Sample: 'x -> y: connection\n',
       pumlSample: '@startuml\nAlice -> Bob: Hello\n@enduml\n',
+      dbmlSample: 'Table users {\n  id integer [pk]\n  name varchar\n}\n',
     },
     prompts: {
       createSubfolder: 'Create subfolder in "{dir}":',
@@ -1283,6 +1284,7 @@ export const en = {
       newMermaid: 'New Mermaid diagram (.mmd)',
       newD2: 'New D2 diagram (.d2)',
       newPlantuml: 'New PlantUML diagram (.puml)',
+      newDbml: 'New DBML schema (.dbml)',
       newExcalidraw: 'New Excalidraw drawing (.excalidraw)',
       newObsidianExcalidraw: 'New Obsidian Excalidraw drawing (.excalidraw.md)',
       copyMultiple: 'Copy ({count} items)',

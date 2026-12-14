@@ -67,4 +67,16 @@ export function registerVimFolding(): void {
     });
     Vim.mapCommand(keys, 'action', action, {}, { context: 'normal' });
   }
+  const regCtrl = Vim.getRegisterController?.() as {
+    pushText?: (registerName: string, operator: string, text: string, linewise?: boolean) => void;
+  } | undefined;
+  if (regCtrl?.pushText) {
+    const origPushText = regCtrl.pushText.bind(regCtrl);
+    regCtrl.pushText = (registerName, operator, text, linewise) => {
+      origPushText(registerName, operator, text, linewise);
+      if (operator === 'yank' && text) {
+        navigator.clipboard?.writeText(text).catch(() => {});
+      }
+    };
+  }
 }

@@ -1047,7 +1047,7 @@
                       aria-checked={m.id === conv.currentModel}
                       class:selected={m.id === conv.currentModel}
                       onclick={() => {
-                        optsOpen = false;
+                        if (!conv.session?.efforts.length) optsOpen = false;
                         conv.setModel(m.id);
                       }}>{m.name || m.id}</button
                     >

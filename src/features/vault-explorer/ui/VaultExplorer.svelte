@@ -1292,7 +1292,7 @@
 
   async function handleNewNote(
     fromKeyboard: boolean | unknown = false,
-    fileType: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'excalidraw' | 'obsidian-excalidraw' | 'board' = 'markdown'
+    fileType: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'dbml' | 'excalidraw' | 'obsidian-excalidraw' | 'board' = 'markdown'
   ) {
     if (isCreatingNote) return;
     isCreatingNote = true;
@@ -1317,6 +1317,10 @@
         extension = 'puml';
         baseTitle = t('explorer.newDefaults.diagram');
         initialContent = t('explorer.newDefaults.pumlSample');
+      } else if (fileType === 'dbml') {
+        extension = 'dbml';
+        baseTitle = t('explorer.newDefaults.diagram');
+        initialContent = t('explorer.newDefaults.dbmlSample');
       } else if (fileType === 'excalidraw') {
         extension = 'excalidraw';
         baseTitle = t('explorer.newDefaults.drawing');
@@ -2793,6 +2797,14 @@
         >
           <FileCode class="context-menu-item-icon" />
           <span>{t('explorer.menu.newPlantuml')}</span>
+        </ContextMenu.Item>
+
+        <ContextMenu.Item
+          class="context-menu-item"
+          onSelect={() => handleNewNote(false, 'dbml')}
+        >
+          <FileCode class="context-menu-item-icon" />
+          <span>{t('explorer.menu.newDbml')}</span>
         </ContextMenu.Item>
 
         <ContextMenu.Item
