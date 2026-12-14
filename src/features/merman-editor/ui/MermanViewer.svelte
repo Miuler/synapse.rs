@@ -11,6 +11,7 @@
     readOnly?: boolean;
     showEditor?: boolean;
     vimMode?: boolean;
+    softWrap?: boolean;
     /** Pestaña activa: al volver a ella, el editor recupera el foco y su cursor. */
     isActive?: boolean;
     onChange?: (content: string) => void;
@@ -23,6 +24,7 @@
     readOnly = false,
     showEditor = false,
     vimMode = false,
+    softWrap = true,
     isActive = false,
     onChange,
     onSelectionChange,
@@ -96,6 +98,7 @@
   {readOnly}
   {showEditor}
   {vimMode}
+  {softWrap}
   {isActive}
   loadingMessage={t('diagramViewer.loadingMerman')}
   {onChange}

@@ -54,6 +54,7 @@
     content: string;
     readOnly?: boolean;
     vimMode?: boolean;
+    softWrap?: boolean;
     /** Pestaña activa: al volver a ella, el editor recupera el foco (y su cursor). */
     isActive?: boolean;
     /** Ctrl+Enter: acción del editor (en los diagramas, redibujar ya). */
@@ -82,6 +83,7 @@
     content = '',
     readOnly = false,
     vimMode = false,
+    softWrap = true,
     isActive = false,
     onRun,
     mode = 'markdown',
@@ -102,6 +104,7 @@
   let editorView: EditorView | null = null;
   let isInternalUpdate = false;
   const vimCompartment = new Compartment();
+  const softWrapCompartment = new Compartment();
   const lintCompartment = new Compartment();
   // Lectura/Edición cambia sin volver a crear el editor. En lectura se usa `readOnly` y no
   // `editable`: el editor sigue recibiendo el foco, con cursor, selección y Ctrl+F para buscar.
@@ -429,6 +432,7 @@
       doc: content,
       extensions: [
         vimCompartment.of(vimMode ? vim() : []),
+        softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
         lintCompartment.of([linterExtension, lintGutter()]),
         // En el body: dentro del editor los contenedores de la vista recortan o tapan los tooltips
         tooltips({ parent: document.body }),
@@ -513,6 +517,15 @@
     if (editorView) {
       editorView.dispatch({
         effects: vimCompartment.reconfigure(isVim ? vim() : []),
+      });
+    }
+  });
+
+  $effect(() => {
+    const wrap = softWrap;
+    if (editorView) {
+      editorView.dispatch({
+        effects: softWrapCompartment.reconfigure(wrap ? EditorView.lineWrapping : []),
       });
     }
   });

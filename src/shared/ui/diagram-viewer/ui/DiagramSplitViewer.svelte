@@ -22,6 +22,7 @@
     readOnly?: boolean;
     showEditor?: boolean;
     vimMode?: boolean;
+    softWrap?: boolean;
     /** Pestaña activa: al volver a ella, el editor recupera el foco y su cursor. */
     isActive?: boolean;
     /** Ctrl+Enter en el editor: fuerza el redibujado del diagrama. */
@@ -44,6 +45,7 @@
     readOnly = false,
     showEditor = false,
     vimMode = false,
+    softWrap = true,
     isActive = false,
     onRun,
     loadingMessage,
@@ -287,6 +289,7 @@
           {content}
           {readOnly}
           {vimMode}
+          {softWrap}
           {isActive}
           {onRun}
           {mode}

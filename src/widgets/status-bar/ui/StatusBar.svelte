@@ -23,6 +23,7 @@
     Info,
     Trash2,
     X,
+    WrapText,
   } from 'lucide-svelte';
   import { ThemeToggle } from '@features/theme-toggle';
   import { type MarkdownViewMode } from '@entities/vault-item';
@@ -45,6 +46,8 @@
     hasSelection?: boolean;
     syncStatus?: 'synced' | 'saving' | 'error';
     isVimMode?: boolean;
+    showSoftWrap?: boolean;
+    isSoftWrap?: boolean;
     encoding?: string;
     isMarkdownFile?: boolean;
     markdownViewMode?: MarkdownViewMode;
@@ -53,6 +56,7 @@
     onToggleMcp?: () => void;
     onCopyMcpUrl?: () => void;
     onToggleVim?: () => void;
+    onToggleSoftWrap?: () => void;
     onToggleMarkdownView?: () => void;
     onChangeMarkdownView?: (newMode: MarkdownViewMode) => void;
     onOpenCommandPalette?: () => void;
@@ -67,6 +71,8 @@
     hasSelection = false,
     syncStatus = 'synced',
     isVimMode = false,
+    showSoftWrap = false,
+    isSoftWrap = true,
     encoding = '---',
     isMarkdownFile = false,
     markdownViewMode = 'live',
@@ -75,6 +81,7 @@
     onToggleMcp,
     onCopyMcpUrl,
     onToggleVim,
+    onToggleSoftWrap,
     onToggleMarkdownView,
     onChangeMarkdownView,
     onOpenCommandPalette,
@@ -658,6 +665,19 @@
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
+      <div class="divider"></div>
+    {/if}
+
+    {#if showSoftWrap}
+      <Toggle.Root
+        class="status-item clickable soft-wrap-btn"
+        pressed={isSoftWrap}
+        onPressedChange={() => { if (onToggleSoftWrap) onToggleSoftWrap(); }}
+        title={isSoftWrap ? t('statusBar.disableSoftWrap') : t('statusBar.enableSoftWrap')}
+      >
+        <WrapText size={13} class="icon" />
+        <span>{t('statusBar.softWrap')}</span>
+      </Toggle.Root>
       <div class="divider"></div>
     {/if}
 
@@ -1339,6 +1359,11 @@
   :global(.vim-btn[data-state="on"] .vim-badge) {
     background: var(--accent, #0969da);
     color: var(--on-accent);
+  }
+
+  :global(.soft-wrap-btn[data-state="on"]) {
+    color: var(--accent, #0969da);
+    background: var(--accent-bg, rgba(9, 105, 218, 0.1));
   }
 
   /* Indicador MCP */

@@ -23,6 +23,7 @@ export interface AppSettings {
   theme: ThemeMode;
   defaultExcalidrawViewer: ExcalidrawViewerType;
   vimMode: boolean;
+  softWrap: boolean;
   mcpServerEnabled: boolean;
   /** Consultar al iniciar si hay una versión nueva en GitHub (latest.json de la última release). */
   autoCheckUpdates: boolean;
@@ -81,6 +82,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system', // Por defecto sigue el tema del sistema operativo
   defaultExcalidrawViewer: 'native', // Por defecto los archivos .excalidraw se abren con Excalidraw nativo
   vimMode: false, // Por defecto modo Vim desactivado
+  softWrap: true, // Por defecto ajuste de línea activado
   mcpServerEnabled: false, // Por defecto servidor MCP desactivado
   autoCheckUpdates: true, // Por defecto busca actualizaciones al iniciar (se puede desactivar)
   locale: 'en', // Idioma base; al arrancar se usa el detectado
@@ -152,6 +154,9 @@ function loadInitialSettings(): AppSettings {
       }
       if (typeof parsed.vimMode === 'boolean') {
         settings.vimMode = parsed.vimMode;
+      }
+      if (typeof parsed.softWrap === 'boolean') {
+        settings.softWrap = parsed.softWrap;
       }
       if (typeof parsed.mcpServerEnabled === 'boolean') {
         settings.mcpServerEnabled = parsed.mcpServerEnabled;
@@ -477,6 +482,21 @@ class SettingsManager {
   toggleVimMode(): boolean {
     const next = !this.vimMode;
     this.setVimMode(next);
+    return next;
+  }
+
+  get softWrap(): boolean {
+    return this.settings.softWrap ?? true;
+  }
+
+  setSoftWrap(enabled: boolean) {
+    this.settings.softWrap = enabled;
+    this.persist();
+  }
+
+  toggleSoftWrap(): boolean {
+    const next = !this.softWrap;
+    this.setSoftWrap(next);
     return next;
   }
 

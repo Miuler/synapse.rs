@@ -47,6 +47,7 @@
     isMarkdown?: boolean;
     readOnly?: boolean;
     vimMode?: boolean;
+    softWrap?: boolean;
     viewMode?: MarkdownViewMode;
     isActive?: boolean;
     scrollToTerms?: string[];
@@ -70,6 +71,7 @@
     isMarkdown = true,
     readOnly = false,
     vimMode = false,
+    softWrap = true,
     viewMode = 'live',
     isActive = true,
     scrollToTerms = [],
@@ -92,6 +94,7 @@
 
   const readOnlyCompartment = new Compartment();
   const vimCompartment = new Compartment();
+  const softWrapCompartment = new Compartment();
   const viewModeCompartment = new Compartment();
   const filePathCompartment = new Compartment();
   const onNavigateCompartment = new Compartment();
@@ -1090,7 +1093,7 @@
           markdown({ codeLanguages: [mermaidLanguageDescription] }),
           wikilinkAutocomplete,
           imagePasteExtension,
-          EditorView.lineWrapping,
+          softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
           keymap.of(searchKeymap as any),
           renameOccurrencesKeymap(),
           lineKeymap(),
@@ -1180,6 +1183,16 @@
     }
   });
 
+  // Reaccionar a cambios en softWrap
+  $effect(() => {
+    const wrap = softWrap;
+    if (editorView) {
+      editorView.dispatch({
+        effects: softWrapCompartment.reconfigure(wrap ? EditorView.lineWrapping : []),
+      });
+    }
+  });
+
   // Reaccionar a cambios en readOnly
   $effect(() => {
     const ro = readOnly;
@@ -1243,7 +1256,7 @@
           commentExtension(),
                 markdown({ codeLanguages: [mermaidLanguageDescription] }),
                 wikilinkAutocomplete,
-                EditorView.lineWrapping,
+                softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
                 keymap.of(searchKeymap as any),
                 renameOccurrencesKeymap(),
                 lineKeymap(),

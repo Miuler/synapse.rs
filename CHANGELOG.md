@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Soft Wrap Toggle in Status Bar & Vim (`:set wrap` / `:set wrap!`): added a **Wrap** toggle button in `StatusBar` (enabled by default, persisted in settings) shown only while editing a CodeMirror editor (Markdown Live/Source, code files, and diagram code editors), synchronized with the Vim `wrap` option (`:set wrap`, `:set nowrap`, `:set wrap!`, `:set wrap?`).
+
 ## [1.0.0-beta.14] - 2026-12-14
 
 ### Added

@@ -3,6 +3,7 @@
   import { openPrompt } from '@shared/ui/prompt-dialog';
   import {debug, info, warn, error} from '@tauri-apps/plugin-log';
   import {onMount, tick, untrack} from "svelte";
+  import { Vim } from "@replit/codemirror-vim";
   import {Ribbon} from "@widgets/ribbon";
   import WorkspacePane from "./WorkspacePane.svelte";
   import {StatusBar} from "@widgets/status-bar";
@@ -470,6 +471,12 @@
   }
   let isEditing = $state(false);
   let isVimMode = $derived(appSettings.vimMode);
+  let isSoftWrap = $derived(appSettings.softWrap);
+
+  Vim.defineOption('wrap', true, 'boolean', null, (value) => {
+    if (value === undefined) return appSettings.softWrap;
+    appSettings.setSoftWrap(value);
+  });
   let markdownViewMode = $state<MarkdownViewMode>("reading");
   let isConnectedToRust = $state(false);
   let syncState = $state<"synced" | "saving" | "error">("synced");
@@ -2637,6 +2644,19 @@
       )
     )
   );
+
+  let isEditingCodeMirror = $derived.by(() => {
+    if (!currentFocusedTabPath || isSyntheticTab(currentFocusedTabPath)) return false;
+    const isRightFocused = activeFocusedPane === 'right' && isSplit && Boolean(activeSplitTabPath);
+    const focusedEditing = isRightFocused ? isSplitEditing : isEditing;
+    if (!focusedEditing) return false;
+    if (isMarkdownTab) {
+      const focusedViewMode = isRightFocused ? splitMarkdownViewMode : markdownViewMode;
+      return focusedViewMode !== 'reading';
+    }
+    const tabFile = baseTabPath(currentFocusedTabPath);
+    return isCodeFile(tabFile) || isDiagramFile(tabFile);
+  });
 
   let isMarkdownSplitTab = $derived(
     Boolean(
@@ -5111,6 +5131,7 @@
                       filePath={tabFile}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      softWrap={isSoftWrap}
                       onChange={(updatedContent) => {
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedContent;
@@ -5126,6 +5147,7 @@
                       filePath={tabFile}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      softWrap={isSoftWrap}
                       onChange={(updatedContent) => {
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedContent;
@@ -5141,6 +5163,7 @@
                       filePath={tabFile}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      softWrap={isSoftWrap}
                       onChange={(updatedContent) => {
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedContent;
@@ -5156,6 +5179,7 @@
                       filePath={tabFile}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      softWrap={isSoftWrap}
                       onChange={(updatedContent) => {
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedContent;
@@ -5171,6 +5195,7 @@
                       filePath={tabFile}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      softWrap={isSoftWrap}
                       onChange={(updatedContent) => {
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedContent;
@@ -5341,6 +5366,7 @@
                       filePath={tabFile}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      softWrap={isSoftWrap}
                       viewMode={paneViewMode}
                       isActive={tabPath === activePath}
                       {headingStyleMode}
@@ -5457,6 +5483,7 @@
                       {content}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
+                      softWrap={isSoftWrap}
                       onRequestEdit={generatedIndex ? undefined : () => enterCodeEditMode(tabPath, isRight)}
                       mode={/\.ya?ml$/i.test(tabFile) ? 'yaml' : /\.json$/i.test(tabFile) ? 'json' : /\.sql$/i.test(tabFile) ? 'sql' : 'markdown'}
                       filePath={tabFile}
@@ -5694,6 +5721,8 @@
       hasSelection={vaultItemStore.count > 0 && !!currentFocusedTabPath && currentSelection.hasSelection}
       syncStatus={syncState}
       isVimMode={isVimMode}
+      showSoftWrap={isEditingCodeMirror}
+      isSoftWrap={isSoftWrap}
       encoding={currentEncoding}
       isMarkdownFile={isMarkdownTab}
       markdownViewMode={!isEditing ? 'reading' : markdownViewMode}
@@ -5702,6 +5731,7 @@
       onToggleMcp={handleToggleMcp}
       onCopyMcpUrl={copyMcpUrlToClipboard}
       onToggleVim={() => appSettings.toggleVimMode()}
+      onToggleSoftWrap={() => appSettings.toggleSoftWrap()}
       onToggleMarkdownView={toggleMarkdownViewMode}
       onChangeMarkdownView={handleChangeMarkdownView}
       onOpenCommandPalette={() => (isPaletteOpen = true)}
