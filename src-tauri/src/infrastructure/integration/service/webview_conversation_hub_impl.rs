@@ -487,6 +487,53 @@ impl WebviewConversationHubImpl {
         }
     }
 
+    /// Enriquece un request peer saliente a nivel de protocolo (sin intervención del agente):
+    /// - Adjunta siempre `from.sessionId` de la conversación emisora si existe.
+    /// - Si es un `send` sin `#n` ni `fresh` desde una conversación abierta por `target_vault`,
+    ///   adjunta `replyToConvId` con el ID de la conversación original para responder al hilo correcto.
+    pub fn enrich_outgoing_peer_request(&self, target_vault: &str, request: &mut Value) {
+        let Some(from_conv_id) = request
+            .get("from")
+            .and_then(|f| f.get("convId"))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+        else {
+            return;
+        };
+        let Ok(reg) = self.registry.lock() else {
+            return;
+        };
+        if let Some(sid) = reg
+            .conversations
+            .iter()
+            .find(|c| c.id == from_conv_id)
+            .and_then(|c| c.session_id.clone())
+            && let Some(from_obj) = request.get_mut("from").and_then(Value::as_object_mut)
+        {
+            from_obj.insert("sessionId".into(), json!(sid));
+        }
+
+        let is_send = request.get("action").and_then(Value::as_str) == Some("send");
+        let has_explicit_to = request.get("to").is_some_and(|v| !v.is_null());
+        let fresh = request
+            .get("fresh")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if is_send && !has_explicit_to && !fresh {
+            let prefix = format!("{target_vault}|");
+            if let Some(remote_conv_id) = reg.peer_threads.iter().find_map(|(k, local_id)| {
+                if local_id == &from_conv_id {
+                    k.strip_prefix(&prefix).map(str::to_string)
+                } else {
+                    None
+                }
+            }) && let Some(obj) = request.as_object_mut()
+            {
+                obj.insert("replyToConvId".into(), json!(remote_conv_id));
+            }
+        }
+    }
+
     /// Extrae todos los mensajes peer pendientes en orden FIFO para que el WebView los procese.
     pub fn drain_peer_inbox(&self) -> Vec<Value> {
         self.inbox
@@ -508,13 +555,22 @@ impl WebviewConversationHubImpl {
                     .find(|c| c.number == num as u32)
                     .cloned()
             } else if !fresh {
-                let from_path = request["from"].get("path").and_then(Value::as_str).unwrap_or("");
-                let from_conv = request["from"].get("convId").and_then(Value::as_str).unwrap_or("");
-                let thread_key = format!("{from_path}|{from_conv}");
-                reg.peer_threads
-                    .get(&thread_key)
-                    .and_then(|cid| reg.conversations.iter().find(|c| c.id == *cid))
-                    .cloned()
+                let by_reply_id = request
+                    .get("replyToConvId")
+                    .and_then(Value::as_str)
+                    .and_then(|cid| reg.conversations.iter().find(|c| c.id == cid))
+                    .cloned();
+                if by_reply_id.is_some() {
+                    by_reply_id
+                } else {
+                    let from_path = request["from"].get("path").and_then(Value::as_str).unwrap_or("");
+                    let from_conv = request["from"].get("convId").and_then(Value::as_str).unwrap_or("");
+                    let thread_key = format!("{from_path}|{from_conv}");
+                    reg.peer_threads
+                        .get(&thread_key)
+                        .and_then(|cid| reg.conversations.iter().find(|c| c.id == *cid))
+                        .cloned()
+                }
             } else {
                 None
             };
@@ -1248,5 +1304,46 @@ mod tests {
                 .map(String::as_str),
             Some("Hola mundo")
         );
+    }
+
+    #[test]
+    fn enrich_outgoing_adjunta_session_id_y_reply_to_conv_id() {
+        let hub = WebviewConversationHubImpl::new(Arc::new(Mutex::new(None)));
+        hub.sync_peer_state(PeerSyncSnapshot {
+            vault_name: Some("BCP-MAINFRAME".into()),
+            vault_path: None,
+            default_agent_id: None,
+            default_agent_name: None,
+            conversations: vec![RegisteredConversation {
+                id: "peer-555-0".into(),
+                number: 4,
+                handle: "#4".into(),
+                agent_id: "agy".into(),
+                agent: "Google Antigravity".into(),
+                model: None,
+                title: "Validar".into(),
+                status: "ready".into(),
+                session_id: Some("sess-mainframe-4".into()),
+                incoming_from: Some("emisor#2".into()),
+            }],
+            accepted_vaults: HashMap::new(),
+        });
+        hub.registry
+            .lock()
+            .unwrap()
+            .peer_threads
+            .insert("/vaults/emisor|orig-conv-2".into(), "peer-555-0".into());
+
+        let mut req = json!({
+            "action": "send",
+            "from": { "convId": "peer-555-0", "handle": "#4" },
+            "to": null,
+            "fresh": false,
+            "message": "Confirmado"
+        });
+        hub.enrich_outgoing_peer_request("/vaults/emisor", &mut req);
+
+        assert_eq!(req["from"]["sessionId"], "sess-mainframe-4");
+        assert_eq!(req["replyToConvId"], "orig-conv-2");
     }
 }

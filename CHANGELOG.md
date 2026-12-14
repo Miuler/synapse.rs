@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Inter-instance Agent Messaging (`send_to_conversation` & `/peer` protocol): changed `expects_reply` default to `true` so cross-vault queries automatically return replies to the originating conversation; enriched outgoing peer requests in Rust (`peer_send` / `WebviewConversationHubImpl::enrich_outgoing_peer_request`) to always attach `from.sessionId` and resolve `replyToConvId` from persisted `peer_threads` history so even manual replies land in the original conversation by ID instead of opening a new one.
 - E2E Tests: added automatic sequential window/session reuse across compatible E2E suites (`e2e/harness.ts` resets `localStorage`, `.config/synapsers`, and `diagram_split_ratios`, then reloads `/?vault=...`), automatic `process.env` change detection for isolated tests, `{ isolated: true }` opt-out, and cached `vite preview` serving (`E2E_DEV=1` to use `vite dev`, `E2E_NO_REUSE=1` to disable reuse).
 - Full-Text Search (`Ctrl+Shift+F`): when opening with text selected (in the editor, reading view, or an input field), automatically fills and searches the selected text; when nothing is selected, keeps the previous query.
 - Quick Open: when the query matches a folder name, subpath, or full path, prioritize the folder's `index.md` first (displayed as `<folder> (index.md)`) followed by `<folder>.md` if it exists inside that folder.

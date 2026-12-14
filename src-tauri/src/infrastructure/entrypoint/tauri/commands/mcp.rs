@@ -107,8 +107,15 @@ pub fn peer_list(request: serde_json::Value) -> Vec<serde_json::Value> {
 
 /// Pedido a la instancia de otra bóveda (entregar un mensaje o una respuesta).
 #[tauri::command(async)]
-pub fn peer_send(vault: String, request: serde_json::Value) -> Result<serde_json::Value, String> {
+pub fn peer_send(
+    state: State<'_, AppState>,
+    vault: String,
+    mut request: serde_json::Value,
+) -> Result<serde_json::Value, String> {
     use crate::application::service::peer_instances::PeerInstances;
+    state
+        .conversation_hub
+        .enrich_outgoing_peer_request(&vault, &mut request);
     crate::infrastructure::integration::service::peer_instances_impl::PeerInstancesImpl
         .send(&vault, request)
 }

@@ -1021,7 +1021,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                         "properties": {
                             "to": {"type": "string", "description": "Target: #2 (this window), part of its title or agent name; or another vault: \"mainframe\" (its conversation for you, or a fresh one), \"mainframe#1\" (that conversation), or \"mainframe#new\""},
                             "message": {"type": "string", "description": "What to say or ask, including any needed context (it cannot see your conversation)"},
-                            "expects_reply": {"type": "boolean", "description": "true if this is a question and you want its reply back", "default": false}
+                            "expects_reply": {"type": "boolean", "description": "true if you want the target's reply delivered back automatically (default: true; set false only for one-way notifications)", "default": true}
                         },
                         "required": ["to", "message"]
                     }),
@@ -2709,7 +2709,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         let expects_reply = args
             .get("expects_reply")
             .and_then(|v| v.as_bool())
-            .unwrap_or(false);
+            .unwrap_or(true);
         match hub.send(self.caller.as_deref(), to, message, expects_reply) {
             Ok(result) => to_text(&result, ""),
             Err(e) => McpCallToolResult::error(e),
