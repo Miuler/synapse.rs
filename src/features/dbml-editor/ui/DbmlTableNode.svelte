@@ -161,12 +161,11 @@
 
   .dbml-table-title {
     display: flex;
-    align-items: baseline;
-    gap: 2px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1px;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .dbml-schema-prefix {
