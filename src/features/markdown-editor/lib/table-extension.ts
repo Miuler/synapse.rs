@@ -235,6 +235,8 @@ class TableVisualButtonWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
+    const bar = document.createElement('div');
+    bar.className = 'cm-md-table-visual-bar';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cm-md-table-visual-btn';
@@ -246,7 +248,8 @@ class TableVisualButtonWidget extends WidgetType {
       e.stopPropagation();
       view.dispatch({ effects: toggleTableRawEffect.of({ from: this.tableFrom }) });
     });
-    return btn;
+    bar.appendChild(btn);
+    return bar;
   }
 
   ignoreEvent(): boolean {
@@ -462,7 +465,7 @@ function buildTableDecorations(state: EditorState, spacers: Map<number, number>)
           decos.push(Decoration.mark({ class: 'cm-md-table-pipe' }).range(p, p + 1));
         }
         if (i === 0) {
-          decos.push(Decoration.widget({ widget: new TableVisualButtonWidget(block.from), side: -1 }).range(line.lineFrom));
+          decos.push(Decoration.widget({ widget: new TableVisualButtonWidget(block.from), side: -1, block: true }).range(line.lineFrom));
         }
       });
     }

@@ -2609,6 +2609,8 @@ export const en = {
     alignmentTitle: 'Alignment: {align} (Click to change)',
     alignmentDefault: 'default',
     insertColTitle: 'Insert column to the right',
+    dragColTitle: 'Drag to reorder column',
+    resizeColTitle: 'Drag to resize (double-click to reset)',
     deleteColTitle: 'Delete column',
     insertRowTitle: 'Insert row below',
     deleteRowTitle: 'Delete row',

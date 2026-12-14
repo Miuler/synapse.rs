@@ -9,6 +9,7 @@
     AlignRight,
     Code,
     ChevronDown,
+    GripVertical,
   } from 'lucide-svelte';
   import type { TableData, ColumnAlignment } from '../lib/table-parser';
   import { resolveRowSpans } from '@shared/lib/markdown-tables';
@@ -29,6 +30,10 @@
   let rowColSpans = $state<number[][]>(untrack(() => initialData.rowColSpans ? initialData.rowColSpans.map((r) => [...r]) : initialData.rows.map((r) => r.map(() => 1))));
   let containerRef = $state<HTMLDivElement | null>(null);
   let isInternalChange = false;
+  let colWidths = $state<(number | null)[]>(untrack(() => initialData.headers.map(() => null)));
+  let draggedColIndex = $state<number | null>(null);
+  let dragOverColIndex = $state<number | null>(null);
+  let hasCustomWidths = $derived(colWidths.some((w) => w !== null));
 
   interface BodyCellMeta {
     colspan: number;
@@ -67,6 +72,9 @@
         rows = data.rows.map((r) => [...r]);
         headerColSpans = data.headerColSpans ? [...data.headerColSpans] : data.headers.map(() => 1);
         rowColSpans = data.rowColSpans ? data.rowColSpans.map((r) => [...r]) : data.rows.map((r) => r.map(() => 1));
+        if (colWidths.length !== data.headers.length) {
+          colWidths = data.headers.map((_, i) => colWidths[i] ?? null);
+        }
       });
     }
   });
@@ -107,6 +115,54 @@
     if (!rows[rIndex]) return;
     rows[rIndex][cIndex] = val;
     emitUpdate();
+  }
+
+  function moveColumn(fromIndex: number, toIndex: number) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= headers.length || toIndex >= headers.length) return;
+    const move = <T>(arr: T[]) => {
+      const [item] = arr.splice(fromIndex, 1);
+      arr.splice(toIndex, 0, item);
+    };
+    move(headers);
+    move(alignments);
+    move(headerColSpans);
+    move(colWidths);
+    for (let r = 0; r < rows.length; r++) {
+      move(rows[r]);
+      if (rowColSpans[r]) move(rowColSpans[r]);
+    }
+    emitUpdate();
+  }
+
+  function startResize(e: MouseEvent, colIndex: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    const th = (e.currentTarget as HTMLElement).closest('th');
+    if (!th) return;
+    const startX = e.clientX;
+    const startWidth = th.getBoundingClientRect().width;
+    // Fijar anchos actuales de todas las columnas si aún no hay anchos fijos
+    if (!hasCustomWidths && containerRef) {
+      const ths = containerRef.querySelectorAll('thead th.table-header-cell');
+      colWidths = Array.from(ths).map((el) => Math.round(el.getBoundingClientRect().width));
+    }
+
+    function onMouseMove(ev: MouseEvent) {
+      const nextWidth = Math.max(60, Math.round(startWidth + (ev.clientX - startX)));
+      colWidths[colIndex] = nextWidth;
+    }
+
+    function onMouseUp() {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    }
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  function resetColumnWidth(colIndex: number) {
+    colWidths[colIndex] = null;
   }
 
   function addColumn(afterIndex?: number) {
@@ -329,7 +385,13 @@
 
   <!-- Contenedor scrollable de la tabla interactiva -->
   <div class="table-scroll-wrapper">
-    <table class="interactive-table">
+    <table class="interactive-table" class:fixed-layout={hasCustomWidths}>
+      <colgroup>
+        <col style="width: 44px;" />
+        {#each headers as _, colIndex}
+          <col style={colWidths[colIndex] !== null ? `width: ${colWidths[colIndex]}px;` : undefined} />
+        {/each}
+      </colgroup>
       <thead>
         <tr>
           <!-- Esquina superior izquierda / gutter de número -->
@@ -338,13 +400,55 @@
           {#each headers as header, colIndex}
             {@const hSpan = headerColSpans[colIndex] ?? 1}
             {#if hSpan > 0}
-            <th class="table-header-cell" colspan={hSpan > 1 ? hSpan : undefined}>
+            <th
+              class="table-header-cell"
+              class:drag-over={dragOverColIndex === colIndex && draggedColIndex !== colIndex}
+              class:dragging={draggedColIndex === colIndex}
+              colspan={hSpan > 1 ? hSpan : undefined}
+              ondragover={(e) => {
+                if (draggedColIndex === null) return;
+                e.preventDefault();
+                dragOverColIndex = colIndex;
+              }}
+              ondragleave={() => {
+                if (dragOverColIndex === colIndex) dragOverColIndex = null;
+              }}
+              ondrop={(e) => {
+                e.preventDefault();
+                if (draggedColIndex !== null && draggedColIndex !== colIndex) {
+                  moveColumn(draggedColIndex, colIndex);
+                }
+                draggedColIndex = null;
+                dragOverColIndex = null;
+              }}
+            >
               <div class="header-content-wrapper">
+                <span
+                  class="col-drag-handle"
+                  draggable="true"
+                  role="button"
+                  tabindex="-1"
+                  title={t('interactiveTable.dragColTitle')}
+                  ondragstart={(e) => {
+                    draggedColIndex = colIndex;
+                    if (e.dataTransfer) {
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(colIndex));
+                    }
+                  }}
+                  ondragend={() => {
+                    draggedColIndex = null;
+                    dragOverColIndex = null;
+                  }}
+                >
+                  <GripVertical size={12} />
+                </span>
                 <input
                   type="text"
                   class="table-input header-input"
                   style="text-align: {alignments[colIndex] === 'center' ? 'center' : alignments[colIndex] === 'right' ? 'right' : 'left'};"
                   value={header}
+                  title={header}
                   data-header={colIndex}
                   placeholder={t('interactiveTable.colPlaceholder', { n: colIndex + 1 })}
                   oninput={(e) => updateHeader(colIndex, (e.target as HTMLInputElement).value)}
@@ -391,6 +495,14 @@
                   {/if}
                 </div>
               </div>
+              <!-- Handle para redimensionar ancho de columna -->
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <div
+                class="col-resize-handle"
+                title={t('interactiveTable.resizeColTitle')}
+                onmousedown={(e) => startResize(e, colIndex)}
+                ondblclick={() => resetColumnWidth(colIndex)}
+              ></div>
             </th>
             {/if}
           {/each}
@@ -446,9 +558,11 @@
                   {@const displayVal = toCellDisplay(cellVal)}
                   <textarea
                     class="table-input cell-input"
+                    class:ellipsis-mode={colWidths[colIndex] !== null}
                     style="text-align: {alignments[colIndex] === 'center' ? 'center' : alignments[colIndex] === 'right' ? 'right' : 'left'};"
                     rows={Math.max(1, displayVal.split('\n').length)}
                     value={displayVal}
+                    title={displayVal}
                     data-row={rowIndex}
                     data-col={colIndex}
                     placeholder=""
@@ -591,7 +705,61 @@
     padding: 2px 4px;
     font-weight: 600;
     position: relative;
-    min-width: 120px;
+    min-width: 60px;
+  }
+
+  .interactive-table.fixed-layout {
+    table-layout: fixed;
+    width: max-content;
+  }
+
+  .table-header-cell.dragging {
+    opacity: 0.45;
+  }
+
+  .table-header-cell.drag-over {
+    box-shadow: inset 2px 0 0 0 var(--accent, #0969da);
+  }
+
+  .col-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted, #8c959f);
+    cursor: grab;
+    opacity: 0;
+    flex-shrink: 0;
+    padding: 2px 0;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+
+  .table-header-cell:hover .col-drag-handle,
+  .table-header-cell:focus-within .col-drag-handle {
+    opacity: 1;
+  }
+
+  .col-drag-handle:hover {
+    color: var(--accent, #0969da);
+  }
+
+  .col-drag-handle:active {
+    cursor: grabbing;
+  }
+
+  .col-resize-handle {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 2;
+  }
+
+  .col-resize-handle:hover,
+  .col-resize-handle:active {
+    background-color: var(--accent, #0969da);
+    opacity: 0.5;
   }
 
   .header-content-wrapper {
@@ -711,7 +879,7 @@
   .table-data-cell {
     border: 1px solid var(--border-primary, #d0d7de);
     padding: 2px 4px;
-    min-width: 120px;
+    min-width: 60px;
   }
 
   .table-input {
@@ -740,6 +908,10 @@
 
   .header-input {
     font-weight: 600;
+    min-width: 0;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
   }
 
   .cell-input {
@@ -747,5 +919,11 @@
     resize: none;
     overflow: hidden;
     line-height: 1.4;
+  }
+
+  .cell-input.ellipsis-mode:not(:focus) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

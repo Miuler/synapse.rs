@@ -2610,6 +2610,8 @@ export const es: TranslationSchema = {
     alignmentTitle: 'Alineación: {align} (Clic para cambiar)',
     alignmentDefault: 'por defecto',
     insertColTitle: 'Insertar columna a la derecha',
+    dragColTitle: 'Arrastrar para reordenar columna',
+    resizeColTitle: 'Arrastrar para redimensionar (doble clic para restablecer)',
     deleteColTitle: 'Eliminar columna',
     insertRowTitle: 'Insertar fila abajo',
     deleteRowTitle: 'Eliminar fila',
