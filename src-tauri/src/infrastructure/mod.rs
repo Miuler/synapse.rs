@@ -2,6 +2,7 @@ pub mod config;
 pub mod docx;
 pub mod entrypoint;
 pub mod integration;
+pub mod logging;
 pub mod navigation;
 pub mod okf;
 pub mod repository;

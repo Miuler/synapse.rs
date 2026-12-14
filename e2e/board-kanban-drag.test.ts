@@ -108,6 +108,7 @@ it('con la tarjeta enfocada, Shift+flechas la cambian de columna y conserva el f
 // El diálogo se pinta fuera de la pestaña
 const dialog = () => s.browser.$('.task-dialog');
 const closeDialog = async () => {
+  await s.browser.execute(() => Promise.all(document.querySelector('.task-dialog')?.getAnimations().map((a) => a.finished) ?? []));
   await s.browser.$('.task-dialog .resizable-dialog-close').click();
   await dialog().waitForExist({ reverse: true, timeout: 5_000 });
 };

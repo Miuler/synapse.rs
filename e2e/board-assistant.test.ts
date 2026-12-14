@@ -140,6 +140,7 @@ it('con la configuración abierta el tablero se sigue usando', async () => {
   for (const how of ['botón', 'Escape', 'botón', 'Escape']) {
     await s.browser.$(`${pane} .card[data-task="t1"] .comment-btn`).click();
     await dialog().waitForExist({ timeout: 5_000 });
+    await s.browser.execute(() => Promise.all(document.querySelector('.task-dialog')?.getAnimations().map((a) => a.finished) ?? []));
     if (how === 'Escape') await s.browser.keys(['Escape']);
     else await s.browser.$('.task-dialog .resizable-dialog-close').click();
     await dialog().waitForExist({ reverse: true, timeout: 5_000 });

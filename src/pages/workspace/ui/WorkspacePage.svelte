@@ -13,6 +13,7 @@
   import {FullTextSearch} from "@widgets/full-text-search";
   import {EmptyWorkspace} from "@widgets/empty-workspace";
   import {SettingsPanel} from "@widgets/settings-panel";
+  import {LogViewerDialog} from "@widgets/log-viewer";
   import {AcpPanel} from "@widgets/acp-panel";
   import {McpConfirm} from "@widgets/mcp-confirm";
   import {captureSelection} from "@features/acp-chat";
@@ -309,6 +310,7 @@
   let ftsSearchQuery = $state("");
   let isPluginsModalOpen = $state(false);
   let isSettingsOpen = $state(false);
+  let isLogViewerOpen = $state(false);
   let settingsSection = $state<'appearance' | 'editor' | 'diagrams' | 'agents' | 'shortcuts'>('appearance');
   // Panel del agente de IA, acoplado a la derecha o flotante; empieza cerrado en cada arranque
   // Abierto o cerrado se recuerda por bóveda (ver agentStore)
@@ -4267,6 +4269,13 @@
         category: "mcp",
         action: copyMcpUrlToClipboard,
       },
+      {
+        id: "cmd-view-logs",
+        category: "settings",
+        action: () => {
+          isLogViewerOpen = true;
+        },
+      },
     ]);
   }
 
@@ -5749,7 +5758,15 @@
     onSelectHit={handleSelectFullTextHit}
   />
 
-  <SettingsPanel bind:open={isSettingsOpen} bind:section={settingsSection} />
+  <SettingsPanel
+    bind:open={isSettingsOpen}
+    bind:section={settingsSection}
+    onOpenLogViewer={() => {
+      isSettingsOpen = false;
+      isLogViewerOpen = true;
+    }}
+  />
+  <LogViewerDialog bind:open={isLogViewerOpen} />
 
   <!-- 7. GESTOR Y EXPLORADOR DE PLUGINS DE LA COMUNIDAD DE OBSIDIAN -->
   <CommunityPluginsModal

@@ -137,14 +137,22 @@ it('el índice de una carpeta tiene «+ Nuevo…» y «+ Carpeta» para crear de
     timeout: 10_000,
     timeoutMsg: 'no creó la nota dentro de la carpeta',
   });
-  // Nueva subcarpeta (el nombre se pide con prompt)
+  // Nueva subcarpeta (el nombre se pide con PromptDialog)
   await s.browser.execute(() => (document.querySelector('.file-tree-item.folder[data-path="proyecto"]') as HTMLElement).click());
   await s.browser.waitUntil(async () => (await active()) === 'proyecto/index.md', { timeout: 10_000 });
   await s.browser.$('.tab-pane:not(.hidden) .folder-index-new-folder').waitForExist({ timeout: 10_000 });
   await s.browser.execute(() => {
-    window.prompt = () => 'nueva-sub';
     (document.querySelector('.tab-pane:not(.hidden) .folder-index-new-folder') as HTMLElement).click();
   });
+  const promptInput = s.browser.$('.prompt-dialog-input');
+  await promptInput.waitForDisplayed({ timeout: 5_000 });
+  await s.browser.execute(() => {
+    const input = document.querySelector('.prompt-dialog-input') as HTMLInputElement;
+    input.value = 'nueva-sub';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await s.browser.$('.prompt-dialog-btn.confirm').click();
+  await s.browser.$('.prompt-dialog').waitForExist({ reverse: true, timeout: 5_000 });
   await s.browser.waitUntil(async () => existsSync(join(s.vault, 'proyecto/nueva-sub')), { timeout: 10_000, timeoutMsg: 'no creó la subcarpeta' });
 }, 60_000);
 

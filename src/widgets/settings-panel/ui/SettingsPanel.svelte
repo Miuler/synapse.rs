@@ -24,7 +24,7 @@
   import { appUpdates } from '@features/app-updates';
   import { gitBinary } from '@entities/git';
   import { ConnectionsSettings } from '@features/board-editor';
-  import { vaultIgnoreApi, type VaultIgnoreConfig } from '@shared/api';
+  import { vaultIgnoreApi, type VaultIgnoreConfig, loggingApi, type LogConfig, type LogLevel } from '@shared/api';
 
   // Bóvedas aceptadas o rechazadas por esta (se leen desde `.synapse/vault-access.json` en Rust)
   let peerDecisions = $state<{ path: string; vault: string; allowed: boolean }[]>([]);
@@ -47,14 +47,15 @@
     { centeredX: true, centeredY: false, maxHeightMargin: 96 },
   );
 
-  type Section = 'appearance' | 'editor' | 'files' | 'diagrams' | 'agents' | 'git' | 'azure' | 'updates' | 'shortcuts';
+  type Section = 'appearance' | 'editor' | 'files' | 'diagrams' | 'agents' | 'git' | 'azure' | 'updates' | 'logs' | 'shortcuts';
 
   interface Props {
     open?: boolean;
     section?: Section;
+    onOpenLogViewer?: () => void;
   }
 
-  let { open = $bindable(false), section = $bindable<Section>('appearance') }: Props = $props();
+  let { open = $bindable(false), section = $bindable<Section>('appearance'), onOpenLogViewer }: Props = $props();
 
   const sections: { id: Section; label: string }[] = [
     { id: 'appearance', get label() { return t('settings.sections.appearance'); } },
@@ -65,8 +66,39 @@
     { id: 'git', get label() { return t('settings.sections.git'); } },
     { id: 'azure', get label() { return t('connections.title'); } },
     { id: 'updates', get label() { return t('settings.sections.updates'); } },
+    { id: 'logs', get label() { return t('settings.sections.logs'); } },
     { id: 'shortcuts', get label() { return t('settings.sections.shortcuts'); } },
   ];
+
+  // Configuración de logs en JSONL
+  let logConfig = $state<LogConfig>({ level: 'info', maxFileSizeMb: 5, maxFiles: 3 });
+  let logsClearedMsg = $state(false);
+
+  async function loadLogConfig() {
+    try {
+      logConfig = await loggingApi.getConfig();
+    } catch {}
+  }
+
+  async function persistLogConfig(next: LogConfig) {
+    try {
+      logConfig = await loggingApi.saveConfig(next);
+    } catch (e) {
+      console.error('Error al guardar configuración de logs:', e);
+    }
+  }
+
+  async function handleClearLogs() {
+    await loggingApi.clearLogs().catch(() => {});
+    logsClearedMsg = true;
+    setTimeout(() => (logsClearedMsg = false), 2000);
+  }
+
+  $effect(() => {
+    if (open && section === 'logs') {
+      void loadLogConfig();
+    }
+  });
 
   // Archivos ignorados por bóveda
   let vaultIgnore = $state<VaultIgnoreConfig>({ patterns: [], respectGitignore: false });
@@ -891,6 +923,77 @@
               onclick={() => appUpdates.check(false)}
             >
               {appUpdates.status === 'checking' ? t('settings.updates.checking') : t('settings.updates.checkNow')}
+            </button>
+          </div>
+        {:else if section === 'logs'}
+          <h3>{t('settings.sections.logs')}</h3>
+          <p class="hint">{t('settings.logs.desc')}</p>
+          <label class="row">
+            <span class="row-label">{t('settings.logs.levelLabel')}</span>
+            <select
+              class="log-level-select"
+              value={logConfig.level}
+              onchange={(e) => persistLogConfig({ ...logConfig, level: e.currentTarget.value as LogLevel })}
+            >
+              <option value="error">error</option>
+              <option value="warn">warn</option>
+              <option value="info">info</option>
+              <option value="debug">debug</option>
+              <option value="trace">trace</option>
+            </select>
+          </label>
+          <p class="hint">{t('settings.logs.levelDesc')}</p>
+          <label class="row">
+            <span class="row-label">{t('settings.logs.maxSizeLabel')}</span>
+            <input
+              type="number"
+              class="log-max-size-input"
+              min="1"
+              max="100"
+              value={logConfig.maxFileSizeMb}
+              onchange={(e) => {
+                const n = Number(e.currentTarget.value);
+                if (Number.isFinite(n)) persistLogConfig({ ...logConfig, maxFileSizeMb: Math.round(n) });
+              }}
+            />
+          </label>
+          <p class="hint">{t('settings.logs.maxSizeDesc')}</p>
+          <label class="row">
+            <span class="row-label">{t('settings.logs.maxFilesLabel')}</span>
+            <input
+              type="number"
+              class="log-max-files-input"
+              min="1"
+              max="20"
+              value={logConfig.maxFiles}
+              onchange={(e) => {
+                const n = Number(e.currentTarget.value);
+                if (Number.isFinite(n)) persistLogConfig({ ...logConfig, maxFiles: Math.round(n) });
+              }}
+            />
+          </label>
+          <p class="hint">{t('settings.logs.maxFilesDesc')}</p>
+          <div class="row" style="gap: 8px; flex-wrap: wrap;">
+            <button
+              type="button"
+              class="theme-dirs-rescan open-log-viewer-btn"
+              onclick={() => onOpenLogViewer?.()}
+            >
+              {t('settings.logs.openViewer')}
+            </button>
+            <button
+              type="button"
+              class="theme-dirs-rescan"
+              onclick={() => loggingApi.openLogsFolder().catch(() => {})}
+            >
+              {t('settings.logs.openFolder')}
+            </button>
+            <button
+              type="button"
+              class="theme-dirs-rescan"
+              onclick={handleClearLogs}
+            >
+              {logsClearedMsg ? t('settings.logs.cleared') : t('settings.logs.clearLogs')}
             </button>
           </div>
         {:else}

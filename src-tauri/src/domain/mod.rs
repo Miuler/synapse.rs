@@ -11,6 +11,7 @@ pub mod config;
 pub mod docx;
 pub mod graph;
 pub mod issue;
+pub mod logging;
 pub mod mcp;
 pub mod note;
 pub mod okf;

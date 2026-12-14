@@ -102,6 +102,7 @@ export const commands = {
     keywords: ['start', 'stop'],
   },
   'cmd-copy-mcp-endpoint': { name: 'MCP: Copy MCP server URL to clipboard' },
+  'cmd-view-logs': { name: 'Synapse: View application logs', keywords: ['logs', 'jsonl', 'diagnostics', 'errors'] },
 } satisfies Record<string, CommandText>;
 
 export interface CommandText {

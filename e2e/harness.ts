@@ -35,7 +35,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 // Las e2e usan el mismo binario de desarrollo (`target/debug`, el de `cargo build` o `tauri dev`), que carga
 // la interfaz desde el 5173: así no hace falta una segunda compilación completa. Si el 5173 ya está ocupado,
 // se reutiliza solo si es el Vite de Synapse (puede ser otro proyecto).
-const VITE_PORT = 5273;
+const VITE_PORT = 5173;
 const APP = process.env.E2E_APP ?? join(ROOT, 'src-tauri/target/debug/synapsers');
 const E2E_DIST_REL = 'node_modules/.cache/synapse-e2e-dist';
 const E2E_DIST = join(ROOT, E2E_DIST_REL);
@@ -303,7 +303,7 @@ async function ensureVite(viteLog: string): Promise<void> {
       ownVite = vite;
     } else {
       ensurePreviewBundle();
-      const watch = `${JSON.stringify(process.execPath)} x vite preview --outDir ${JSON.stringify(E2E_DIST_REL)} --port ${VITE_PORT} --strictPort & while kill -0 ${process.pid} 2>/dev/null; do sleep 1; done; kill -- -$$`;
+      const watch = `${JSON.stringify(process.execPath)} x vite preview --outDir ${JSON.stringify(E2E_DIST_REL)} --port ${VITE_PORT} --strictPort --bypass-lock & while kill -0 ${process.pid} 2>/dev/null; do sleep 1; done; kill -- -$$`;
       const vite = spawn('sh', ['-c', watch], { cwd: ROOT, stdio: 'ignore', detached: true });
       vite.unref();
       ownVite = vite;

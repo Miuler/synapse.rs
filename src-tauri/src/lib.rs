@@ -11,6 +11,7 @@ use infrastructure::entrypoint::tauri::commands::{
     board_convert, board_read, board_task_delete, board_task_read, board_task_write, board_write,
     issues_activity, issues_add_comment, issues_check_connection, issues_connections, issues_create, issues_delete_connection, issues_fetch, issues_filter_query, issues_filter_values, issues_providers, issues_save_connection, issues_update, issues_update_comment,
     get_azure_token_setting, set_azure_token,
+    get_log_config, save_log_config, read_app_logs, clear_app_logs, open_logs_folder,
     full_text_search, get_active_vault_path, get_app_version, get_default_theme_dir,
     get_detached_window_tab, get_diagram_split_ratio, get_full_text_index_status, get_git_branches, get_git_commit_details, get_git_repo_log, git_change_history, git_conflict_versions, git_merge, git_merge_state, git_create_tag, git_delete_ref, git_fast_forward, git_squash_preview, spreadsheet_open, spreadsheet_layout, spreadsheet_cells, spreadsheet_find, get_vault_ignore_config, save_vault_ignore_config, add_vault_ignore_pattern,
     get_git_file_diff, get_git_file_log, get_git_file_revision, get_git_image_diff,
@@ -41,7 +42,6 @@ use std::env;
 use tauri::Manager;
 #[cfg(feature = "desktop")]
 use tauri_plugin_cli::CliExt;
-use tauri_plugin_log::{Target, TargetKind};
 //use webkit2gtk_nvidia_quirk::ApplyWorkaroundOptions;
 #[cfg(all(target_os = "linux", feature = "desktop"))]
 use webkit2gtk_nvidia_quirk::{ApplyWorkaroundOptions, apply_workaround_with_options};
@@ -82,23 +82,18 @@ pub fn run() {
 
     builder = builder.plugin(tauri_plugin_notification::init());
 
-    if cfg!(debug_assertions) {
-        builder = builder.plugin(
-            tauri_plugin_log::Builder::default()
-                .targets([
-                    Target::new(TargetKind::Stdout),
-                    Target::new(TargetKind::LogDir { file_name: None }),
-                    Target::new(TargetKind::Webview),
-                ])
-                .level(log::LevelFilter::Debug)
-                .build(),
-        );
-    }
+    let log_cfg = crate::infrastructure::logging::load_log_config();
+    builder = builder.plugin(crate::infrastructure::logging::build_log_plugin(&log_cfg));
 
     builder
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
             check_for_update,
+            get_log_config,
+            save_log_config,
+            read_app_logs,
+            clear_app_logs,
+            open_logs_folder,
             install_update,
             restart_app,
             get_git_info,

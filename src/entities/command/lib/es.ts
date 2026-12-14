@@ -83,4 +83,5 @@ export const commands: Record<keyof typeof enCommands, CommandText> = {
   'cmd-theme-light': { name: 'Tema: Modo claro' },
   'cmd-toggle-mcp-server': { name: 'MCP: Alternar servidor MCP local (Activar / Desactivar)' },
   'cmd-copy-mcp-endpoint': { name: 'MCP: Copiar URL del servidor MCP al portapapeles' },
+  'cmd-view-logs': { name: 'Synapse: Ver logs de la aplicación', keywords: ['logs', 'registros', 'jsonl', 'errores'] },
 };
