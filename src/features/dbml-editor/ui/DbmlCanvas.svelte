@@ -12,11 +12,26 @@
     type NodeTypes,
   } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
-  import { LayoutGrid, MessageSquareText, RotateCcw } from 'lucide-svelte';
+  import {
+    Check,
+    ChevronDown,
+    KeyRound,
+    LayoutGrid,
+    Map as MapIcon,
+    MessageSquareText,
+    PanelTop,
+    RotateCcw,
+    TableProperties,
+  } from 'lucide-svelte';
   import { LaserCanvas, LaserToggle, laserShortcuts, LASER_CURSOR } from '@shared/ui/laser-pointer';
   import type { DbmlGroupBy, DbmlNodePosition, DbmlSchema } from '@shared/lib/diagrams';
   import { t } from '@shared/lib/i18n';
-  import { buildDbmlGraph, extractNodePositions, type DbmlTableNodeData } from '../lib/dbml-layout';
+  import {
+    buildDbmlGraph,
+    extractNodePositions,
+    type DbmlDetailLevel,
+    type DbmlTableNodeData,
+  } from '../lib/dbml-layout';
   import DbmlTableNode from './DbmlTableNode.svelte';
   import DbmlGroupNode from './DbmlGroupNode.svelte';
   import DbmlEnumNode from './DbmlEnumNode.svelte';
@@ -58,8 +73,13 @@
   let nodes = $state.raw<Node[]>([]);
   let edges = $state.raw<Edge[]>([]);
   let highlightedTableId = $state<string | null>(null);
+  let detailLevel = $state<DbmlDetailLevel>('all');
+  let detailMenuOpen = $state(false);
+  let detailMenuRef = $state<HTMLDivElement | null>(null);
+  let showMinimap = $state(true);
   let isLaserMode = $state(false);
-  let laser: LaserCanvas | undefined = $state();
+  let isLaserDrawing = $state(false);
+  let laser = $state<ReturnType<typeof LaserCanvas> | null>(null);
 
   $effect(() => {
     if (!schema) {
@@ -71,11 +91,57 @@
       groupBy,
       savedPositions,
       showNotes,
+      detailLevel,
       highlightedTableId,
     });
     nodes = graph.nodes;
     edges = graph.edges;
   });
+
+  $effect(() => {
+    if (!isLaserMode && isLaserDrawing) {
+      isLaserDrawing = false;
+      laser?.end();
+    }
+  });
+
+  function isPointerOverUi(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    return Boolean(
+      target.closest('.svelte-flow__panel, .svelte-flow__controls, .svelte-flow__minimap, .dbml-error-banner'),
+    );
+  }
+
+  function handleLaserPointerDownCapture(e: PointerEvent) {
+    if (!isLaserMode || e.button !== 0 || isPointerOverUi(e.target)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    isLaserDrawing = true;
+    laser?.start(e.clientX, e.clientY);
+  }
+
+  function handleLaserPointerMove(e: PointerEvent) {
+    if (!isLaserDrawing) return;
+    laser?.move(e.clientX, e.clientY);
+  }
+
+  function handleLaserPointerEnd() {
+    if (!isLaserDrawing) return;
+    isLaserDrawing = false;
+    laser?.end();
+  }
+
+  function handleWindowPointerDown(e: PointerEvent) {
+    if (detailMenuOpen && detailMenuRef && e.target instanceof Node && !detailMenuRef.contains(e.target)) {
+      detailMenuOpen = false;
+    }
+  }
+
+  function handleWindowKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && detailMenuOpen) {
+      detailMenuOpen = false;
+    }
+  }
 
   function handleNodeDragStop() {
     onPositionsChange?.(extractNodePositions(nodes));
@@ -98,20 +164,28 @@
     { value: 'table_group', labelKey: 'diagramViewer.dbmlGroupTableGroup' },
     { value: 'none', labelKey: 'diagramViewer.dbmlGroupNone' },
   ];
+
+  const detailOptions: { value: DbmlDetailLevel; labelKey: string }[] = [
+    { value: 'tables', labelKey: 'diagramViewer.dbmlDetailTables' },
+    { value: 'keys', labelKey: 'diagramViewer.dbmlDetailKeys' },
+    { value: 'all', labelKey: 'diagramViewer.dbmlDetailAll' },
+  ];
+
+  const currentDetailLabel = $derived(
+    t(detailOptions.find((o) => o.value === detailLevel)?.labelKey ?? 'diagramViewer.dbmlDetailAll'),
+  );
 </script>
+
+<svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeyDown} />
 
 <div
   class="dbml-canvas-root"
-  style:cursor={isLaserMode ? LASER_CURSOR : undefined}
-  onpointerdown={(e) => {
-    if (isLaserMode) laser?.onPointerDown(e);
-  }}
-  onpointermove={(e) => {
-    if (isLaserMode) laser?.onPointerMove(e);
-  }}
-  onpointerup={(e) => {
-    if (isLaserMode) laser?.onPointerUp(e);
-  }}
+  class:laser-active={isLaserMode}
+  style:--laser-cursor={LASER_CURSOR}
+  onpointerdowncapture={handleLaserPointerDownCapture}
+  onpointermove={handleLaserPointerMove}
+  onpointerup={handleLaserPointerEnd}
+  onpointercancel={handleLaserPointerEnd}
   use:laserShortcuts={{ isActive: () => isLaserMode, setActive: (v) => (isLaserMode = v) }}
 >
   {#if error}
@@ -132,7 +206,8 @@
       maxZoom={3}
       nodesConnectable={false}
       nodesDraggable={!isLaserMode}
-      panOnDrag={!isLaserMode}
+      elementsSelectable={!isLaserMode}
+      panOnDrag={isLaserMode ? [1, 2] : true}
       zoomOnScroll={!isLaserMode}
       onnodedragstop={handleNodeDragStop}
       onnodepointerenter={handleNodeMouseEnter}
@@ -140,7 +215,9 @@
     >
       <Background />
       <Controls position="bottom-left" />
-      <MiniMap position="bottom-right" pannable zoomable />
+      {#if showMinimap}
+        <MiniMap position="bottom-right" pannable zoomable />
+      {/if}
 
       <Panel position="top-right">
         <div class="dbml-toolbar" role="toolbar" aria-label={t('diagramViewer.dbmlToolbarAria')}>
@@ -161,6 +238,65 @@
 
           <span class="dbml-toolbar-sep"></span>
 
+          <div class="dbml-detail-dropdown" bind:this={detailMenuRef}>
+            <button
+              type="button"
+              class="dbml-tool-btn"
+              class:active={detailLevel !== 'all' || detailMenuOpen}
+              data-dbml-detail-trigger
+              aria-haspopup="menu"
+              aria-expanded={detailMenuOpen}
+              title={t('diagramViewer.dbmlDetailTitle')}
+              onclick={() => (detailMenuOpen = !detailMenuOpen)}
+            >
+              {#if detailLevel === 'tables'}
+                <PanelTop size={13} />
+              {:else if detailLevel === 'keys'}
+                <KeyRound size={13} />
+              {:else}
+                <TableProperties size={13} />
+              {/if}
+              <span>{currentDetailLabel}</span>
+              <ChevronDown size={12} />
+            </button>
+
+            {#if detailMenuOpen}
+              <div class="dbml-detail-menu" role="menu" aria-label={t('diagramViewer.dbmlDetailTitle')}>
+                <div class="dbml-detail-menu-header">{t('diagramViewer.dbmlDetailTitle')}</div>
+                {#each detailOptions as opt (opt.value)}
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={detailLevel === opt.value}
+                    class="dbml-detail-item"
+                    class:selected={detailLevel === opt.value}
+                    data-dbml-detail-option={opt.value}
+                    onclick={() => {
+                      detailLevel = opt.value;
+                      detailMenuOpen = false;
+                    }}
+                  >
+                    <span class="dbml-detail-item-icon">
+                      {#if opt.value === 'tables'}
+                        <PanelTop size={14} />
+                      {:else if opt.value === 'keys'}
+                        <KeyRound size={14} />
+                      {:else}
+                        <TableProperties size={14} />
+                      {/if}
+                    </span>
+                    <span class="dbml-detail-item-label">{t(opt.labelKey)}</span>
+                    {#if detailLevel === opt.value}
+                      <Check size={13} class="dbml-detail-item-check" />
+                    {/if}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+
+          <span class="dbml-toolbar-sep"></span>
+
           <button
             type="button"
             class="dbml-tool-btn"
@@ -171,6 +307,17 @@
           >
             <MessageSquareText size={13} />
             <span>{t('diagramViewer.dbmlNotesLabel')}</span>
+          </button>
+
+          <button
+            type="button"
+            class="dbml-tool-btn"
+            class:active={showMinimap}
+            data-dbml-toggle-minimap
+            title={t('diagramViewer.dbmlToggleMinimap')}
+            onclick={() => (showMinimap = !showMinimap)}
+          >
+            <MapIcon size={13} />
           </button>
 
           <button
@@ -298,5 +445,77 @@
     height: 16px;
     background: var(--border-primary, #d0d7de);
     margin: 0 2px;
+  }
+
+  .dbml-canvas-root.laser-active,
+  .dbml-canvas-root.laser-active :global(.svelte-flow__pane),
+  .dbml-canvas-root.laser-active :global(.svelte-flow__node),
+  .dbml-canvas-root.laser-active :global(.dbml-table-header) {
+    cursor: var(--laser-cursor, crosshair) !important;
+  }
+
+  .dbml-detail-dropdown {
+    position: relative;
+  }
+
+  .dbml-detail-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 175px;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--bg-primary, #ffffff);
+    border: 1px solid var(--border-primary, #d0d7de);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .dbml-detail-menu-header {
+    padding: 4px 8px 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-muted, #64748b);
+    border-bottom: 1px solid var(--border-secondary, #eaeef2);
+    margin-bottom: 2px;
+  }
+
+  .dbml-detail-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-primary, #1f2328);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+
+  .dbml-detail-item:hover {
+    background: var(--bg-secondary, #f1f5f9);
+  }
+
+  .dbml-detail-item.selected {
+    color: var(--accent, #2563eb);
+    font-weight: 600;
+  }
+
+  .dbml-detail-item-icon {
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
+    opacity: 0.85;
+  }
+
+  .dbml-detail-item-label {
+    flex: 1;
   }
 </style>

@@ -2306,6 +2306,11 @@ export const en = {
     dbmlGroupNone: 'Flat',
     dbmlToggleNotes: 'Show or hide DBML Note comments',
     dbmlNotesLabel: 'Notes',
+    dbmlToggleMinimap: 'Show or hide minimap',
+    dbmlDetailTitle: 'Detail level',
+    dbmlDetailTables: 'Table names',
+    dbmlDetailKeys: 'Keys only',
+    dbmlDetailAll: 'All fields',
     dbmlResetLayout: 'Reset custom positions (auto-layout)',
   },
   diagramsCatalog: {

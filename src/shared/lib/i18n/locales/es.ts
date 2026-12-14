@@ -2307,6 +2307,11 @@ export const es: TranslationSchema = {
     dbmlGroupNone: 'Plano',
     dbmlToggleNotes: 'Mostrar u ocultar comentarios Note del DBML',
     dbmlNotesLabel: 'Notas',
+    dbmlToggleMinimap: 'Mostrar u ocultar minimapa',
+    dbmlDetailTitle: 'Nivel de detalle',
+    dbmlDetailTables: 'Nombres de tablas',
+    dbmlDetailKeys: 'Solo claves',
+    dbmlDetailAll: 'Todos los campos',
     dbmlResetLayout: 'Restablecer posiciones (auto-layout)',
   },
   diagramsCatalog: {

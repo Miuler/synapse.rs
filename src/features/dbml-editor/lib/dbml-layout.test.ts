@@ -155,4 +155,37 @@ describe('dbml-layout', () => {
     const extracted = extractNodePositions(nodes);
     expect(extracted[tableNodeId('auth.users')]).toEqual({ x: 420, y: 180 });
   });
+
+  it('en modo keys muestra solo PKs y FKs conservando los handles de columna', () => {
+    const { nodes, edges } = buildDbmlGraph(SAMPLE_SCHEMA, {
+      groupBy: 'none',
+      detailLevel: 'keys',
+    });
+    const usersNode = nodes.find((n) => n.id === tableNodeId('auth.users'));
+    const ordersNode = nodes.find((n) => n.id === tableNodeId('billing.orders'));
+
+    expect((usersNode?.data as { visibleColumns: { name: string }[] }).visibleColumns.map((c) => c.name)).toEqual([
+      'id',
+    ]);
+    expect((ordersNode?.data as { visibleColumns: { name: string }[] }).visibleColumns.map((c) => c.name)).toEqual([
+      'id',
+      'user_id',
+    ]);
+    expect(edges[0].sourceHandle).toBe(colSourceHandle('user_id'));
+    expect(edges[0].targetHandle).toBe(colTargetHandle('id'));
+  });
+
+  it('en modo tables oculta todas las columnas y conecta aristas a nivel de tabla', () => {
+    const { nodes, edges } = buildDbmlGraph(SAMPLE_SCHEMA, {
+      groupBy: 'none',
+      detailLevel: 'tables',
+    });
+    const usersNode = nodes.find((n) => n.id === tableNodeId('auth.users'));
+    const ordersNode = nodes.find((n) => n.id === tableNodeId('billing.orders'));
+
+    expect((usersNode?.data as { visibleColumns: unknown[] }).visibleColumns).toEqual([]);
+    expect((ordersNode?.data as { visibleColumns: unknown[] }).visibleColumns).toEqual([]);
+    expect(edges[0].sourceHandle).toBe('src:__table__');
+    expect(edges[0].targetHandle).toBe('tgt:__table__');
+  });
 });

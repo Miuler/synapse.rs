@@ -1,6 +1,7 @@
 import { MarkerType } from '@xyflow/system';
 import type { Edge, Node } from '@xyflow/svelte';
 import type {
+  DbmlColumn,
   DbmlEnum,
   DbmlGroupBy,
   DbmlNodePosition,
@@ -10,6 +11,8 @@ import type {
   DbmlSchema,
   DbmlTable,
 } from '@shared/lib/diagrams';
+
+export type DbmlDetailLevel = 'tables' | 'keys' | 'all';
 
 export interface DbmlGroupNodeData extends Record<string, unknown> {
   label: string;
@@ -22,9 +25,11 @@ export interface DbmlGroupNodeData extends Record<string, unknown> {
 
 export interface DbmlTableNodeData extends Record<string, unknown> {
   table: DbmlTable;
+  visibleColumns: DbmlColumn[];
   fkColumns: string[];
   accentColor: string;
   showNotes: boolean;
+  detailLevel: DbmlDetailLevel;
   highlighted: boolean;
 }
 
@@ -42,6 +47,7 @@ export interface BuildDbmlGraphOptions {
   groupBy: DbmlGroupBy;
   savedPositions?: Record<string, DbmlNodePosition>;
   showNotes?: boolean;
+  detailLevel?: DbmlDetailLevel;
   highlightedTableId?: string | null;
 }
 
@@ -79,10 +85,27 @@ export function colorForKey(key: string): string {
   return GROUP_PALETTE[Math.abs(hash) % GROUP_PALETTE.length];
 }
 
-export function estimateTableHeight(table: DbmlTable, showNotes: boolean): number {
+export function getVisibleColumns(
+  table: DbmlTable,
+  refColumns: ReadonlySet<string>,
+  detailLevel: DbmlDetailLevel,
+): DbmlColumn[] {
+  if (detailLevel === 'tables') return [];
+  if (detailLevel === 'keys') {
+    return table.columns.filter((col) => col.is_pk || refColumns.has(col.name));
+  }
+  return table.columns;
+}
+
+export function estimateTableHeight(
+  table: DbmlTable,
+  showNotes: boolean,
+  visibleColumns: readonly DbmlColumn[] = table.columns,
+): number {
   let h = TABLE_HEADER_H;
   if (showNotes && table.note) h += TABLE_NOTE_H;
-  for (const col of table.columns) {
+  if (visibleColumns.length === 0) return h;
+  for (const col of visibleColumns) {
     h += COLUMN_ROW_H;
     if (showNotes && col.note) h += COLUMN_NOTE_H;
   }
@@ -140,25 +163,43 @@ export function buildDbmlGraph(
   schema: DbmlSchema,
   options: BuildDbmlGraphOptions,
 ): { nodes: Node[]; edges: Edge[] } {
-  const { groupBy, savedPositions = {}, showNotes = true, highlightedTableId = null } = options;
+  const {
+    groupBy,
+    savedPositions = {},
+    showNotes = true,
+    detailLevel = 'all',
+    highlightedTableId = null,
+  } = options;
 
-  // Detectar columnas FK por tabla para mostrar la insignia FK
+  // Detectar columnas FK y columnas que participan en cualquier relación Ref
   const fkByTable = new Map<string, Set<string>>();
+  const refColsByTable = new Map<string, Set<string>>();
+  const addToMapSet = (map: Map<string, Set<string>>, tbl: string, cols: string[]) => {
+    let set = map.get(tbl);
+    if (!set) {
+      set = new Set();
+      map.set(tbl, set);
+    }
+    for (const c of cols) set.add(c);
+  };
   for (const r of schema.refs) {
-    const addFk = (tbl: string, cols: string[]) => {
-      let set = fkByTable.get(tbl);
-      if (!set) {
-        set = new Set();
-        fkByTable.set(tbl, set);
-      }
-      for (const c of cols) set.add(c);
-    };
+    addToMapSet(refColsByTable, r.from_table, r.from_columns);
+    addToMapSet(refColsByTable, r.to_table, r.to_columns);
     if (r.relation === 'n-1' || r.relation === '1-1' || r.relation === 'n-n') {
-      addFk(r.from_table, r.from_columns);
+      addToMapSet(fkByTable, r.from_table, r.from_columns);
     }
     if (r.relation === '1-n' || r.relation === 'n-n') {
-      addFk(r.to_table, r.to_columns);
+      addToMapSet(fkByTable, r.to_table, r.to_columns);
     }
+  }
+
+  const visibleColsByTable = new Map<string, DbmlColumn[]>();
+  const emptySet: ReadonlySet<string> = new Set();
+  for (const tbl of schema.tables) {
+    visibleColsByTable.set(
+      tbl.id,
+      getVisibleColumns(tbl, refColsByTable.get(tbl.id) ?? emptySet, detailLevel),
+    );
   }
 
   const tableById = new Map<string, DbmlTable>();
@@ -237,7 +278,8 @@ export function buildDbmlGraph(
     let maxRight = GROUP_PAD_X + TABLE_WIDTH;
 
     grp.tables.forEach((tbl, idx) => {
-      const h = estimateTableHeight(tbl, showNotes);
+      const visibleCols = visibleColsByTable.get(tbl.id) ?? [];
+      const h = estimateTableHeight(tbl, showNotes, visibleCols);
       const colIdx = idx % colsPerRow;
       if (colIdx === 0 && idx > 0) {
         innerX = GROUP_PAD_X;
@@ -294,9 +336,11 @@ export function buildDbmlGraph(
         position: { x: child.x, y: child.y },
         data: {
           table: child.table,
+          visibleColumns: visibleColsByTable.get(child.table.id) ?? [],
           fkColumns: [...(fkByTable.get(child.table.id) ?? [])],
           accentColor: child.table.header_color ?? grp.color,
           showNotes,
+          detailLevel,
           highlighted: highlightedTableId === child.table.id,
         } satisfies DbmlTableNodeData,
       });
@@ -314,7 +358,8 @@ export function buildDbmlGraph(
       rowMaxH = 0;
     }
     for (const tbl of ungroupedTables) {
-      const h = estimateTableHeight(tbl, showNotes);
+      const visibleCols = visibleColsByTable.get(tbl.id) ?? [];
+      const h = estimateTableHeight(tbl, showNotes, visibleCols);
       if (cursorX > 40 && cursorX + TABLE_WIDTH > MAX_ROW_WIDTH) {
         cursorX = 40;
         cursorY += rowMaxH + INNER_GAP_Y;
@@ -328,9 +373,11 @@ export function buildDbmlGraph(
         position: saved ? { x: saved.x, y: saved.y } : { x: cursorX, y: cursorY },
         data: {
           table: tbl,
+          visibleColumns: visibleCols,
           fkColumns: [...(fkByTable.get(tbl.id) ?? [])],
           accentColor: tbl.header_color ?? colorForKey(tbl.schema ?? tbl.name),
           showNotes,
+          detailLevel,
           highlighted: highlightedTableId === tbl.id,
         } satisfies DbmlTableNodeData,
       });
@@ -414,8 +461,10 @@ export function buildDbmlGraph(
 
     const fromCol = r.from_columns[0];
     const toCol = r.to_columns[0];
-    const hasSrcCol = fromCol && srcTable.columns.some((c) => c.name === fromCol);
-    const hasTgtCol = toCol && tgtTable.columns.some((c) => c.name === toCol);
+    const visibleSrcCols = visibleColsByTable.get(r.from_table) ?? [];
+    const visibleTgtCols = visibleColsByTable.get(r.to_table) ?? [];
+    const hasSrcCol = Boolean(fromCol && visibleSrcCols.some((c) => c.name === fromCol));
+    const hasTgtCol = Boolean(toCol && visibleTgtCols.some((c) => c.name === toCol));
     const isConnectedToHighlight =
       highlightedTableId !== null &&
       (r.from_table === highlightedTableId || r.to_table === highlightedTableId);

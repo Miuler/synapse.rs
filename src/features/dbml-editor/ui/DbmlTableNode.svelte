@@ -6,12 +6,15 @@
   let { data }: NodeProps = $props();
   const nodeData = $derived(data as DbmlTableNodeData);
   const table = $derived(nodeData.table);
+  const visibleColumns = $derived(nodeData.visibleColumns ?? table.columns);
   const fkSet = $derived(new Set(nodeData.fkColumns));
+  const isCompact = $derived(visibleColumns.length === 0);
 </script>
 
 <div
   class="dbml-table-card"
   class:is-highlighted={nodeData.highlighted}
+  class:is-compact={isCompact}
   data-dbml-table={table.id}
   style:--table-accent={nodeData.accentColor}
 >
@@ -43,8 +46,9 @@
     </div>
   {/if}
 
-  <div class="dbml-columns">
-    {#each table.columns as col (col.name)}
+  {#if visibleColumns.length > 0}
+    <div class="dbml-columns">
+      {#each visibleColumns as col (col.name)}
       {@const isFk = fkSet.has(col.name)}
       <div class="dbml-col-block" title={col.note ?? undefined}>
         <div class="dbml-col-row">
@@ -87,8 +91,9 @@
           <div class="dbml-col-note">{col.note}</div>
         {/if}
       </div>
-    {/each}
-  </div>
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -122,6 +127,11 @@
     border-bottom: 1px solid var(--border-primary, #d0d7de);
     border-radius: 5px 5px 0 0;
     cursor: grab;
+  }
+
+  .dbml-table-card.is-compact .dbml-table-header {
+    border-bottom: none;
+    border-radius: 5px;
   }
 
   .dbml-table-header:active {
