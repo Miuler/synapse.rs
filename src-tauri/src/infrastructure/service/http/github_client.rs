@@ -98,11 +98,10 @@ impl GitHubClient {
                 return Ok(secret);
             }
         }
-        if let Ok(env_token) = std::env::var("GITHUB_TOKEN") {
-            if !env_token.trim().is_empty() {
+        if let Ok(env_token) = std::env::var("GITHUB_TOKEN")
+            && !env_token.trim().is_empty() {
                 return Ok(env_token);
             }
-        }
         Err(IssueError::new(
             Kind::MissingToken,
             "GitHub token not configured (set connection secret or GITHUB_TOKEN)",

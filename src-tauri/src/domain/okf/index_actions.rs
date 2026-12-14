@@ -30,7 +30,7 @@ pub fn remove_index_entry(content: &str, entry_line: &str) -> String {
     if out.is_empty() {
         return String::new();
     }
-    let mut joined = out.drain(..).collect::<Vec<_>>().join("\n");
+    let mut joined = std::mem::take(&mut out).join("\n");
     joined.push('\n');
     joined
 }

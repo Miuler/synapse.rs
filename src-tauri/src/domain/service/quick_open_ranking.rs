@@ -84,8 +84,8 @@ impl QuickOpenRanking {
         // Si la consulta coincide exactamente con la ruta o el nombre de la carpeta,
         // su `index.md` (y luego `<carpeta>.md` si existe dentro de ella) suben al inicio.
         let query_folder = self.query_lower.trim_matches('/');
-        if !query_folder.is_empty() {
-            if let Some((folder_path, _)) = path.rsplit_once('/') {
+        if !query_folder.is_empty()
+            && let Some((folder_path, _)) = path.rsplit_once('/') {
                 let folder_path_lower = folder_path.to_lowercase();
                 let folder_name_lower = folder_path_lower
                     .rsplit('/')
@@ -112,7 +112,6 @@ impl QuickOpenRanking {
                     }
                 }
             }
-        }
 
         score += self.recency_bonus(candidate.last_opened_nanos);
         Some(score)

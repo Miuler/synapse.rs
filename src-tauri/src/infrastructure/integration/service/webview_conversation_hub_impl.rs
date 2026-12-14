@@ -376,7 +376,7 @@ impl WebviewConversationHubImpl {
                 }
             })
             .collect();
-        out.sort_by(|a, b| a.vault.to_lowercase().cmp(&b.vault.to_lowercase()));
+        out.sort_by_key(|a| a.vault.to_lowercase());
         out
     }
 

@@ -2621,14 +2621,13 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                 .path
                 .canonicalize()
                 .unwrap_or_else(|_| target.path.clone());
-            if target_canon != here {
-                if let Err(e) = self.ensure_vault_access(&here, &target, false) {
+            if target_canon != here
+                && let Err(e) = self.ensure_vault_access(&here, &target, false) {
                     return McpCallToolResult::error(e);
                 }
-            }
-            if target.open || target_canon == here {
-                if let Ok(hub) = self.conversations() {
-                    if let Ok(Value::Array(items)) = hub.list(self.caller.as_deref()) {
+            if (target.open || target_canon == here)
+                && let Ok(hub) = self.conversations()
+                    && let Ok(Value::Array(items)) = hub.list(self.caller.as_deref()) {
                         let filtered: Vec<Value> = items
                             .into_iter()
                             .filter(|item| {
@@ -2654,8 +2653,6 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                             return to_text(&filtered, "");
                         }
                     }
-                }
-            }
             let saved = Self::saved_conversations_for(&target.name, &target_canon, target.open);
             return to_text(&saved, "");
         }
@@ -2669,8 +2666,8 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             Ok(other) => return to_text(&other, ""),
             Err(e) => return McpCallToolResult::error(e),
         };
-        if include_closed {
-            if let Some(catalog) = &self.vault_catalog {
+        if include_closed
+            && let Some(catalog) = &self.vault_catalog {
                 let access = read_vault_access(&here);
                 for v in catalog.list() {
                     if v.open {
@@ -2683,7 +2680,6 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                     }
                 }
             }
-        }
         to_text(&live, "")
     }
 

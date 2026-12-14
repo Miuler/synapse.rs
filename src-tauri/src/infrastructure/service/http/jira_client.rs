@@ -109,11 +109,10 @@ impl JiraClient {
                 return Ok(secret);
             }
         }
-        if let Ok(env_token) = std::env::var("JIRA_TOKEN") {
-            if !env_token.trim().is_empty() {
+        if let Ok(env_token) = std::env::var("JIRA_TOKEN")
+            && !env_token.trim().is_empty() {
                 return Ok(env_token);
             }
-        }
         Err(IssueError::new(
             Kind::MissingToken,
             "Jira token not configured (set connection secret or JIRA_TOKEN)",
