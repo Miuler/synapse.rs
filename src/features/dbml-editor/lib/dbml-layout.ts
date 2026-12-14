@@ -31,6 +31,7 @@ export interface DbmlTableNodeData extends Record<string, unknown> {
   showNotes: boolean;
   detailLevel: DbmlDetailLevel;
   isExpanded?: boolean;
+  hideSchema?: boolean;
   onToggleExpand?: (tableId: string) => void;
   highlighted: boolean;
 }
@@ -349,6 +350,7 @@ export function buildDbmlGraph(
           showNotes,
           detailLevel,
           isExpanded: expandedTableIds?.has(child.table.id) ?? false,
+          hideSchema: grp.kind === 'schema',
           onToggleExpand,
           highlighted: highlightedTableId === child.table.id,
         } satisfies DbmlTableNodeData,

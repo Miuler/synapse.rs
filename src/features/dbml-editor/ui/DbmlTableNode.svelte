@@ -25,13 +25,15 @@
 
   <div class="dbml-table-header">
     <div class="dbml-table-title">
-      {#if table.schema}
-        <span class="dbml-schema-prefix">{table.schema}.</span>
+      {#if table.schema && !nodeData.hideSchema}
+        <span class="dbml-schema-prefix">{table.schema}</span>
       {/if}
-      <span class="dbml-table-name">{table.name}</span>
-      {#if table.alias}
-        <span class="dbml-table-alias">as {table.alias}</span>
-      {/if}
+      <div class="dbml-table-name-row">
+        <span class="dbml-table-name">{table.name}</span>
+        {#if table.alias}
+          <span class="dbml-table-alias">as {table.alias}</span>
+        {/if}
+      </div>
     </div>
     {#if table.note && !nodeData.showNotes}
       <span class="dbml-note-icon" title={table.note}>
@@ -168,9 +170,20 @@
   }
 
   .dbml-schema-prefix {
+    display: block;
     color: var(--text-muted, #656d76);
     font-weight: 500;
-    font-size: 11px;
+    font-size: 10px;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dbml-table-name-row {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .dbml-table-name {
