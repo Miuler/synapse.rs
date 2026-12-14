@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import { startAppOnVault, type Session } from './harness';
+import { startAppOnVault, type Session } from '../harness';
 
 const SHOTS = process.env.E2E_SHOTS;
 let s: Session;
@@ -127,7 +127,7 @@ paths:
 beforeAll(async () => {
   base = mkdtempSync(join(tmpdir(), 'synapse-e2e-docs-office-'));
   mkdirSync(join(base, '.synapse'), { recursive: true });
-  copyFileSync(join(import.meta.dir, 'fixtures/informe.docx'), join(base, 'informe.docx'));
+  copyFileSync(join(import.meta.dir, '../fixtures/informe.docx'), join(base, 'informe.docx'));
   writeFileSync(join(base, 'presupuesto.xlsx'), buildXlsx());
   writeFileSync(join(base, 'guia-arquitectura.pdf'), buildPdf());
   writeFileSync(join(base, 'openapi.yaml'), OPENAPI);

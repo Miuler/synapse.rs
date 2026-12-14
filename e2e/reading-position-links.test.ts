@@ -83,7 +83,13 @@ it('conserva la posición al volver a lectura', async () => {
   await s.browser.waitUntil(async () => (await headings()) === 40, { timeout: 20_000 });
   await atTop('Parte 20', 'la lectura no volvió a la parte 20');
   // Sigue ahí cuando las imágenes terminan de cargar
-  await s.browser.pause(1_500);
+  await s.browser.waitUntil(
+    () =>
+      s.browser.execute(() =>
+        [...document.querySelectorAll<HTMLImageElement>('.tab-pane:not(.hidden) .markdown-body img')].every((i) => i.complete),
+      ) as Promise<boolean>,
+    { timeout: 10_000, timeoutMsg: 'las imágenes no terminaron de cargar' },
+  );
   expect(await topPart()).toStartWith('Parte 20');
 }, 90_000);
 
@@ -111,6 +117,12 @@ it('tras ir a un título, volver de edición respeta dónde se quedó', async ()
   await s.browser.pause(300);
   await toggle(false);
   await s.browser.waitUntil(async () => (await headings()) === 40, { timeout: 20_000 });
-  await s.browser.pause(1_500);
+  await s.browser.waitUntil(
+    () =>
+      s.browser.execute(() =>
+        [...document.querySelectorAll<HTMLImageElement>('.tab-pane:not(.hidden) .markdown-body img')].every((i) => i.complete),
+      ) as Promise<boolean>,
+    { timeout: 10_000, timeoutMsg: 'las imágenes no terminaron de cargar' },
+  );
   expect(await topPart()).toStartWith('Parte 30');
 }, 90_000);

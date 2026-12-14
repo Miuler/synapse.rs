@@ -2,7 +2,7 @@
 // En modo dev, invokeTauri (shared/api/tauri-client.ts) anota cada llamada y su duración en
 // window.__synapseIpcLog.
 import { afterAll, beforeAll, expect, it } from 'bun:test';
-import { startApp, type Session } from './harness';
+import { startApp, type Session } from '../harness';
 
 const NOTES = 6000;
 let s: Session;

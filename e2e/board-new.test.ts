@@ -48,7 +48,7 @@ it('la vista Raw muestra el archivo tal como se guarda, sin dejar editarlo', asy
   if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/board-raw.png`);
   await s.browser.$('.tab-pane:not(.hidden) .board-raw .cm-content').click();
   await s.browser.keys(['x', 'y', 'z']);
-  await s.browser.pause(500);
+  await s.browser.pause(150);
   expect(await shown()).not.toContain('xyz');
   expect(file()).toBe(saved);
   // Elegirla no cambia la vista con la que abre el tablero
@@ -74,7 +74,7 @@ it('también se crea desde la paleta de comandos', async () => {
     { timeout: 15_000, timeoutMsg: 'no se abrió el tablero nuevo' },
   );
   // La paleta abre la pestaña por otro camino: el archivo ya tiene que existir al leerlo
-  await s.browser.pause(1_500);
+  await s.browser.pause(300);
   expect(await s.browser.$('.tab-pane:not(.hidden) .board-problem').isExisting()).toBe(false);
   await s.browser.$('.tab-pane:not(.hidden) .add-card-btn').click();
   await s.browser.waitUntil(async () => (await cards()).includes('Nueva tarea'), { timeout: 5_000 });

@@ -9,7 +9,7 @@ import { startApp, type Session } from './harness';
 let s: Session;
 
 beforeAll(async () => {
-  s = await startApp({ 'plan anual.md': '# Plan anual\n\ntexto\n', 'otra.md': '# Otra\n' }, { isolated: true });
+  s = await startApp({ 'plan anual.md': '# Plan anual\n\ntexto\n', 'otra.md': '# Otra\n' });
   await s.browser.$('.file-tree-item[data-path="otra.md"]').waitForExist({ timeout: 30_000 });
 }, 120_000);
 afterAll(() => s?.close());

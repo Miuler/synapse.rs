@@ -27,7 +27,7 @@ const ROOT = resolve(import.meta.dir, '..');
 // Las e2e usan el mismo binario de desarrollo (`target/debug`, el de `cargo build` o `tauri dev`), que carga
 // la interfaz desde el 5173: así no hace falta una segunda compilación completa. Si el 5173 ya está ocupado,
 // se reutiliza solo si es el Vite de Synapse (puede ser otro proyecto).
-const VITE_PORT = 5173;
+const VITE_PORT = 5273;
 const APP = process.env.E2E_APP ?? join(ROOT, 'src-tauri/target/debug/synapsers');
 const E2E_DIST_REL = 'node_modules/.cache/synapse-e2e-dist';
 const E2E_DIST = join(ROOT, E2E_DIST_REL);
@@ -531,18 +531,18 @@ let exitHookRegistered = false;
 function registerExitCleanup(): void {
   if (exitHookRegistered) return;
   exitHookRegistered = true;
-  process.on('exit', () => {
+  const cleanupOnExit = () => {
     if (shared) {
       const s = shared;
       shared = null;
       if (s.raw.reaper?.pid) {
         try {
-          process.kill(-s.raw.reaper.pid, 'SIGTERM');
+          process.kill(-s.raw.reaper.pid, 'SIGKILL');
         } catch {}
       }
       if (s.raw.driver.pid) {
         try {
-          process.kill(-s.raw.driver.pid, 'SIGTERM');
+          process.kill(-s.raw.driver.pid, 'SIGKILL');
         } catch {}
       }
       spawnSync('pkill', ['-f', `synapsers ${s.raw.initialArgs.join(' ')}`]);
@@ -557,6 +557,16 @@ function registerExitCleanup(): void {
       } catch {}
       ownVite = null;
     }
+    printFinalReport();
+  };
+  process.on('exit', cleanupOnExit);
+  process.on('SIGINT', () => {
+    cleanupOnExit();
+    process.exit(130);
+  });
+  process.on('SIGTERM', () => {
+    cleanupOnExit();
+    process.exit(143);
   });
 }
 
@@ -655,6 +665,71 @@ function makeBorrowedSession(s: SharedSession, base: string, vault: string, owns
   };
 }
 
+const TOTAL_TEST_FILES = readdirSync(import.meta.dir).filter((f) => f.endsWith('.test.ts')).length;
+const SUITE_START_MS = Date.now();
+let completedFiles = 0;
+const fileStats: { name: string; ms: number; reused: boolean }[] = [];
+
+function callerTestFile(): string {
+  const stack = new Error().stack ?? '';
+  const match = stack.match(/e2e\/([^\s/:)]+\.test\.ts)/);
+  return match?.[1] ?? `sesión-${completedFiles + 1}`;
+}
+
+function fmtDuration(ms: number): string {
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(1)}s`;
+  const m = Math.floor(s / 60);
+  const rem = Math.round(s % 60);
+  return `${m}m${rem.toString().padStart(2, '0')}s`;
+}
+
+function trackProgress(session: Session, reused: boolean): Session {
+  const fileStartMs = Date.now();
+  const name = callerTestFile();
+  const origClose = session.close;
+  session.close = async () => {
+    try {
+      await origClose();
+    } finally {
+      completedFiles++;
+      const fileMs = Date.now() - fileStartMs;
+      fileStats.push({ name, ms: fileMs, reused });
+      const elapsedMs = Date.now() - SUITE_START_MS;
+      const avgMs = elapsedMs / completedFiles;
+      const remaining = Math.max(0, TOTAL_TEST_FILES - completedFiles);
+      const eta = remaining > 0 ? ` | ETA ~${fmtDuration(avgMs * remaining)}` : '';
+      const mode = reused ? 'reusada' : 'nueva';
+      console.error(
+        `[e2e ${completedFiles}/${TOTAL_TEST_FILES} archivos] ${name}: ${fmtDuration(fileMs)} | transcurrido ${fmtDuration(elapsedMs)}${eta} (${mode})`,
+      );
+    }
+  };
+  return session;
+}
+
+function printFinalReport(): void {
+  if (fileStats.length === 0) return;
+  const totalMs = Date.now() - SUITE_START_MS;
+  const reusedCount = fileStats.filter((s) => s.reused).length;
+  const newCount = fileStats.length - reusedCount;
+  const sumMs = fileStats.reduce((acc, s) => acc + s.ms, 0);
+  const avgMs = sumMs / fileStats.length;
+  const sorted = [...fileStats].sort((a, b) => b.ms - a.ms);
+  const fastest = sorted[sorted.length - 1];
+  const slowest = sorted.slice(0, 5);
+
+  console.error('\n--- Resumen E2E ---');
+  console.error(`Archivos ejecutados : ${fileStats.length}/${TOTAL_TEST_FILES}`);
+  console.error(`Sesiones            : ${reusedCount} reusadas, ${newCount} nuevas`);
+  console.error(`Tiempo total        : ${fmtDuration(totalMs)} (promedio ${fmtDuration(avgMs)}/archivo, más rápido ${fastest.name} ${fmtDuration(fastest.ms)})`);
+  console.error('Más lentos          :');
+  for (const s of slowest) {
+    console.error(`  - ${s.name}: ${fmtDuration(s.ms)} (${s.reused ? 'reusada' : 'nueva'})`);
+  }
+  console.error('-------------------\n');
+}
+
 async function launchOrReuse(
   base: string,
   vault: string,
@@ -673,8 +748,9 @@ async function launchOrReuse(
     let currentVault = vault;
     const extraDirs: string[] = [];
 
-    return {
-      browser: raw.browser,
+    return trackProgress(
+      {
+        browser: raw.browser,
       get vault() {
         return currentVault;
       },
@@ -694,11 +770,13 @@ async function launchOrReuse(
         const f = Bun.file(viteLogPath);
         return (await f.exists()) ? await f.text() : '';
       },
-      async close() {
-        await raw.closeRaw();
-        for (const d of extraDirs) rmSync(d, { recursive: true, force: true });
+        async close() {
+          await raw.closeRaw();
+          for (const d of extraDirs) rmSync(d, { recursive: true, force: true });
+        },
       },
-    };
+      false,
+    );
   }
 
   if (shared) {
@@ -721,7 +799,7 @@ async function launchOrReuse(
         await ensureVite(viteLog);
         await resetAndNavigate(shared.raw.browser, vault);
         flushPendingDirs(shared);
-        return makeBorrowedSession(shared, base, vault, ownsBase);
+        return trackProgress(makeBorrowedSession(shared, base, vault, ownsBase), true);
       } catch {
         await closeShared();
       }
@@ -734,7 +812,7 @@ async function launchOrReuse(
   mkdirSync(join(idleVault, '.synapse'), { recursive: true });
   const raw = await launchRaw(sharedBase, args, true);
   shared = { raw, idleVault, pendingCleanupDirs: [] };
-  return makeBorrowedSession(shared, base, vault, ownsBase);
+  return trackProgress(makeBorrowedSession(shared, base, vault, ownsBase), false);
 }
 
 /**

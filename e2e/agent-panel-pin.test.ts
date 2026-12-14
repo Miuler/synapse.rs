@@ -6,7 +6,7 @@ import { startApp, type Session } from './harness';
 let s: Session;
 
 beforeAll(async () => {
-  s = await startApp({ 'uno.md': '# Uno\n' }, { isolated: true });
+  s = await startApp({ 'uno.md': '# Uno\n' });
   await s.browser.$('.file-tree-item[data-path="uno.md"]').waitForExist({ timeout: 30_000 });
   await s.browser.execute(() => (document.querySelector('.file-tree-item[data-path="uno.md"]') as HTMLElement).click());
 }, 120_000);

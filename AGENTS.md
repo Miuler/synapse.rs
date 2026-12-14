@@ -200,8 +200,12 @@ Las e2e abren la app real; **nunca** se ejecutan en el escritorio del usuario, s
 embebida Xephyr `:100`:
 
 ```bash
-# Suite completa
+# Suite completa (pruebas funcionales diarias)
 bun run test:e2e:embedded:run
+
+# Pruebas de rendimiento/perfilado (e2e/perf) y capturas de documentación (e2e/docs), bajo demanda
+bun run test:e2e:perf
+bun run test:e2e:docs
 
 # Solo algunos archivos (mismo entorno)
 GDK_BACKEND=x11 DISPLAY=:100 bun e2e/quick.ts <nombre-sin-.test.ts>

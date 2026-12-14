@@ -10,7 +10,7 @@
 // final lista los hilos que más CPU usaron, para saber qué parte del backend o del webview trabaja.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { readdirSync, readFileSync } from 'fs';
-import { startAppOnVault, type Session } from './harness';
+import { startAppOnVault, type Session } from '../harness';
 
 const VAULT = process.env.SYNAPSE_REAL_VAULT;
 const CLK_TCK = 100;

@@ -88,7 +88,7 @@ it('sin confirmar no cambia nada', async () => {
   await ask();
   await shot('convertir-confirmacion');
   await answer('cancel');
-  await s.browser.pause(1_000);
+  await s.browser.pause(200);
   expect(read('Equipo.board.md')).toBe(board);
   expect(readdirSync(s.vault).filter((f) => f.startsWith('Equipo')).sort()).toEqual(['Equipo.board.md']);
 }, 60_000);

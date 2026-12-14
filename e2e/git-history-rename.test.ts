@@ -26,7 +26,7 @@ beforeAll(async () => {
   git('commit', '-qm', 'mueve a src');
   writeFileSync(join(vault, 'src', 'components', 'diagrama.md'), '# Diagrama\n\nversión nueva\n');
   git('commit', '-qam', 'actualiza');
-  s = await startAppOnVault(vault, { isolated: true });
+  s = await startAppOnVault(vault);
   await s.browser.$('.file-tree-item[data-path="src"]').waitForExist({ timeout: 30_000 });
 }, 120_000);
 afterAll(async () => {

@@ -7,7 +7,7 @@
 // borra notas.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { readdirSync, readFileSync } from 'fs';
-import { startAppOnVault, type Session } from './harness';
+import { startAppOnVault, type Session } from '../harness';
 
 const VAULT = process.env.SYNAPSE_REAL_VAULT;
 const shots = process.env.E2E_SHOTS;
