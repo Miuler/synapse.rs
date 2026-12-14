@@ -26,6 +26,7 @@
   import { LaserCanvas, LaserToggle, laserShortcuts, LASER_CURSOR } from '@shared/ui/laser-pointer';
   import type { DbmlGroupBy, DbmlNodePosition, DbmlSchema } from '@shared/lib/diagrams';
   import { t } from '@shared/lib/i18n';
+  import { appSettings } from '@entities/settings';
   import {
     buildDbmlGraph,
     extractNodePositions,
@@ -70,10 +71,28 @@
     dbmlNote: DbmlNoteNode,
   };
 
+  const DETAIL_KEY = 'synapse.dbml.detailLevel';
+  function getDetailStorageKey(): string {
+    const vault = appSettings.lastOpenedFolder;
+    return vault ? `${DETAIL_KEY}:${vault}` : DETAIL_KEY;
+  }
+  function loadDetailLevel(): DbmlDetailLevel {
+    try {
+      const raw = localStorage.getItem(getDetailStorageKey());
+      if (raw === 'tables' || raw === 'keys' || raw === 'all') return raw;
+    } catch { /* ignore */ }
+    return 'all';
+  }
+
   let nodes = $state.raw<Node[]>([]);
   let edges = $state.raw<Edge[]>([]);
   let highlightedTableId = $state<string | null>(null);
-  let detailLevel = $state<DbmlDetailLevel>('all');
+  let expandedTableIds = $state<Set<string>>(new Set());
+  let detailLevel = $state<DbmlDetailLevel>(loadDetailLevel());
+  $effect(() => {
+    void appSettings.lastOpenedFolder;
+    detailLevel = loadDetailLevel();
+  });
   let detailMenuOpen = $state(false);
   let detailMenuRef = $state<HTMLDivElement | null>(null);
   let showMinimap = $state(true);
@@ -92,6 +111,8 @@
       savedPositions,
       showNotes,
       detailLevel,
+      expandedTableIds,
+      onToggleExpand: toggleTableExpand,
       highlightedTableId,
     });
     nodes = graph.nodes;
@@ -158,6 +179,20 @@
     highlightedTableId = null;
   }
 
+  function toggleTableExpand(tableId: string) {
+    if (detailLevel === 'all') return;
+    const next = new Set(expandedTableIds);
+    if (next.has(tableId)) next.delete(tableId);
+    else next.add(tableId);
+    expandedTableIds = next;
+  }
+
+  function handleNodeDblClick({ node }: { node: Node; event: MouseEvent }) {
+    if (node.type !== 'dbmlTable') return;
+    const { table } = node.data as DbmlTableNodeData;
+    toggleTableExpand(table.id);
+  }
+
   const groupOptions: { value: DbmlGroupBy; labelKey: string }[] = [
     { value: 'auto', labelKey: 'diagramViewer.dbmlGroupAuto' },
     { value: 'schema', labelKey: 'diagramViewer.dbmlGroupSchema' },
@@ -207,9 +242,10 @@
       nodesConnectable={false}
       nodesDraggable={!isLaserMode}
       elementsSelectable={!isLaserMode}
-      panOnDrag={isLaserMode ? [1, 2] : true}
+      panOnDrag={isLaserMode ? [1, 2] : [0, 1, 2]}
       zoomOnScroll={!isLaserMode}
       onnodedragstop={handleNodeDragStop}
+      onnodedblclick={handleNodeDblClick}
       onnodepointerenter={handleNodeMouseEnter}
       onnodepointerleave={handleNodeMouseLeave}
     >
@@ -273,7 +309,9 @@
                     data-dbml-detail-option={opt.value}
                     onclick={() => {
                       detailLevel = opt.value;
+                      if (opt.value === 'all') expandedTableIds = new Set();
                       detailMenuOpen = false;
+                      try { localStorage.setItem(getDetailStorageKey(), opt.value); } catch { /* ignore */ }
                     }}
                   >
                     <span class="dbml-detail-item-icon">

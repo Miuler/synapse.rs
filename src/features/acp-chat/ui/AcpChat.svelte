@@ -47,6 +47,7 @@
     CircleDot,
     Shrink,
     ChevronDown,
+    ChevronRight,
     Copy,
     Clock,
     Check,
@@ -731,8 +732,12 @@
   }
   // Modelo y modo, en corto junto a la línea de contexto (nombres completos en el tooltip y el menú)
   let optsOpen = $state(false);
+  let expandedModelId = $state<string | null>(null);
   $effect(() => {
-    if (!optsOpen) return;
+    if (!optsOpen) {
+      expandedModelId = null;
+      return;
+    }
     const close = () => (optsOpen = false);
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
@@ -1041,32 +1046,48 @@
                 {#if conv.session.models.length}
                   <div class="acp-opts-head">{t('acp.chat.modelMenuHead')}</div>
                   {#each conv.session.models as m (m.id)}
+                    {@const hasEfforts = conv.session.efforts.length > 0}
+                    {@const isExpanded = hasEfforts && expandedModelId === m.id}
                     <button
                       type="button"
                       role="menuitemradio"
                       aria-checked={m.id === conv.currentModel}
+                      aria-expanded={hasEfforts ? isExpanded : undefined}
+                      class="acp-opts-model-btn"
                       class:selected={m.id === conv.currentModel}
-                      onclick={() => {
-                        if (!conv.session?.efforts.length) optsOpen = false;
+                      onclick={(e) => {
                         conv.setModel(m.id);
-                      }}>{m.name || m.id}</button
+                        if (hasEfforts) {
+                          e.stopPropagation();
+                          expandedModelId = isExpanded ? null : m.id;
+                        } else {
+                          optsOpen = false;
+                        }
+                      }}
                     >
-                  {/each}
-                {/if}
-                {#if conv.session.efforts.length}
-                  <div class="acp-opts-head">{t('acp.chat.effortMenuHead')}</div>
-                  {#each conv.session.efforts as e (e.id)}
-                    <button
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={e.id === conv.currentEffort}
-                      class:selected={e.id === conv.currentEffort}
-                      title={e.description ?? ''}
-                      onclick={() => {
-                        optsOpen = false;
-                        conv.setEffort(e.id);
-                      }}>{e.name || e.id}</button
-                    >
+                      <span>{m.name || m.id}</span>
+                      {#if hasEfforts}
+                        <ChevronRight size={11} class={isExpanded ? 'acp-opts-chevron open' : 'acp-opts-chevron'} />
+                      {/if}
+                    </button>
+                    {#if isExpanded}
+                      <div class="acp-opts-submenu" role="menu">
+                        {#each conv.session.efforts as e (e.id)}
+                          <button
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={e.id === conv.currentEffort}
+                            class:selected={e.id === conv.currentEffort}
+                            title={e.description ?? ''}
+                            onclick={() => {
+                              optsOpen = false;
+                              expandedModelId = null;
+                              conv.setEffort(e.id);
+                            }}>{e.name || e.id}</button
+                          >
+                        {/each}
+                      </div>
+                    {/if}
                   {/each}
                 {/if}
                 {#if !isAside && conv.session.modes.length}
@@ -2121,6 +2142,28 @@
   .acp-opts-menu button.selected {
     color: var(--accent);
     font-weight: 600;
+  }
+  .acp-opts-model-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+  }
+  :global(.acp-opts-chevron) {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    transition: transform 0.12s ease;
+  }
+  :global(.acp-opts-chevron.open) {
+    transform: rotate(90deg);
+  }
+  .acp-opts-submenu {
+    display: flex;
+    flex-direction: column;
+    margin: 2px 0 4px 10px;
+    padding-left: 6px;
+    border-left: 2px solid var(--border-secondary);
   }
   .acp-usage-spacer {
     flex: 1;

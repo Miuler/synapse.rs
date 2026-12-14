@@ -30,6 +30,8 @@ export interface DbmlTableNodeData extends Record<string, unknown> {
   accentColor: string;
   showNotes: boolean;
   detailLevel: DbmlDetailLevel;
+  isExpanded?: boolean;
+  onToggleExpand?: (tableId: string) => void;
   highlighted: boolean;
 }
 
@@ -48,6 +50,8 @@ export interface BuildDbmlGraphOptions {
   savedPositions?: Record<string, DbmlNodePosition>;
   showNotes?: boolean;
   detailLevel?: DbmlDetailLevel;
+  expandedTableIds?: Set<string>;
+  onToggleExpand?: (tableId: string) => void;
   highlightedTableId?: string | null;
 }
 
@@ -168,6 +172,8 @@ export function buildDbmlGraph(
     savedPositions = {},
     showNotes = true,
     detailLevel = 'all',
+    expandedTableIds,
+    onToggleExpand,
     highlightedTableId = null,
   } = options;
 
@@ -196,9 +202,10 @@ export function buildDbmlGraph(
   const visibleColsByTable = new Map<string, DbmlColumn[]>();
   const emptySet: ReadonlySet<string> = new Set();
   for (const tbl of schema.tables) {
+    const effectiveDetail = expandedTableIds?.has(tbl.id) ? 'all' : detailLevel;
     visibleColsByTable.set(
       tbl.id,
-      getVisibleColumns(tbl, refColsByTable.get(tbl.id) ?? emptySet, detailLevel),
+      getVisibleColumns(tbl, refColsByTable.get(tbl.id) ?? emptySet, effectiveDetail),
     );
   }
 
@@ -378,6 +385,8 @@ export function buildDbmlGraph(
           accentColor: tbl.header_color ?? colorForKey(tbl.schema ?? tbl.name),
           showNotes,
           detailLevel,
+          isExpanded: expandedTableIds?.has(tbl.id) ?? false,
+          onToggleExpand,
           highlighted: highlightedTableId === tbl.id,
         } satisfies DbmlTableNodeData,
       });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Handle, Position, type NodeProps } from '@xyflow/svelte';
-  import { KeyRound, Link2, MessageSquareText } from 'lucide-svelte';
+  import { ChevronsDownUp, ChevronsUpDown, KeyRound, Link2, MessageSquareText } from 'lucide-svelte';
   import { colSourceHandle, colTargetHandle, type DbmlTableNodeData } from '../lib/dbml-layout';
 
   let { data }: NodeProps = $props();
@@ -36,6 +36,24 @@
       <span class="dbml-note-icon" title={table.note}>
         <MessageSquareText size={13} />
       </span>
+    {/if}
+    {#if nodeData.detailLevel !== 'all' && (nodeData.isExpanded || visibleColumns.length < table.columns.length)}
+      <button
+        type="button"
+        class="dbml-expand-btn"
+        class:is-expanded={nodeData.isExpanded}
+        onpointerdown={(e) => e.stopPropagation()}
+        onclick={(e) => {
+          e.stopPropagation();
+          nodeData.onToggleExpand?.(table.id);
+        }}
+      >
+        {#if nodeData.isExpanded}
+          <ChevronsDownUp size={13} />
+        {:else}
+          <ChevronsUpDown size={13} />
+        {/if}
+      </button>
     {/if}
   </div>
 
@@ -171,6 +189,28 @@
     color: var(--text-muted, #656d76);
     display: inline-flex;
     flex-shrink: 0;
+  }
+
+  .dbml-expand-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .dbml-expand-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-tertiary);
+  }
+
+  .dbml-expand-btn.is-expanded {
+    color: var(--accent);
   }
 
   .dbml-table-note {
