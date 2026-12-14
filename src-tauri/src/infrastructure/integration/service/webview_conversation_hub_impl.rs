@@ -412,6 +412,21 @@ impl WebviewConversationHubImpl {
         }
     }
 
+    fn emit_notification(&self, level: &str, title: &str, detail: Option<&str>, source: &str) {
+        let handle = self.app_handle.lock().ok().and_then(|g| g.clone());
+        if let Some(h) = handle {
+            let _ = h.emit(
+                "app://notification",
+                json!({
+                    "level": level,
+                    "title": title,
+                    "detail": detail,
+                    "source": source,
+                }),
+            );
+        }
+    }
+
     /// Observa eventos ACP (`acp://stream`, `acp://status`) para capturar respuestas de turnos
     /// peer en segundo plano y disparar turnos encolados cuando una sesión queda libre.
     pub fn on_agent_event(&self, name: &str, payload: &Value) {
@@ -535,6 +550,12 @@ impl WebviewConversationHubImpl {
         let hub = self.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(err) = hub.start_background_conversation_and_send(request.clone()).await {
+                hub.emit_notification(
+                    "error",
+                    "Failed to start peer conversation",
+                    Some(&err),
+                    "peer",
+                );
                 let (vname, vpath) = hub
                     .registry
                     .lock()
@@ -923,7 +944,15 @@ impl WebviewConversationHubImpl {
                     let reply_text = match prompt_res {
                         Ok(_) if !captured.trim().is_empty() => captured,
                         Ok(_) => "(Agent completed the turn with no text output.)".into(),
-                        Err(e) => format!("[Error in {}]: {e}", target.from_vault),
+                        Err(e) => {
+                            hub.emit_notification(
+                                "error",
+                                "Peer agent turn failed",
+                                Some(&e),
+                                "peer",
+                            );
+                            format!("[Error in {}]: {e}", target.from_vault)
+                        }
                     };
                     let payload = json!({
                         "action": "deliver",
@@ -939,15 +968,29 @@ impl WebviewConversationHubImpl {
                         "hops": target.hops + 1,
                     });
                     let remote_path = target.remote_path;
+                    let hub_notify = hub.clone();
                     let _ = tauri::async_runtime::spawn_blocking(move || {
                         if let Err(err) = PeerInstancesImpl.send(&remote_path, payload) {
                             super::acp::debug_log::log_value(
                                 "peer-deliver-error",
                                 json!({ "to": remote_path, "error": err }),
                             );
+                            hub_notify.emit_notification(
+                                "error",
+                                "Failed to deliver reply to remote vault",
+                                Some(&format!("{remote_path}: {err}")),
+                                "peer",
+                            );
                         }
                     })
                     .await;
+                } else if let Err(e) = prompt_res {
+                    hub.emit_notification(
+                        "error",
+                        "Background agent turn failed",
+                        Some(&e),
+                        "peer",
+                    );
                 }
             }
         });

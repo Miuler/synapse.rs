@@ -3,6 +3,7 @@
 // plano, despacho de prompts y respuestas automáticas. Esta capa actúa como puente ligero de UI:
 // sincroniza el snapshot, adopta eventos idempotentes del buzón y expone `decisions`/`forget`.
 import { t } from '@shared/lib/i18n';
+import { notificationStore } from '@shared/lib/notifications';
 import { agentApi } from '../api/agent.api';
 import { Conversation, MAX_AGENT_HOPS, type AgentStore, type Sender } from './agent-store.svelte';
 import { load, save } from './storage';
@@ -84,6 +85,7 @@ export class PeerLink {
           } catch (e) {
             const detail = e instanceof Error ? e.message : String(e);
             console.warn('[peer-inbox] error procesando mensaje entrante:', detail);
+            notificationStore.error(t('notifications.peerInboxError'), detail, 'peer');
           }
         }
       } while (this.#drainAgain);
@@ -215,7 +217,13 @@ export class PeerLink {
         hops,
       });
     } catch (e) {
-      from.error(t('acp.peer.replyFailed', { vault: remote.vault, detail: e instanceof Error ? e.message : String(e) }));
+      const detail = e instanceof Error ? e.message : String(e);
+      from.error(t('acp.peer.replyFailed', { vault: remote.vault, detail }));
+      notificationStore.error(
+        t('acp.peer.replyFailed', { vault: remote.vault, detail }),
+        undefined,
+        'peer',
+      );
     }
   }
 

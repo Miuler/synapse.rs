@@ -2691,4 +2691,14 @@ export const es: TranslationSchema = {
   boardDraft: {
     closedError: 'La configuración se cerró',
   },
+  notifications: {
+    title: 'Notificaciones',
+    buttonTitle: 'Notificaciones y errores',
+    empty: 'No hay notificaciones ni errores.',
+    clearAll: 'Limpiar todo',
+    copyDetail: 'Copiar detalle',
+    copied: 'Detalle copiado',
+    dismiss: 'Descartar',
+    peerInboxError: 'Error al procesar mensaje entrante de otra instancia',
+  },
 };

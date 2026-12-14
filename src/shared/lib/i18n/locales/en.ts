@@ -2690,4 +2690,14 @@ export const en = {
   boardDraft: {
     closedError: 'Configuration closed',
   },
+  notifications: {
+    title: 'Notifications',
+    buttonTitle: 'Notifications & errors',
+    empty: 'No notifications or errors yet.',
+    clearAll: 'Clear all',
+    copyDetail: 'Copy details',
+    copied: 'Details copied',
+    dismiss: 'Dismiss',
+    peerInboxError: 'Error processing incoming peer message',
+  },
 } as const;

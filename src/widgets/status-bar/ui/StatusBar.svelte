@@ -18,6 +18,11 @@
     Copy,
     ExternalLink,
     Power,
+    Bell,
+    AlertTriangle,
+    Info,
+    Trash2,
+    X,
   } from 'lucide-svelte';
   import { ThemeToggle } from '@features/theme-toggle';
   import { type MarkdownViewMode } from '@entities/vault-item';
@@ -26,6 +31,11 @@
   import { listen } from '@tauri-apps/api/event';
   import { i18n, t } from '@shared/lib/i18n';
   import { diagramRenderStatus } from '@shared/lib/diagrams';
+  import {
+    notificationStore,
+    listenBackendNotifications,
+    type AppNotification,
+  } from '@shared/lib/notifications';
 
   interface Props {
     wordCount?: number;
@@ -273,6 +283,29 @@
     }, 800);
     return () => clearInterval(interval);
   });
+
+  // Estado para el centro de notificaciones y errores
+  let isNotificationsOpen = $state(false);
+
+  $effect(() => listenBackendNotifications());
+
+  function formatNotificationTime(ts: number): string {
+    return new Date(ts).toLocaleTimeString(i18n.locale === 'es' ? 'es' : 'en', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  }
+
+  async function copyNotificationDetail(item: AppNotification) {
+    const text = item.detail ? `${item.title}\n${item.detail}` : item.title;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(t('notifications.copied'));
+    } catch {
+      showToast(t('statusBar.clipboardError'));
+    }
+  }
 
   // Estado para notificación toast en la barra de estado
   let toastMessage = $state<string | null>(null);
@@ -744,6 +777,114 @@
     </div>
 
     <div class="divider"></div>
+
+    <!-- Centro de Notificaciones y Errores -->
+    <div class="notifications-container">
+      <Popover.Root
+        bind:open={isNotificationsOpen}
+        onOpenChange={(open) => {
+          if (open) notificationStore.markAllRead();
+        }}
+      >
+        <Popover.Trigger>
+          {#snippet child({ props })}
+            <button
+              type="button"
+              class="status-item clickable notifications-btn"
+              class:has-errors={notificationStore.unreadErrorCount > 0}
+              class:active={isNotificationsOpen}
+              title={t('notifications.buttonTitle')}
+              {...props}
+            >
+              <Bell size={13} class="icon" />
+              {#if notificationStore.unreadCount > 0}
+                <span
+                  class="notifications-badge"
+                  class:badge-error={notificationStore.unreadErrorCount > 0}
+                >
+                  {notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount}
+                </span>
+              {/if}
+            </button>
+          {/snippet}
+        </Popover.Trigger>
+
+        <Popover.Portal>
+          <Popover.Content class="notifications-popover" side="top" align="end" sideOffset={6}>
+            <div class="notifications-header">
+              <div class="header-left">
+                <Bell size={14} class="header-icon" />
+                <span class="header-title">{t('notifications.title')}</span>
+                {#if notificationStore.items.length > 0}
+                  <span class="notifications-count">{notificationStore.items.length}</span>
+                {/if}
+              </div>
+              {#if notificationStore.items.length > 0}
+                <button
+                  type="button"
+                  class="notifications-clear-btn"
+                  onclick={() => notificationStore.clear()}
+                  title={t('notifications.clearAll')}
+                >
+                  <Trash2 size={12} />
+                  <span>{t('notifications.clearAll')}</span>
+                </button>
+              {/if}
+            </div>
+
+            <div class="notifications-list">
+              {#if notificationStore.items.length === 0}
+                <div class="notifications-empty">{t('notifications.empty')}</div>
+              {:else}
+                {#each notificationStore.items as item (item.id)}
+                  <div class="notification-item level-{item.level}">
+                    <div class="notification-icon">
+                      {#if item.level === 'error'}
+                        <AlertCircle size={14} />
+                      {:else if item.level === 'warning'}
+                        <AlertTriangle size={14} />
+                      {:else}
+                        <Info size={14} />
+                      {/if}
+                    </div>
+                    <div class="notification-body">
+                      <div class="notification-meta">
+                        <span class="notification-title">{item.title}</span>
+                        <span class="notification-time">{formatNotificationTime(item.timestamp)}</span>
+                      </div>
+                      {#if item.source}
+                        <span class="notification-source">{item.source}</span>
+                      {/if}
+                      {#if item.detail}
+                        <pre class="notification-detail">{item.detail}</pre>
+                      {/if}
+                    </div>
+                    <div class="notification-actions">
+                      <button
+                        type="button"
+                        class="notification-action-btn"
+                        onclick={() => copyNotificationDetail(item)}
+                        title={t('notifications.copyDetail')}
+                      >
+                        <Copy size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        class="notification-action-btn"
+                        onclick={() => notificationStore.remove(item.id)}
+                        title={t('notifications.dismiss')}
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  </div>
+                {/each}
+              {/if}
+            </div>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </div>
 
     <!-- Botón de Alternar Tema (Claro / Oscuro / Sistema) -->
     <ThemeToggle />
@@ -1737,5 +1878,213 @@
       opacity: 1;
       transform: translate(-50%, 0);
     }
+  }
+
+  .notifications-container {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .notifications-btn {
+    position: relative;
+    gap: 4px;
+  }
+
+  .notifications-btn.has-errors {
+    color: var(--error, #ef4444);
+  }
+
+  .notifications-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    background-color: var(--accent, #2f81f7);
+    color: #ffffff;
+  }
+
+  .notifications-badge.badge-error {
+    background-color: var(--error, #ef4444);
+  }
+
+  :global(.notifications-popover) {
+    width: 380px;
+    max-width: calc(100vw - 24px);
+    max-height: 420px;
+    background-color: var(--bg-primary, #ffffff);
+    border: 1px solid var(--border-primary, #d0d7de);
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 1000;
+  }
+
+  .notifications-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-primary, #d0d7de);
+    background-color: var(--bg-secondary, #f6f8fa);
+  }
+
+  .notifications-count {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background-color: var(--bg-tertiary, #eaeef2);
+    color: var(--text-secondary, #656d76);
+  }
+
+  .notifications-clear-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary, #656d76);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .notifications-clear-btn:hover {
+    background-color: var(--bg-tertiary, #eaeef2);
+    color: var(--text-primary, #1f2328);
+  }
+
+  .notifications-list {
+    overflow-y: auto;
+    max-height: 360px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .notifications-empty {
+    padding: 24px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted, #6e7781);
+  }
+
+  .notification-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-primary, #d0d7de);
+    background-color: var(--bg-secondary, #f6f8fa);
+  }
+
+  .notification-item.level-error {
+    border-color: color-mix(in srgb, var(--error, #ef4444) 40%, var(--border-primary, #d0d7de));
+  }
+
+  .notification-icon {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--text-secondary, #656d76);
+  }
+
+  .notification-item.level-error .notification-icon {
+    color: var(--error, #ef4444);
+  }
+
+  .notification-item.level-warning .notification-icon {
+    color: var(--warning, #d97706);
+  }
+
+  .notification-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .notification-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .notification-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary, #1f2328);
+    word-break: break-word;
+  }
+
+  .notification-time {
+    flex-shrink: 0;
+    font-size: 10px;
+    color: var(--text-muted, #6e7781);
+  }
+
+  .notification-source {
+    align-self: flex-start;
+    font-size: 10px;
+    padding: 0 5px;
+    border-radius: 3px;
+    background-color: var(--bg-tertiary, #eaeef2);
+    color: var(--text-secondary, #656d76);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .notification-detail {
+    margin: 2px 0 0;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background-color: var(--bg-primary, #ffffff);
+    border: 1px solid var(--border-primary, #d0d7de);
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-secondary, #656d76);
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  .notification-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .notification-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted, #6e7781);
+    cursor: pointer;
+  }
+
+  .notification-action-btn:hover {
+    background-color: var(--bg-tertiary, #eaeef2);
+    color: var(--text-primary, #1f2328);
   }
 </style>
