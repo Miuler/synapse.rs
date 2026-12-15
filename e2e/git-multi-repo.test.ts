@@ -54,7 +54,7 @@ it('la carpeta-repositorio muestra su rama y que tiene cambios', async () => {
 }, 60_000);
 
 it('el archivo modificado del repositorio anidado tiene estado de git', async () => {
-  await row('proyecto').click();
+  await row('proyecto').$('.chevron-toggle').click();
   await row('proyecto/nota.md').waitForExist({ timeout: 10_000 });
   await s.browser.waitUntil(async () => row('proyecto/nota.md').$('.vault-explorer-git-badges').isExisting(), {
     timeout: 10_000,
@@ -83,7 +83,7 @@ it('el diálogo de ramas abierto desde la carpeta es el de ese repositorio', asy
 }, 60_000);
 
 it('el commit desde el menú de la carpeta va a ese repositorio, no a la raíz', async () => {
-  await row('proyecto').click({ button: 'right' });
+  await row('proyecto').$('.file-name').click({ button: 'right' });
   const item = s.browser.$('.context-menu-item*=Commit en');
   await item.waitForExist({ timeout: 5_000 });
   await item.click();

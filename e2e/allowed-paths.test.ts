@@ -57,7 +57,7 @@ it('con bóveda: dentro sí, fuera no', async () => {
   process.env.SYNAPSE_E2E_CONFIRM = 'no';
   const s = await startAppOnVault(vault).finally(() => delete process.env.SYNAPSE_E2E_CONFIRM);
   try {
-    await s.browser.$('.empty-workspace').waitForExist({ timeout: 30_000 });
+    await s.browser.$('.file-tree-item[data-path="nota.md"]').waitForExist({ timeout: 30_000 });
     expect(await shows(s, join(vault, 'dentro.png'))).toBe(true);
     expect(await shows(s, join(outside, 'foto.png'))).toBe(false);
     // Un enlace simbólico de la bóveda se autoriza al resolverlo

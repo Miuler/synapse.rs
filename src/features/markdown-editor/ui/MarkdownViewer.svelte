@@ -267,7 +267,7 @@
 
   function captureEditorAnchor() {
     if (!editorView || !wrapperRef) return;
-    const top = wrapperRef.getBoundingClientRect().top + 4;
+    const top = editorView.scrollDOM.getBoundingClientRect().top + 4;
     const block = editorView.lineBlockAtHeight(top - editorView.documentTop);
     editorAnchorLine = editorView.state.doc.lineAt(Math.min(block.from, editorView.state.doc.length)).number - 1;
   }

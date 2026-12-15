@@ -89,26 +89,29 @@ export function foldersWithUnstaged(
 export function folderGitStatuses(
   statuses: Record<string, unknown>,
   parse: (raw: unknown) => GitStatusLike | null,
-): Map<string, { index?: 'A'; worktree?: 'M' }> {
-  const flags = new Map<string, { hasModified: boolean; hasAdded: boolean }>();
+): Map<string, { index?: 'A' | 'M'; worktree?: 'M' }> {
+  const flags = new Map<string, { worktreeMod: boolean; indexMod: boolean; hasAdded: boolean }>();
   for (const [raw, status] of Object.entries(statuses)) {
     const info = parse(status);
     if (!info) continue;
-    const isModified = info.worktree === 'M' || info.index === 'M';
+    const worktreeMod = info.worktree === 'M';
+    const indexMod = info.index === 'M';
     const isAdded = info.index === 'A' || info.worktree === '?';
-    if (!isModified && !isAdded) continue;
+    if (!worktreeMod && !indexMod && !isAdded) continue;
     const parts = cleanGitPath(raw).split('/').filter(Boolean);
     for (let i = 1; i < parts.length; i++) {
       const folder = parts.slice(0, i).join('/');
-      const cur = flags.get(folder) ?? { hasModified: false, hasAdded: false };
-      if (isModified) cur.hasModified = true;
+      const cur = flags.get(folder) ?? { worktreeMod: false, indexMod: false, hasAdded: false };
+      if (worktreeMod) cur.worktreeMod = true;
+      if (indexMod) cur.indexMod = true;
       if (isAdded) cur.hasAdded = true;
       flags.set(folder, cur);
     }
   }
-  const result = new Map<string, { index?: 'A'; worktree?: 'M' }>();
-  for (const [folder, { hasModified, hasAdded }] of flags) {
-    if (hasModified) result.set(folder, { worktree: 'M' });
+  const result = new Map<string, { index?: 'A' | 'M'; worktree?: 'M' }>();
+  for (const [folder, { worktreeMod, indexMod, hasAdded }] of flags) {
+    if (worktreeMod) result.set(folder, { worktree: 'M' });
+    else if (indexMod) result.set(folder, { index: 'M' });
     else if (hasAdded) result.set(folder, { index: 'A' });
   }
   return result;
