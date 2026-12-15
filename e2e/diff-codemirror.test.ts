@@ -214,7 +214,13 @@ it('en modo Vim, pulsar i/a en el lado editable del diff pasa a Edición; en el 
   expect(await s.browser.execute(() => document.querySelector('.view-toggle-btn')?.getAttribute('title'))).toBe('Cambiar a modo Edición');
 
   // Lado B (árbol de trabajo): `a` pasa a Edición e inserta en modo inserción de Vim
-  await s.browser.$('.cm-merge-b .cm-changedLine').click();
+  const changedLines = await s.browser.$$('.cm-merge-b .cm-changedLine');
+  for (const line of changedLines) {
+    if ((await line.getText()).includes('Línea diez modificada')) {
+      await line.click();
+      break;
+    }
+  }
   for (const key of ['Escape', '0', 'a']) await s.browser.keys([key]);
   await s.browser.waitUntil(
     async () => (await s.browser.execute(() => document.querySelector('.view-toggle-btn')?.getAttribute('title'))) === 'Cambiar a modo Lectura',

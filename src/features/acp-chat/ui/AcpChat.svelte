@@ -374,7 +374,6 @@
         label: `${vaultToken(v.name)}#${newTag}`,
         detail: t('acp.chat.openNewRemoteDetail'),
         pick: () => {
-          if (v.state === 'off') startVault(v);
           insertMention(start, {
             token: `${vaultToken(v.name)}#${newTag}`,
             to: `${v.name}#${newTag}`,
@@ -425,7 +424,6 @@
                     : t('acp.chat.vaultOnDetail', { count: v.conversations.length }),
                 tooltip: v.path,
                 pick: () => {
-                  if (v.state === 'off') startVault(v);
                   insertMention(m.start, {
                     token: vaultToken(v.name),
                     to: v.name,

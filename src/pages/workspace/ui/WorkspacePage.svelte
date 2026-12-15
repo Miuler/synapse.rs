@@ -3496,7 +3496,9 @@
     if (unsavedChanges.isLocked(path)) return null;
     await flushAllModifiedTabs([path]);
     const note = openedNotes[path];
-    return note?.isLoaded && note.content === note.savedContent ? note.content : null;
+    if (!note?.isLoaded || note.content !== note.savedContent) return null;
+    const disk = await vaultRepository.readNote(path).catch(() => null);
+    return disk?.content ?? note.content;
   }
 
   /** La pestaña pasa a mostrar lo que dejó la conversión, sin volver a guardar la tabla. */
