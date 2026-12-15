@@ -4,7 +4,7 @@ use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 
 fn default_encoding() -> String {
-    "---".to_string()
+    "UTF-8".to_string()
 }
 
 /// Entidad Note que representa una nota dentro del dominio.
@@ -81,7 +81,7 @@ impl Note {
             abs_path,
             title,
             content,
-            encoding: "---".to_string(),
+            encoding: "UTF-8".to_string(),
             view_mode: None,
             frontmatter: None,
         }

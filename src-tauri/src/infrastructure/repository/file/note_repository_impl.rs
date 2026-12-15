@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 pub fn detect_and_decode(bytes: &[u8]) -> (String, String) {
     if bytes.is_empty() {
-        return ("---".to_string(), String::new());
+        return ("UTF-8".to_string(), String::new());
     }
 
     // 1. BOM UTF-8
@@ -30,17 +30,7 @@ pub fn detect_and_decode(bytes: &[u8]) -> (String, String) {
         return ("UTF-16 BE".to_string(), cow.into_owned());
     }
 
-    // 4. ASCII puro (todos los bytes <= 127)
-    let is_pure_ascii = bytes.iter().all(|&b| b <= 0x7F);
-    if is_pure_ascii {
-        let content = match std::str::from_utf8(bytes) {
-            Ok(s) => s.to_string(),
-            Err(_) => String::from_utf8_lossy(bytes).to_string(),
-        };
-        return ("ASCII".to_string(), content);
-    }
-
-    // 5. UTF-8 estándar válido
+    // 4. UTF-8 estándar válido (incluye ASCII puro, que es un subconjunto de UTF-8)
     if let Ok(s) = std::str::from_utf8(bytes) {
         return ("UTF-8".to_string(), s.to_string());
     }
@@ -447,7 +437,7 @@ mod tests {
     fn test_encoding_detection_and_encode() {
         // Empty bytes
         let (enc_empty, text_empty) = detect_and_decode(b"");
-        assert_eq!(enc_empty, "---");
+        assert_eq!(enc_empty, "UTF-8");
         assert_eq!(text_empty, "");
 
         // UTF-8
@@ -456,10 +446,10 @@ mod tests {
         assert_eq!(enc, "UTF-8");
         assert_eq!(text, "Hola, mundo! ñoño");
 
-        // ASCII
+        // ASCII puro es UTF-8 válido
         let ascii_bytes = b"Hello world 123";
         let (enc, text) = detect_and_decode(ascii_bytes);
-        assert_eq!(enc, "ASCII");
+        assert_eq!(enc, "UTF-8");
         assert_eq!(text, "Hello world 123");
 
         // UTF-8 con BOM

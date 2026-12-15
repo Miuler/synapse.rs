@@ -3094,7 +3094,7 @@
     return moved;
   }
 
-  let titleRenameTimer: ReturnType<typeof setTimeout> | null = null;
+  let titleClickTimer: ReturnType<typeof setTimeout> | null = null;
   let titleRenaming = false;
   let editingTitleFor = $state<string | null>(null);
 
@@ -5354,11 +5354,20 @@
                     class="editor-title-input"
                     readonly={editingTitleFor !== tabPath}
                     onclick={() => {
-                      if (editingTitleFor !== tabPath) {
-                        outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath;
-                      }
+                      if (editingTitleFor === tabPath) return;
+                      if (titleClickTimer) clearTimeout(titleClickTimer);
+                      titleClickTimer = setTimeout(() => {
+                        titleClickTimer = null;
+                        if (editingTitleFor !== tabPath) {
+                          outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath;
+                        }
+                      }, 220);
                     }}
                     ondblclick={(e) => {
+                      if (titleClickTimer) {
+                        clearTimeout(titleClickTimer);
+                        titleClickTimer = null;
+                      }
                       outlineOpenFor = null;
                       editingTitleFor = tabPath;
                       const target = e.currentTarget as HTMLInputElement;
@@ -5373,20 +5382,8 @@
                       const target = e.currentTarget as HTMLInputElement;
                       const sizer = target.parentElement;
                       if (sizer) sizer.dataset.value = target.value || t('workspace.fileTitlePlaceholder');
-                      if (titleRenameTimer) clearTimeout(titleRenameTimer);
-                      const nextVal = target.value;
-                      if (nextVal.trim()) {
-                        titleRenameTimer = setTimeout(() => {
-                          titleRenameTimer = null;
-                          void handleTitleInputChange(vaultItem, nextVal);
-                        }, 350);
-                      }
                     }}
                     onchange={(e) => {
-                      if (titleRenameTimer) {
-                        clearTimeout(titleRenameTimer);
-                        titleRenameTimer = null;
-                      }
                       const target = e.currentTarget as HTMLInputElement;
                       handleTitleInputChange(vaultItem, target.value, target);
                     }}
@@ -5397,6 +5394,8 @@
                       if (e.key === 'Enter' || e.key === 'Escape') {
                         if (e.key === 'Escape') {
                           e.currentTarget.value = fileStem;
+                          const sizer = e.currentTarget.parentElement;
+                          if (sizer) sizer.dataset.value = fileStem || t('workspace.fileTitlePlaceholder');
                         }
                         editingTitleFor = null;
                         e.currentTarget.blur();
@@ -6060,6 +6059,16 @@
 
   .editor-title-input[readonly] {
     cursor: pointer;
+  }
+
+  .editor-title-sizer .editor-title-input:not([readonly]) {
+    background: var(--bg-secondary, rgba(127, 127, 127, 0.08));
+    border: 1px solid var(--accent, #2563eb);
+    border-radius: 6px;
+    padding: 2px 8px;
+    margin: -3px -9px;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2563eb) 20%, transparent);
+    cursor: text;
   }
 
   .editor-heading-path {
