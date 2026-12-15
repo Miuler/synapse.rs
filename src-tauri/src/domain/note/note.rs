@@ -1,6 +1,5 @@
 use crate::domain::note::frontmatter::NoteFrontmatter;
 use crate::domain::note::note_path::NoteRelativePath;
-use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 
 fn default_encoding() -> String {
@@ -23,11 +22,10 @@ pub struct Note {
 }
 
 impl Note {
-    /// Título de una nota: el `title` del frontmatter; si no, el primer encabezado H1; si no,
-    /// el nombre del archivo sin extensión.
+    /// Título de una nota: el `title` del frontmatter; si no, el nombre del archivo sin extensión.
     pub fn title_from_content(content: &str, file_stem: &str) -> String {
         // Si contiene frontmatter YAML con propiedad title, priorizarla
-        let (fm, body) = crate::domain::note::frontmatter::NoteFrontmatter::parse(content);
+        let (fm, _) = crate::domain::note::frontmatter::NoteFrontmatter::parse(content);
         if let Some(fm) = fm
             && let Some(explicit_title) = fm.title
         {
@@ -36,38 +34,7 @@ impl Note {
                 return trimmed.to_string();
             }
         }
-
-        let parser = Parser::new(&body);
-        let mut in_h1 = false;
-        let mut title = String::new();
-
-        for event in parser {
-            match event {
-                Event::Start(Tag::Heading {
-                    level: HeadingLevel::H1,
-                    ..
-                }) => {
-                    in_h1 = true;
-                }
-                Event::End(TagEnd::Heading(HeadingLevel::H1)) => {
-                    break;
-                }
-                Event::Text(text) if in_h1 => {
-                    title.push_str(&text);
-                }
-                Event::Code(text) if in_h1 => {
-                    title.push_str(&text);
-                }
-                _ => {}
-            }
-        }
-
-        let trimmed = title.trim();
-        if !trimmed.is_empty() {
-            trimmed.to_string()
-        } else {
-            file_stem.to_string()
-        }
+        file_stem.to_string()
     }
 
     pub fn new(

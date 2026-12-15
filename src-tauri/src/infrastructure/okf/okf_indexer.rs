@@ -155,11 +155,10 @@ impl OkfIndexer {
             let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name).to_string();
             if name.to_lowercase().ends_with(".md") {
                 let content = std::fs::read_to_string(self.abs(&format!("{prefix}{name}"))).unwrap_or_default();
-                let (fm, body) = NoteFrontmatter::parse(&content);
+                let (fm, _) = NoteFrontmatter::parse(&content);
                 let fm = fm.unwrap_or_default();
-                // Título: el del frontmatter, si no el primer `# …`, si no el nombre del archivo
-                let h1 = body.lines().find_map(|l| l.strip_prefix("# ")).map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
-                let title = fm.title.clone().filter(|t| !t.trim().is_empty()).or(h1).unwrap_or(stem);
+                // Título: el del frontmatter, si no el nombre del archivo
+                let title = fm.title.clone().filter(|t| !t.trim().is_empty()).unwrap_or(stem);
                 let description = fm.extra_properties.get("description").and_then(|v| v.as_str()).map(String::from);
                 let entry = IndexEntry { name: name.clone(), title, description };
                 // Concepto OKF: `.md` con `type`
@@ -278,9 +277,9 @@ mod tests {
         let proyecto = std::fs::read_to_string(v.join("proyecto/index.md")).unwrap();
         assert!(is_generated(&proyecto));
         assert!(proyecto.contains("* [sub](sub/) - 1 archivo"), "{proyecto}");
-        assert!(proyecto.contains("# Conceptos\n\n* [Plan](plan.md) - El plan"), "{proyecto}");
+        assert!(proyecto.contains("# Conceptos\n\n* [plan](plan.md) - El plan"), "{proyecto}");
         assert!(proyecto.contains("* [Glosario BCP.docx](Glosario%20BCP.docx)"));
-        assert!(proyecto.contains("* [Libre](libre.md)"));
+        assert!(proyecto.contains("* [libre](libre.md)"));
         assert_eq!(std::fs::read_to_string(v.join("proyecto/index.deprecado.md")).unwrap(), "# Mi índice a mano\n");
         let root = std::fs::read_to_string(v.join("index.md")).unwrap();
         assert!(root.starts_with("---\nokf_version: \"0.3\"\n"));
@@ -294,6 +293,6 @@ mod tests {
 
         let (r, own) = OkfIndexer::indexes_for(v, "proyecto/plan.md");
         assert!(r.unwrap().contains("okf_version"));
-        assert!(own.unwrap().contains("Plan"));
+        assert!(own.unwrap().contains("plan"));
     }
 }

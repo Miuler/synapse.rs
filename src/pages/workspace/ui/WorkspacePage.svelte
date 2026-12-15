@@ -2731,8 +2731,8 @@
     const isLocked = lockedFiles.has(path);
     const note = openedNotes[path];
     const isDrawing = isDrawingTab(path, note?.content);
-    const rawTitle = note?.title || vaultItem?.title || path;
-    const displayTitle = cleanTabTitle(rawTitle, path);
+    const fileName = path.split('/').pop() || path;
+    const displayTitle = cleanTabTitle(fileName, path);
     // Un index.md (índice OKF de una carpeta) se nombra como su carpeta, con icono de carpeta
     const isFolderIndex = /(^|\/)index\.md$/i.test(path);
     const folderName = isFolderIndex
