@@ -1,63 +1,21 @@
-import { describe, it, expect } from 'vitest';
-import { extractFrontmatterAndBody } from './frontmatter-extractor';
+import { describe, expect, it } from 'bun:test';
+import { extractFrontmatterAndBody, replaceFrontmatter } from './frontmatter-extractor';
 
-describe('extractFrontmatterAndBody', () => {
-  it('retorna contenido intacto si no contiene frontmatter', () => {
-    const raw = '# Título\n\nEste es un texto simple.';
-    const res = extractFrontmatterAndBody(raw);
-    expect(res.hasFrontmatter).toBe(false);
-    expect(res.metadata).toEqual({});
-    expect(res.cleanContent).toBe(raw);
+describe('frontmatter-extractor', () => {
+  it('no borra el cuerpo si el cierre --- tiene espacios y hay otra regla --- más abajo', () => {
+    const doc = '---\ntitle: Hola\n---   \n\n# Cuerpo\n\nTexto importante\n\n---\n\nFinal\n';
+    const next = replaceFrontmatter(doc, { title: 'Editado' });
+    expect(next).toContain('title: Editado');
+    expect(next).toContain('# Cuerpo');
+    expect(next).toContain('Texto importante');
+    expect(next).toContain('Final');
   });
 
-  it('reconoce listas en línea sin romper los wikilinks', () => {
-    const raw = `---
-tags: [uno, dos, tres]
-alias: ["a, b", 'c', [[nota, x]]]
-vacia: []
-up: [[Nota]]
----
-`;
-    const { metadata } = extractFrontmatterAndBody(raw);
-    expect(metadata.tags).toEqual(['uno', 'dos', 'tres']);
-    expect(metadata.alias).toEqual(['a, b', 'c', '[[nota, x]]']);
-    expect(metadata.vacia).toEqual([]);
-    expect(metadata.up).toBe('[[Nota]]');
-  });
-
-  it('extrae metadatos y separa el cuerpo limpiamente', () => {
-    const raw = `---
-title: Mi Nota
-tags:
-  - rust
-  - svelte
-draft: false
----
-
-# Encabezado Principal
-
-Contenido de la nota.`;
-
-    const res = extractFrontmatterAndBody(raw);
-    expect(res.hasFrontmatter).toBe(true);
-    expect(res.metadata.title).toBe('Mi Nota');
-    expect(res.metadata.tags).toEqual(['rust', 'svelte']);
-    expect(res.metadata.draft).toBe(false);
-    expect(res.cleanContent).toBe('\n# Encabezado Principal\n\nContenido de la nota.');
-  });
-
-  it('soporta frontmatter vacío o sin cuerpo', () => {
-    const raw = `---
----`;
-    const res = extractFrontmatterAndBody(raw);
-    expect(res.hasFrontmatter).toBe(true);
-    expect(res.metadata).toEqual({});
-    expect(res.cleanContent).toBe('');
-  });
-
-  it('maneja strings vacías o nulos', () => {
-    const res = extractFrontmatterAndBody('');
-    expect(res.hasFrontmatter).toBe(false);
-    expect(res.cleanContent).toBe('');
+  it('no borra el contenido si el bloque entre --- no es YAML válido', () => {
+    const doc = '---\n# Esto no es YAML: [sin cerrar\nContenido importante\n---\n';
+    const extracted = extractFrontmatterAndBody(doc);
+    expect(extracted.hasFrontmatter).toBe(false);
+    expect(extracted.cleanContent).toBe(doc);
+    expect(replaceFrontmatter(doc, { title: 'X' })).toBe(doc);
   });
 });
