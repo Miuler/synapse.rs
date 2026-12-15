@@ -111,6 +111,9 @@
   });
   const formatSeconds = (ms: number) => `${(ms / 1000).toLocaleString(i18n.locale === 'es' ? 'es' : 'en', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
   let appVersion = $state('');
+  let shortAppVersion = $derived(
+    appVersion.replace(/([+-]g?)([0-9a-f]{8})[0-9a-f]+/i, '$1$2')
+  );
 
   $effect(() => {
     systemApi.getAppVersion().then((v) => {
@@ -927,7 +930,7 @@
         title="Synapse v{appVersion}"
         onclick={copyAppVersion}
       >
-        v{appVersion}
+        v{shortAppVersion}
       </button>
     {/if}
 

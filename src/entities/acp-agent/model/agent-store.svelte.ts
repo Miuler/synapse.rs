@@ -1594,6 +1594,7 @@ export class AgentStore {
   localSummaries(caller: Conversation | null) {
     return this.conversations.map((c) => ({
       handle: c.handle,
+      session_id: c.session?.id ?? undefined,
       agent: c.agent?.name ?? c.agentId,
       model: c.session?.models.find((m) => m.id === c.currentModel)?.name ?? c.currentModel ?? undefined,
       title: c.title || t('acp.store.newConversation'),

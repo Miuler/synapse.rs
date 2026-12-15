@@ -559,6 +559,10 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                                 "type": "number",
                                 "description": "Number of lines to read in mode='chunk' (default 150, max 500)"
                             },
+                            "max_bytes": {
+                                "type": "number",
+                                "description": "Maximum response content bytes in mode='chunk' (default 12000, range 1024..65536). Cuts cleanly on a line boundary and returns has_more + next_start_line."
+                            },
                             "section_heading": {
                                 "type": "string",
                                 "description": "Heading text to extract when mode='section' (e.g. '## ACP Channel')"
@@ -1987,24 +1991,49 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                 })
             }
             "chunk" => {
+                let max_bytes = args
+                    .get("max_bytes")
+                    .and_then(|v| v.as_u64())
+                    .map(|n| (n as usize).clamp(1024, 65536))
+                    .unwrap_or(12_000);
                 let start_idx = start_line.saturating_sub(1).min(total_lines);
-                let end_idx = (start_idx + line_count).min(total_lines);
+                let requested_end = (start_idx + line_count).min(total_lines);
+                let mut end_idx = start_idx;
+                let mut acc_bytes = 0usize;
+                for (offset, line) in lines[start_idx..requested_end].iter().enumerate() {
+                    let line_bytes = if include_line_numbers {
+                        // "<num>: <line>\n"
+                        (start_idx + offset + 1).to_string().len() + 2 + line.len() + 1
+                    } else {
+                        line.len() + 1
+                    };
+                    if offset > 0 && acc_bytes + line_bytes > max_bytes {
+                        break;
+                    }
+                    acc_bytes += line_bytes;
+                    end_idx = start_idx + offset + 1;
+                }
                 let selected: &[&str] = if start_idx < end_idx {
                     &lines[start_idx..end_idx]
                 } else {
                     &[]
                 };
-                json!({
+                let has_more = end_idx < total_lines;
+                let mut chunk_obj = json!({
                     "relative_path": note.relative_path.as_str(),
                     "title": note.title,
                     "content_hash": details.content_hash,
                     "total_lines": total_lines,
                     "returned_lines": { "start": start_idx + 1, "end": end_idx },
-                    "has_more": end_idx < total_lines,
+                    "has_more": has_more,
                     "okf_metadata": note.frontmatter,
                     "toc": toc,
                     "content": render(start_idx, selected),
-                })
+                });
+                if has_more {
+                    chunk_obj["next_start_line"] = json!(end_idx + 1);
+                }
+                chunk_obj
             }
             _ => {
                 // mode = "full"
@@ -2770,16 +2799,23 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
         // Si la bóveda destino está cerrada, la abrimos automáticamente antes de enviar.
-        if let Some(vault_name) = self.closed_vault_for_target(to) {
-            let open_res = self.execute_open_vault(&json!({ "vault": vault_name }));
-            if open_res.is_error {
-                return open_res;
+        // Si el nombre es ambiguo (varias bóvedas con el mismo nombre), informamos las rutas candidatas.
+        match self.closed_vault_for_target(to) {
+            Some(Ok(vault_name)) => {
+                let open_res = self.execute_open_vault(&json!({ "vault": vault_name }));
+                if open_res.is_error {
+                    return open_res;
+                }
             }
+            Some(Err(ambiguous_err)) => {
+                return McpCallToolResult::error(ambiguous_err);
+            }
+            None => {}
         }
         match hub.send(self.caller.as_deref(), to, message, expects_reply) {
             Ok(result) => to_text(&result, ""),
             Err(e) => {
-                if let Some(vault_name) = self.closed_vault_for_target(to) {
+                if let Some(Ok(vault_name)) = self.closed_vault_for_target(to) {
                     let payload = json!({
                         "error": "vault_closed",
                         "vault": vault_name,
@@ -2796,8 +2832,9 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
     }
 
     /// Si `to` apunta a `<bóveda>#...` y esa bóveda existe en el catálogo pero está cerrada,
-    /// devuelve su nombre para informar un error estructurado (`vault_closed`).
-    fn closed_vault_for_target(&self, to: &str) -> Option<String> {
+    /// devuelve `Some(Ok(nombre))`; si el nombre coincide con varias bóvedas, devuelve
+    /// `Some(Err(mensaje_ambigüedad))` para que se pueda desambiguar por ruta.
+    fn closed_vault_for_target(&self, to: &str) -> Option<Result<String, String>> {
         let catalog = self.vault_catalog.as_ref()?;
         let prefix = to.split_once('#').map(|(v, _)| v.trim()).unwrap_or(to.trim());
         if prefix.is_empty() {
@@ -2805,13 +2842,26 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         }
         let here = self.vault().canonicalize().unwrap_or_else(|_| self.vault());
         let vaults = catalog.list();
-        let target = resolve_vault(&vaults, prefix).ok()?;
+        let target = match resolve_vault(&vaults, prefix) {
+            Ok(t) => t,
+            Err(err) => {
+                // Solo propagar si es ambigüedad (hay varias bóvedas con ese nombre)
+                let matches_count = vaults
+                    .iter()
+                    .filter(|v| vault_name_matches(&v.name, prefix))
+                    .count();
+                if matches_count > 1 {
+                    return Some(Err(err));
+                }
+                return None;
+            }
+        };
         let target_canon = target
             .path
             .canonicalize()
             .unwrap_or_else(|_| target.path.clone());
         if !target.open && target_canon != here {
-            Some(target.name)
+            Some(Ok(target.name))
         } else {
             None
         }
@@ -4012,8 +4062,8 @@ mod cross_vault_tests {
             opened: Mutex::new(vec![]),
         });
         let handler = dummy_handler(&here, catalog, None);
-        assert_eq!(handler.closed_vault_for_target("Closed#1").as_deref(), Some("Closed"));
-        assert_eq!(handler.closed_vault_for_target("Closed#new").as_deref(), Some("Closed"));
+        assert_eq!(handler.closed_vault_for_target("Closed#1"), Some(Ok("Closed".to_string())));
+        assert_eq!(handler.closed_vault_for_target("Closed#new"), Some(Ok("Closed".to_string())));
         assert_eq!(handler.closed_vault_for_target("OpenOther#1"), None);
         assert_eq!(handler.closed_vault_for_target("#1"), None);
         assert_eq!(handler.closed_vault_for_target("Unknown#1"), None);

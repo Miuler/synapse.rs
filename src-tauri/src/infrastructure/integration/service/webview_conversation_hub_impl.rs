@@ -91,6 +91,9 @@ struct RemoteReplyTarget {
     from_vault: String,
     from_path: String,
     hops: u32,
+    /// Evita bucles de reintento cuando el fallback de agente también falla.
+    #[serde(default)]
+    retried: bool,
 }
 
 #[derive(Default)]
@@ -100,6 +103,10 @@ struct PeerRegistry {
     vault_path: String,
     default_agent_id: Option<String>,
     default_agent_name: Option<String>,
+    /// Último agente que completó un turno con éxito (fallback ante sesión expirada).
+    last_working_agent: Option<(String, String)>,
+    /// Sesiones que fallaron por autenticación (`session_id -> detalle del error`).
+    failed_auth_sessions: HashMap<String, String>,
     conversations: Vec<RegisteredConversation>,
     accepted_vaults: BTreeMap<String, bool>,
     peer_threads: BTreeMap<String, String>,
@@ -107,6 +114,17 @@ struct PeerRegistry {
     active_output: HashMap<String, String>,
     /// Sesiones que ya tienen un worker de Rust drenando la cola unificada.
     running_workers: HashSet<String>,
+}
+
+/// Detecta errores de autenticación / sesión OAuth expirada para saltar esa sesión y reintentar.
+fn is_auth_error(err: &str) -> bool {
+    let lower = err.to_lowercase();
+    lower.contains("authentication")
+        || lower.contains("authenticate")
+        || lower.contains("oauth")
+        || lower.contains("unauthorized")
+        || lower.contains("token expired")
+        || (lower.contains("login") && lower.contains("time limit"))
 }
 
 impl PeerRegistry {
@@ -124,6 +142,13 @@ impl PeerRegistry {
                     "is_you": false,
                     "number": c.number,
                 });
+                if let Some(ref sid) = c.session_id {
+                    obj["session_id"] = json!(sid);
+                    if let Some(err) = self.failed_auth_sessions.get(sid) {
+                        obj["auth_status"] = json!("expired");
+                        obj["last_error"] = json!(err);
+                    }
+                }
                 if let Some(ref model) = c.model {
                     obj["model"] = json!(model);
                 }
@@ -134,6 +159,55 @@ impl PeerRegistry {
             })
             .collect();
         Value::Array(items)
+    }
+
+    /// Elige el último agente funcional distinto de `exclude_agent_id` para fallback.
+    fn pick_fallback_agent(&self, exclude_agent_id: Option<&str>) -> Option<(String, String)> {
+        if let Some((id, name)) = &self.last_working_agent
+            && exclude_agent_id != Some(id.as_str())
+        {
+            return Some((id.clone(), name.clone()));
+        }
+        if let Some(conv) = self.conversations.iter().rev().find(|c| {
+            exclude_agent_id != Some(c.agent_id.as_str())
+                && c.session_id
+                    .as_deref()
+                    .is_none_or(|sid| !self.failed_auth_sessions.contains_key(sid))
+        }) {
+            return Some((conv.agent_id.clone(), conv.agent.clone()));
+        }
+        if let Some(ref id) = self.default_agent_id
+            && exclude_agent_id != Some(id.as_str())
+        {
+            let name = self
+                .default_agent_name
+                .clone()
+                .unwrap_or_else(|| id.clone());
+            return Some((id.clone(), name));
+        }
+        None
+    }
+
+    /// Formatea las conversaciones sanas disponibles para incluirlas como sugerencia en errores.
+    fn healthy_alternatives(&self, exclude_session_id: &str) -> String {
+        let mut alts = Vec::new();
+        for c in &self.conversations {
+            let sid = c.session_id.as_deref().unwrap_or("");
+            if sid == exclude_session_id || self.failed_auth_sessions.contains_key(sid) {
+                continue;
+            }
+            let prefix = if self.vault_name.is_empty() {
+                c.handle.clone()
+            } else {
+                format!("{}{}", self.vault_name, c.handle)
+            };
+            if sid.is_empty() {
+                alts.push(format!("{prefix} ({})", c.agent));
+            } else {
+                alts.push(format!("{prefix} ({}, session: {sid})", c.agent));
+            }
+        }
+        alts.join(", ")
     }
 
     fn next_number(&self) -> u32 {
@@ -583,7 +657,17 @@ impl WebviewConversationHubImpl {
             } else {
                 None
             };
-            target.and_then(|c| c.session_id.clone().map(|sid| (c, sid)))
+            target.and_then(|c| {
+                let sid = c.session_id.clone()?;
+                // Si el llamador no pidió explícitamente un `#N` y la sesión falló por auth,
+                // la saltamos para crear una nueva con un agente sano.
+                if request.get("to").and_then(Value::as_u64).is_none()
+                    && reg.failed_auth_sessions.contains_key(&sid)
+                {
+                    return None;
+                }
+                Some((c, sid))
+            })
         };
 
         if let Some((target, session_id)) = existing {
@@ -642,14 +726,23 @@ impl WebviewConversationHubImpl {
             .ok_or("Session starter not available")?;
         let (agent_id, agent_name, cwd, vault_name, number) = {
             let reg = self.registry.lock().map_err(|e| e.to_string())?;
-            let agent_id = reg
-                .default_agent_id
-                .clone()
-                .ok_or("No default agent configured in target vault")?;
-            let agent_name = reg
-                .default_agent_name
-                .clone()
-                .unwrap_or_else(|| agent_id.clone());
+            let override_id = request.get("overrideAgentId").and_then(Value::as_str);
+            let override_name = request.get("overrideAgentName").and_then(Value::as_str);
+            let (agent_id, agent_name) = if let Some(id) = override_id {
+                (id.to_string(), override_name.unwrap_or(id).to_string())
+            } else if let Some(pair) = reg.pick_fallback_agent(None) {
+                pair
+            } else {
+                let id = reg
+                    .default_agent_id
+                    .clone()
+                    .ok_or("No default agent configured in target vault")?;
+                let name = reg
+                    .default_agent_name
+                    .clone()
+                    .unwrap_or_else(|| id.clone());
+                (id, name)
+            };
             if reg.vault_path.is_empty() {
                 return Err("Target vault has no active path".into());
             }
@@ -773,6 +866,10 @@ impl WebviewConversationHubImpl {
                     .and_then(Value::as_str)
                     .map(str::to_string);
                 let hops = request.get("hops").and_then(Value::as_u64).unwrap_or(1) as u32;
+                let retried = request
+                    .get("retried")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
                 match (remote_path, remote_conv_id) {
                     (Some(rp), Some(rc)) => Some(RemoteReplyTarget {
                         remote_path: rp,
@@ -783,6 +880,7 @@ impl WebviewConversationHubImpl {
                         from_vault: reg.vault_name.clone(),
                         from_path: reg.vault_path.clone(),
                         hops,
+                        retried,
                     }),
                     _ => None,
                 }
@@ -1032,7 +1130,9 @@ impl WebviewConversationHubImpl {
                 let prompt_res = runner
                     .prompt(
                         &session_id,
-                        vec![PromptBlock::Text { text: prompt_text }],
+                        vec![PromptBlock::Text {
+                            text: prompt_text.clone(),
+                        }],
                     )
                     .await;
 
@@ -1043,7 +1143,68 @@ impl WebviewConversationHubImpl {
                     .and_then(|mut reg| reg.active_output.remove(&session_id))
                     .unwrap_or_default();
 
+                // Registrar éxito o error de autenticación para futuros enrutamientos y fallback
+                let mut fallback_agent: Option<(String, String)> = None;
+                let mut alternatives = String::new();
+                if let Ok(mut reg) = hub.registry.lock() {
+                    let failed_agent_id = reg
+                        .conversations
+                        .iter()
+                        .find(|c| c.session_id.as_deref() == Some(session_id.as_str()))
+                        .map(|c| (c.agent_id.clone(), c.agent.clone()));
+                    match &prompt_res {
+                        Ok(_) => {
+                            reg.failed_auth_sessions.remove(&session_id);
+                            if let Some(pair) = failed_agent_id {
+                                reg.last_working_agent = Some(pair);
+                            }
+                        }
+                        Err(e) => {
+                            if is_auth_error(e) {
+                                reg.failed_auth_sessions.insert(session_id.clone(), e.clone());
+                                fallback_agent = reg.pick_fallback_agent(
+                                    failed_agent_id.as_ref().map(|(id, _)| id.as_str()),
+                                );
+                            }
+                            alternatives = reg.healthy_alternatives(&session_id);
+                        }
+                    }
+                }
+
                 if let Some(target) = reply_to {
+                    // Si falló por autenticación y tenemos otro agente funcional, crear una nueva
+                    // conversación con ese agente y reenviar el mensaje automáticamente.
+                    if let Err(ref e) = prompt_res
+                        && is_auth_error(e)
+                        && !target.retried
+                        && let Some((fb_id, fb_name)) = fallback_agent
+                    {
+                        let retry_req = json!({
+                            "action": "send",
+                            "from": {
+                                "vault": "",
+                                "handle": "",
+                                "agent": "",
+                                "title": target.from_title,
+                                "path": target.remote_path,
+                                "convId": target.remote_conv_id,
+                            },
+                            "message": prompt_text,
+                            "expectsReply": true,
+                            "hops": target.hops,
+                            "retried": true,
+                            "overrideAgentId": fb_id,
+                            "overrideAgentName": fb_name,
+                        });
+                        if hub
+                            .start_background_conversation_and_send(retry_req)
+                            .await
+                            .is_ok()
+                        {
+                            continue;
+                        }
+                    }
+
                     let reply_text = match prompt_res {
                         Ok(_) if !captured.trim().is_empty() => captured,
                         Ok(_) => "(Agent completed the turn with no text output.)".into(),
@@ -1054,7 +1215,14 @@ impl WebviewConversationHubImpl {
                                 Some(&e),
                                 "peer",
                             );
-                            format!("[Error in {}]: {e}", target.from_vault)
+                            let mut msg = format!(
+                                "[Error in {}{} ({}, session: {})]: {e}",
+                                target.from_vault, target.from_handle, target.from_agent, session_id
+                            );
+                            if !alternatives.is_empty() {
+                                msg.push_str(&format!("\nAvailable conversations: {alternatives}"));
+                            }
+                            msg
                         }
                     };
                     let payload = json!({
