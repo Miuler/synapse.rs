@@ -81,6 +81,39 @@ export function foldersWithUnstaged(
   return folders;
 }
 
+/**
+ * Propaga marcas Git (`M` / `A`) a las carpetas ancestro:
+ * - Si una carpeta solo contiene archivos nuevos (`A` o `?`), recibe `A` (`{ index: 'A' }`).
+ * - Si contiene algún archivo modificado (`M`), recibe `M` (`{ worktree: 'M' }`).
+ */
+export function folderGitStatuses(
+  statuses: Record<string, unknown>,
+  parse: (raw: unknown) => GitStatusLike | null,
+): Map<string, { index?: 'A'; worktree?: 'M' }> {
+  const flags = new Map<string, { hasModified: boolean; hasAdded: boolean }>();
+  for (const [raw, status] of Object.entries(statuses)) {
+    const info = parse(status);
+    if (!info) continue;
+    const isModified = info.worktree === 'M' || info.index === 'M';
+    const isAdded = info.index === 'A' || info.worktree === '?';
+    if (!isModified && !isAdded) continue;
+    const parts = cleanGitPath(raw).split('/').filter(Boolean);
+    for (let i = 1; i < parts.length; i++) {
+      const folder = parts.slice(0, i).join('/');
+      const cur = flags.get(folder) ?? { hasModified: false, hasAdded: false };
+      if (isModified) cur.hasModified = true;
+      if (isAdded) cur.hasAdded = true;
+      flags.set(folder, cur);
+    }
+  }
+  const result = new Map<string, { index?: 'A'; worktree?: 'M' }>();
+  for (const [folder, { hasModified, hasAdded }] of flags) {
+    if (hasModified) result.set(folder, { worktree: 'M' });
+    else if (hasAdded) result.set(folder, { index: 'A' });
+  }
+  return result;
+}
+
 /** Árbol con todos los archivos que Git marca, de cualquier tipo. */
 export function buildGitTree(
   statuses: Record<string, unknown>,

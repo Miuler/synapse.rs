@@ -13,7 +13,7 @@
   import { openPrompt } from '@shared/ui/prompt-dialog';
   import { FileIcon, isImageFile, isPdfFile, isDrawingFile, isDrawioPngFile, isDiagramFile, isOfficeFile, isSupportedFile } from '@entities/file-type';
   import { medianRowPitch } from '../lib/row-pitch';
-  import { buildGitTree, buildDeletedTree, childrenAt, mergeDeleted, collectFolderPaths, foldersWithUnstaged, sortSiblings, type GitTreeNode } from '../lib/git-tree';
+  import { buildGitTree, buildDeletedTree, childrenAt, mergeDeleted, collectFolderPaths, foldersWithUnstaged, folderGitStatuses, sortSiblings, type GitTreeNode } from '../lib/git-tree';
   import { createCanonicalExcalidrawContent } from '@shared/obsidian-api';
   import { boardFolder } from '@shared/lib/board-protection';
   import { t } from '@shared/lib/i18n';
@@ -169,6 +169,11 @@
   // Una carpeta borrada sin nada pendiente dentro ya está en stage: se pinta como tal, no en rojo
   let unstagedFolders = $derived(
     isGitRepo && gitStatuses ? foldersWithUnstaged(gitStatuses, getGitStatusInfo) : new Set<string>(),
+  );
+
+  // Propagación de marcas M / A hacia las carpetas ancestro
+  let folderGitMap = $derived(
+    isGitRepo && gitStatuses ? folderGitStatuses(gitStatuses, getGitStatusInfo) : new Map<string, NormalizedGitStatus>(),
   );
 
   export function getChildren(node: VaultTreeNode): VaultTreeNode[] {
@@ -3181,6 +3186,9 @@
           <span class="folder-git-branch-name">{repo.branch ?? 'HEAD'}</span>
           {#if repo.changes > 0}<span class="folder-git-dot" aria-label={t('explorer.gitBranch.dirtyAria')}></span>{/if}
         </button>
+      {/if}
+      {#if !node.deleted && folderGitMap.has(node.relativePath)}
+        <GitStatusBadge status={folderGitMap.get(node.relativePath)} class="vault-explorer-git-badges" />
       {/if}
     </div>
   {:else}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { buildDeletedTree, buildGitTree, childrenAt, collectFolderPaths, foldersWithUnstaged, mergeDeleted } from './git-tree';
+import { buildDeletedTree, buildGitTree, childrenAt, collectFolderPaths, folderGitStatuses, foldersWithUnstaged, mergeDeleted } from './git-tree';
 
 const parse = (raw: unknown) => raw as { worktree?: string; index?: string };
 const statuses = {
@@ -36,5 +36,21 @@ describe('git-tree', () => {
     const merged = mergeDeleted(real, deleted, (n) => ({ name: n.name, isFolder: n.isFolder }));
     expect(merged.map((n) => n.name)).toEqual(['notas', 'viejo', 'a.md']);
     expect(childrenAt(deleted, 'notas').map((n) => n.name)).toEqual(['borrada.md']);
+  });
+
+  it('propaga M y A a carpetas ancestro (A solo si todo es nuevo, M si hay modificados)', () => {
+    const map = folderGitStatuses(
+      {
+        'nuevos/sub/a.md': { index: 'A' },
+        'nuevos/sub/b.md': { worktree: '?' },
+        'mixta/sub/nuevo.md': { index: 'A' },
+        'mixta/editado.md': { worktree: 'M' },
+      },
+      parse,
+    );
+    expect(map.get('nuevos/sub')).toEqual({ index: 'A' });
+    expect(map.get('nuevos')).toEqual({ index: 'A' });
+    expect(map.get('mixta/sub')).toEqual({ index: 'A' });
+    expect(map.get('mixta')).toEqual({ worktree: 'M' });
   });
 });
