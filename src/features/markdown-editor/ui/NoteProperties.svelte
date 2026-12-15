@@ -11,6 +11,8 @@
     XCircle,
     Copy,
     Check,
+    Plus,
+    Trash2,
   } from 'lucide-svelte';
   import type { PropertiesViewMode } from '@entities/settings';
   import { t } from '@shared/lib/i18n';
@@ -18,6 +20,8 @@
   interface Props {
     metadata: Record<string, any>;
     defaultMode?: PropertiesViewMode;
+    editable?: boolean;
+    onChange?: (nextMetadata: Record<string, any>) => void;
     onNavigate?: (path: string) => void;
     onTagClick?: (tag: string) => void;
   }
@@ -25,6 +29,8 @@
   let {
     metadata = {},
     defaultMode = 'expanded',
+    editable = false,
+    onChange,
     onNavigate,
     onTagClick,
   }: Props = $props();
@@ -32,6 +38,46 @@
   let isUserToggled = $state<boolean | null>(null);
   let isCollapsed = $derived(isUserToggled !== null ? isUserToggled : defaultMode === 'collapsed');
   let copiedKey = $state<string | null>(null);
+  let isAddingProperty = $state(false);
+  let newPropKey = $state('');
+  let newPropValue = $state('');
+
+  function emitMetadata(next: Record<string, any>) {
+    onChange?.(next);
+  }
+
+  function updatePropertyValue(key: string, rawValue: string, originalValue: any) {
+    const next = { ...metadata };
+    if (Array.isArray(originalValue)) {
+      next[key] = rawValue
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else if (typeof originalValue === 'boolean') {
+      next[key] = rawValue === 'true';
+    } else if (typeof originalValue === 'number' && rawValue.trim() !== '' && !Number.isNaN(Number(rawValue))) {
+      next[key] = Number(rawValue);
+    } else {
+      next[key] = rawValue;
+    }
+    emitMetadata(next);
+  }
+
+  function removeProperty(key: string) {
+    const next = { ...metadata };
+    delete next[key];
+    emitMetadata(next);
+  }
+
+  function confirmAddProperty() {
+    const cleanKey = newPropKey.trim();
+    if (!cleanKey) return;
+    const next = { ...metadata, [cleanKey]: newPropValue.trim() };
+    newPropKey = '';
+    newPropValue = '';
+    isAddingProperty = false;
+    emitMetadata(next);
+  }
 
   // Filtrar campos internos o nulos
   let visibleEntries = $derived(
@@ -117,7 +163,7 @@
   }
 </script>
 
-{#if visibleEntries.length > 0 && defaultMode !== 'hidden'}
+{#if (visibleEntries.length > 0 || editable) && defaultMode !== 'hidden'}
   <div class="note-properties-card">
     <button
       type="button"
@@ -162,7 +208,25 @@
 
             <dd class="property-value">
               <div class="property-value-body">
-                {#if isTagKey(key) || (Array.isArray(value) && isTagKey(key))}
+                {#if editable}
+                  {#if typeof value === 'boolean'}
+                    <label class="prop-bool-toggle">
+                      <input
+                        type="checkbox"
+                        checked={value}
+                        onchange={(e) => updatePropertyValue(key, String(e.currentTarget.checked), value)}
+                      />
+                      <span>{value ? t('noteProperties.boolTrue') : t('noteProperties.boolFalse')}</span>
+                    </label>
+                  {:else}
+                    <input
+                      type="text"
+                      class="prop-edit-input"
+                      value={Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                      onchange={(e) => updatePropertyValue(key, e.currentTarget.value, value)}
+                    />
+                  {/if}
+                {:else if isTagKey(key) || (Array.isArray(value) && isTagKey(key))}
                   <!-- Etiquetas / Tags -->
                   <div class="tags-container">
                     {#each (Array.isArray(value) ? value : [value]) as tagItem}
@@ -234,21 +298,73 @@
                 {/if}
               </div>
 
-              <button
-                type="button"
-                class="copy-btn"
-                title={t('noteProperties.copyTitle')}
-                onclick={() => copyValue(key, value)}
-              >
-                {#if copiedKey === key}
-                  <Check size={12} class="copy-success-icon" />
-                {:else}
-                  <Copy size={12} />
-                {/if}
-              </button>
+              {#if editable}
+                <button
+                  type="button"
+                  class="copy-btn prop-delete-btn"
+                  title={t('noteProperties.deleteTitle')}
+                  onclick={() => removeProperty(key)}
+                >
+                  <Trash2 size={12} />
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  class="copy-btn"
+                  title={t('noteProperties.copyTitle')}
+                  onclick={() => copyValue(key, value)}
+                >
+                  {#if copiedKey === key}
+                    <Check size={12} class="copy-success-icon" />
+                  {:else}
+                    <Copy size={12} />
+                  {/if}
+                </button>
+              {/if}
             </dd>
           {/each}
         </dl>
+
+        {#if editable}
+          <div class="prop-add-section">
+            {#if isAddingProperty}
+              <div class="prop-add-row">
+                <input
+                  type="text"
+                  class="prop-edit-input prop-add-key"
+                  placeholder={t('noteProperties.keyPlaceholder')}
+                  bind:value={newPropKey}
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter') confirmAddProperty();
+                    if (e.key === 'Escape') isAddingProperty = false;
+                  }}
+                />
+                <input
+                  type="text"
+                  class="prop-edit-input prop-add-val"
+                  placeholder={t('noteProperties.valuePlaceholder')}
+                  bind:value={newPropValue}
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter') confirmAddProperty();
+                    if (e.key === 'Escape') isAddingProperty = false;
+                  }}
+                />
+                <button type="button" class="prop-add-confirm" onclick={confirmAddProperty}>
+                  <Check size={13} />
+                </button>
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="prop-add-btn"
+                onclick={() => (isAddingProperty = true)}
+              >
+                <Plus size={13} />
+                <span>{t('noteProperties.addProperty')}</span>
+              </button>
+            {/if}
+          </div>
+        {/if}
       </div>
     {/if}
   </div>
@@ -515,5 +631,95 @@
 
   :global(.copy-success-icon) {
     color: var(--success) !important;
+  }
+
+  .prop-edit-input {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 12.5px;
+    font-family: inherit;
+    color: var(--text-primary, #1f2328);
+    outline: none;
+  }
+
+  .prop-edit-input:hover {
+    border-color: var(--border-secondary, #e1e4e8);
+    background: var(--bg-primary, #ffffff);
+  }
+
+  .prop-edit-input:focus {
+    border-color: var(--accent, #2563eb);
+    background: var(--bg-primary, #ffffff);
+  }
+
+  .prop-bool-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--text-primary, #1f2328);
+    cursor: pointer;
+  }
+
+  .prop-delete-btn:hover {
+    color: var(--danger, #dc2626);
+  }
+
+  .prop-add-section {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-secondary, #e1e4e8);
+  }
+
+  .prop-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary, #57606a);
+    background: var(--bg-primary, #ffffff);
+    border: 1px solid var(--border-primary, #d0d7de);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .prop-add-btn:hover {
+    color: var(--text-primary, #1f2328);
+    border-color: var(--accent, #2563eb);
+  }
+
+  .prop-add-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .prop-add-key {
+    max-width: 160px;
+    border-color: var(--border-primary, #d0d7de);
+    background: var(--bg-primary, #ffffff);
+  }
+
+  .prop-add-val {
+    flex: 1;
+    border-color: var(--border-primary, #d0d7de);
+    background: var(--bg-primary, #ffffff);
+  }
+
+  .prop-add-confirm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    border: 1px solid var(--accent, #2563eb);
+    background: var(--accent, #2563eb);
+    color: #ffffff;
+    border-radius: 5px;
+    cursor: pointer;
   }
 </style>

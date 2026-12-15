@@ -2587,6 +2587,10 @@ export const en = {
     boolTrue: 'True',
     boolFalse: 'False',
     copyTitle: 'Copy value',
+    addProperty: 'Add Property',
+    keyPlaceholder: 'Property name',
+    valuePlaceholder: 'Value',
+    deleteTitle: 'Remove property',
   },
   headingOutline: {
     title: 'Note outline',

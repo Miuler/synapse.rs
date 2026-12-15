@@ -3201,11 +3201,17 @@
         await openStandaloneFile(startupTarget.path);
         return;
       } else if (startupTarget?.type === 'vault') {
-        showWelcomeScreen = false;
-        hasActiveWorkspaceLoaded = true;
-        await vaultApi.setActiveVaultPath(startupTarget.path);
-        appSettings.setLastOpenedFolder(startupTarget.path);
-        await fetchNotesFromBackend();
+        try {
+          await vaultApi.setActiveVaultPath(startupTarget.path);
+          showWelcomeScreen = false;
+          hasActiveWorkspaceLoaded = true;
+          appSettings.setLastOpenedFolder(startupTarget.path);
+          await fetchNotesFromBackend();
+        } catch (err) {
+          showWelcomeScreen = true;
+          hasActiveWorkspaceLoaded = false;
+          showWorkspaceToast(String(err).replace(/^VAULT_ALREADY_OPEN:\s*/, ''));
+        }
         return;
       }
 
@@ -3226,11 +3232,17 @@
         const urlParams = new URLSearchParams(window.location.search);
         const vaultQueryParam = urlParams.get('vault');
         if (vaultQueryParam) {
-          showWelcomeScreen = false;
-          hasActiveWorkspaceLoaded = true;
-          await vaultApi.setActiveVaultPath(vaultQueryParam);
-          appSettings.setLastOpenedFolder(vaultQueryParam);
-          await fetchNotesFromBackend();
+          try {
+            await vaultApi.setActiveVaultPath(vaultQueryParam);
+            showWelcomeScreen = false;
+            hasActiveWorkspaceLoaded = true;
+            appSettings.setLastOpenedFolder(vaultQueryParam);
+            await fetchNotesFromBackend();
+          } catch (err) {
+            showWelcomeScreen = true;
+            hasActiveWorkspaceLoaded = false;
+            showWorkspaceToast(String(err).replace(/^VAULT_ALREADY_OPEN:\s*/, ''));
+          }
           return;
         }
 

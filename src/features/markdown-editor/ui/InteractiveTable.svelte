@@ -2,6 +2,7 @@
   import { tick, untrack } from 'svelte';
   import { Marked } from 'marked';
   import DOMPurify from 'dompurify';
+  import { highlightMarkedExtension } from '../lib/highlight-extension';
   import {
     Table,
     Plus,
@@ -234,32 +235,8 @@
     emitUpdate();
   }
 
-  const inlineMarked = new Marked({
-    breaks: true,
-    gfm: true,
-    extensions: [
-      {
-        name: 'highlight',
-        level: 'inline',
-        start(src: string) {
-          return src.indexOf('==');
-        },
-        tokenizer(src: string) {
-          const match = /^==([^=\n]+)==/.exec(src);
-          if (!match) return undefined;
-          return {
-            type: 'highlight',
-            raw: match[0],
-            text: match[1],
-            tokens: this.lexer.inlineTokens(match[1]),
-          };
-        },
-        renderer(token) {
-          return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
-        },
-      },
-    ],
-  });
+  const inlineMarked = new Marked({ breaks: true, gfm: true });
+  inlineMarked.use(highlightMarkedExtension());
   let editingCell = $state<{ row: number; col: number } | null>(null);
 
   function renderCellMarkdown(val: string): string {

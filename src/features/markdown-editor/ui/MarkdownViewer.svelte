@@ -6,6 +6,7 @@
   import { EditorState, Compartment } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
   import { yamlFrontmatter } from '@codemirror/lang-yaml';
+  import { highlightLivePreviewPlugin, highlightCompletionSource } from '../lib/highlight-extension';
   import { mermaidLanguageDescription } from 'codemirror-lang-mermaid';
   import { syntaxHighlighting, HighlightStyle, foldEffect } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
@@ -27,6 +28,9 @@
   import { taskToggleExtension } from '../lib/task-toggle';
   import { calloutLiveExtension } from '../lib/callout-extension';
   import MarkdownReadingView from './MarkdownReadingView.svelte';
+  import NoteProperties from './NoteProperties.svelte';
+  import { extractFrontmatterAndBody, replaceFrontmatter } from '../lib/frontmatter-extractor';
+  import { appSettings } from '@entities/settings';
   import { useWallpaper } from '@entities/settings';
   import { recordSpan } from '@shared/lib/perf-probe';
   import { lineKeymap, minimalChange, foldAllLevels, registerVimFolding, unfoldAll, renameOccurrencesKeymap, gitDiffGutter, setGitBaseContent } from '@shared/ui/code-editor';
@@ -1094,6 +1098,8 @@
           undoRedoExtension(),
           commentExtension(),
           yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
+          highlightLivePreviewPlugin(),
+          EditorState.languageData.of(() => [{ autocomplete: highlightCompletionSource }]),
           wikilinkAutocomplete,
           imagePasteExtension,
           softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
@@ -1275,6 +1281,8 @@
                 undoRedoExtension(),
           commentExtension(),
                 yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
+          highlightLivePreviewPlugin(),
+          EditorState.languageData.of(() => [{ autocomplete: highlightCompletionSource }]),
                 wikilinkAutocomplete,
                 softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
                 keymap.of(searchKeymap as any),
@@ -1341,6 +1349,18 @@
     }
   });
 
+  let frontmatterMetadata = $derived(isMarkdown ? extractFrontmatterAndBody(content).metadata : {});
+
+  function handleFrontmatterChange(nextMetadata: Record<string, any>) {
+    if (!editorView) return;
+    const currentDoc = editorView.state.doc.toString();
+    const nextDoc = replaceFrontmatter(currentDoc, nextMetadata);
+    if (nextDoc !== currentDoc) {
+      editorView.dispatch({ changes: minimalChange(currentDoc, nextDoc) });
+      foldInitialFrontmatter(editorView);
+    }
+  }
+
   // Reaccionar a cambios en el contenido recibido por props
   $effect(() => {
     const c = content;
@@ -1375,6 +1395,17 @@
   {#if isMarkdown && viewMode === 'reading'}
     <MarkdownReadingView bind:this={readingViewRef} {content} {filePath} scrollToTerms={readingTerms} scrollToHeading={readingHeading} onRendered={onReadingRendered} {onNavigate} {isActive} {vimMode} {gitStatuses} {lockedFiles} {headingStyleMode} />
   {/if}
+  {#if isMarkdown && viewMode !== 'reading' && Object.keys(frontmatterMetadata).length > 0}
+    <div class="editor-properties-bar">
+      <NoteProperties
+        metadata={frontmatterMetadata}
+        defaultMode={appSettings.propertiesViewMode}
+        editable={true}
+        onChange={handleFrontmatterChange}
+        {onNavigate}
+      />
+    </div>
+  {/if}
   <div
     class="editor-container"
     class:hidden={!isMarkdown || viewMode === 'reading'}
@@ -1395,6 +1426,15 @@
     min-height: 0;
     overflow: hidden;
     background-color: transparent;
+  }
+
+  .editor-properties-bar {
+    padding: 8px 24px 0;
+    flex-shrink: 0;
+  }
+
+  .editor-properties-bar :global(.note-properties-card) {
+    margin-bottom: 8px;
   }
 
   .editor-container {

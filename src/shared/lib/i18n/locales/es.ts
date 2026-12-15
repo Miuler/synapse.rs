@@ -2588,6 +2588,10 @@ export const es: TranslationSchema = {
     boolTrue: 'Verdadero',
     boolFalse: 'Falso',
     copyTitle: 'Copiar valor',
+    addProperty: 'Añadir Propiedad',
+    keyPlaceholder: 'Nombre de propiedad',
+    valuePlaceholder: 'Valor',
+    deleteTitle: 'Eliminar propiedad',
   },
   headingOutline: {
     title: 'Índice de la nota',

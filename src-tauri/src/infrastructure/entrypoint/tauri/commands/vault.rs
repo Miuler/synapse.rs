@@ -340,6 +340,18 @@ pub async fn set_active_vault_path(
         return Err("invalid or nonexistent vault path".to_string());
     }
 
+    // Impedir abrir la misma bóveda en dos instancias simultáneas: si otra instancia viva ya la tiene abierta, la enfocamos y denegamos la apertura aquí.
+    let target_str = target_dir.to_string_lossy().to_string();
+    let already_open = tokio::task::spawn_blocking(move || {
+        crate::infrastructure::integration::service::peer_instances_impl::focus_vault(&target_str)
+            .unwrap_or(false)
+    })
+    .await
+    .unwrap_or(false);
+    if already_open {
+        return Err("VAULT_ALREADY_OPEN: This vault is already open in another Synapse window.".to_string());
+    }
+
     // La ruta llega de la interfaz: si no es una bóveda conocida, lo confirma la persona
     let known = state.is_known_vault(&target_dir);
     #[cfg(not(feature = "desktop"))]

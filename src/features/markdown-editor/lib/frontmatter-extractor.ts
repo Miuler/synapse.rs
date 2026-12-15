@@ -1,4 +1,4 @@
-import { parseYaml } from '@shared/obsidian-api/utils';
+import { parseYaml, stringifyYaml } from '@shared/obsidian-api/utils';
 
 export interface ExtractedFrontmatter {
   hasFrontmatter: boolean;
@@ -39,4 +39,18 @@ export function extractFrontmatterAndBody(markdown: string): ExtractedFrontmatte
     metadata,
     cleanContent,
   };
+}
+
+/**
+ * Reemplaza (o inserta) el bloque de frontmatter YAML al inicio del documento Markdown.
+ */
+export function replaceFrontmatter(markdown: string, metadata: Record<string, any>): string {
+  const { cleanContent } = extractFrontmatterAndBody(markdown);
+  const keys = Object.keys(metadata);
+  if (keys.length === 0) {
+    return cleanContent;
+  }
+  const yaml = stringifyYaml(metadata).trim();
+  const body = cleanContent.startsWith('\n') ? cleanContent : `\n${cleanContent}`;
+  return `---\n${yaml}\n---${body}`;
 }

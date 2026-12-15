@@ -20,6 +20,7 @@
   import { mountBoardReferences } from '@entities/board';
   import { extractYouTubeId, getYouTubeThumbnailUrl } from '../lib/youtube';
   import { extractFrontmatterAndBody } from '../lib/frontmatter-extractor';
+  import { highlightMarkedExtension } from '../lib/highlight-extension';
   import NoteProperties from './NoteProperties.svelte';
   import { i18n, t } from '@shared/lib/i18n';
 
@@ -470,6 +471,7 @@
 
   marked.use(tableSpanExtension());
   marked.use(calloutMarkedExtension());
+  marked.use(highlightMarkedExtension());
 
   marked.use({
     renderer: {

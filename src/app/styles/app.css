@@ -275,3 +275,38 @@ code {
   box-sizing: border-box;
   background-color: var(--bg-primary);
 }
+
+/* Resaltado Markdown (==texto== y 6 colores con emoji) con borde redondeado */
+.synapse-hl {
+  background: rgba(250, 204, 21, 0.28);
+  border: 1.5px solid rgba(234, 179, 8, 0.65);
+  border-radius: 5px;
+  padding: 0 4px;
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.synapse-hl-red {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.7);
+}
+.synapse-hl-orange {
+  background: rgba(249, 115, 22, 0.28);
+  border-color: rgba(249, 115, 22, 0.8);
+}
+.synapse-hl-yellow {
+  background: rgba(250, 204, 21, 0.3);
+  border-color: rgba(234, 179, 8, 0.75);
+}
+.synapse-hl-green {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: rgba(34, 197, 94, 0.7);
+}
+.synapse-hl-blue {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(59, 130, 246, 0.7);
+}
+.synapse-hl-purple {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: rgba(168, 85, 247, 0.7);
+}
