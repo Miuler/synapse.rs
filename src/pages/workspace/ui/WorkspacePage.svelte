@@ -3094,7 +3094,12 @@
     return moved;
   }
 
+  let titleRenameTimer: ReturnType<typeof setTimeout> | null = null;
+  let titleRenaming = false;
+  let editingTitleFor = $state<string | null>(null);
+
   async function handleTitleInputChange(vaultItem: VaultItem, newTitle: string, inputEl?: HTMLInputElement) {
+    if (titleRenaming) return;
     const tabPath = vaultItem.relative_path;
     const fileName = tabPath.split(/[\\/]/).pop() || tabPath;
     const extMatch = fileName.match(/\.([a-zA-Z0-9]+)$/);
@@ -3108,6 +3113,7 @@
 
     // Si es un archivo Markdown en modo bóveda, renombrar el archivo en disco
     if (isMarkdownFile(tabPath) && !isStandaloneMode) {
+      titleRenaming = true;
       try {
         const newFileName = `${cleanTitle}.${ext}`;
         const renamedPath = await handleRenameItem(tabPath, newFileName);
@@ -3120,6 +3126,8 @@
         if (inputEl) inputEl.value = currentStem;
         const msg = err instanceof Error ? err.message : String(err);
         showWorkspaceToast(t('explorer.errors.rename', { detail: msg }));
+      } finally {
+        titleRenaming = false;
       }
       return;
     }
@@ -5344,22 +5352,53 @@
                     type="text"
                     size="1"
                     class="editor-title-input"
-                    readonly={!paneEditing}
+                    readonly={editingTitleFor !== tabPath}
                     onclick={() => {
-                      if (!paneEditing) outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath;
+                      if (editingTitleFor !== tabPath) {
+                        outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath;
+                      }
                     }}
-                    title={paneEditing ? undefined : t('workspace.clickForOutlineTitle')}
+                    ondblclick={(e) => {
+                      outlineOpenFor = null;
+                      editingTitleFor = tabPath;
+                      const target = e.currentTarget as HTMLInputElement;
+                      tick().then(() => {
+                        target.focus();
+                        target.select();
+                      });
+                    }}
+                    title={editingTitleFor === tabPath ? undefined : t('workspace.clickForOutlineTitle')}
                     value={fileStem}
                     oninput={(e) => {
-                      const sizer = e.currentTarget.parentElement;
-                      if (sizer) sizer.dataset.value = e.currentTarget.value || t('workspace.fileTitlePlaceholder');
+                      const target = e.currentTarget as HTMLInputElement;
+                      const sizer = target.parentElement;
+                      if (sizer) sizer.dataset.value = target.value || t('workspace.fileTitlePlaceholder');
+                      if (titleRenameTimer) clearTimeout(titleRenameTimer);
+                      const nextVal = target.value;
+                      if (nextVal.trim()) {
+                        titleRenameTimer = setTimeout(() => {
+                          titleRenameTimer = null;
+                          void handleTitleInputChange(vaultItem, nextVal);
+                        }, 350);
+                      }
                     }}
                     onchange={(e) => {
+                      if (titleRenameTimer) {
+                        clearTimeout(titleRenameTimer);
+                        titleRenameTimer = null;
+                      }
                       const target = e.currentTarget as HTMLInputElement;
                       handleTitleInputChange(vaultItem, target.value, target);
                     }}
+                    onblur={() => {
+                      if (editingTitleFor === tabPath) editingTitleFor = null;
+                    }}
                     onkeydown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' || e.key === 'Escape') {
+                        if (e.key === 'Escape') {
+                          e.currentTarget.value = fileStem;
+                        }
+                        editingTitleFor = null;
                         e.currentTarget.blur();
                       }
                     }}

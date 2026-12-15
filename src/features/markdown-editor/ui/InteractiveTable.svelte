@@ -919,11 +919,8 @@
     resize: none;
     overflow: hidden;
     line-height: 1.4;
-  }
-
-  .cell-input.ellipsis-mode:not(:focus) {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 </style>

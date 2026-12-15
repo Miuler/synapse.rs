@@ -86,7 +86,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mcpServerEnabled: false, // Por defecto servidor MCP desactivado
   autoCheckUpdates: true, // Por defecto busca actualizaciones al iniciar (se puede desactivar)
   locale: 'en', // Idioma base; al arrancar se usa el detectado
-  propertiesViewMode: 'expanded', // Por defecto visible y expandido
+  propertiesViewMode: 'collapsed', // Por defecto visible y colapsado
   folderClick: 'index', // Clic en carpeta: abre su index.md
   plantumlServer: 'https://www.plantuml.com/plantuml', // Servidor público de PlantUML
   drawioUrl: 'https://embed.diagrams.net/', // Editor público de draw.io en modo embed
@@ -605,7 +605,7 @@ class SettingsManager {
   }
 
   get propertiesViewMode(): PropertiesViewMode {
-    return this.settings.propertiesViewMode || 'expanded';
+    return this.settings.propertiesViewMode || 'collapsed';
   }
 
   setPropertiesViewMode(mode: PropertiesViewMode) {

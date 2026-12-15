@@ -82,7 +82,7 @@ const outlineState = () =>
   })) as Promise<{ items: string[]; current: string | null }>;
 
 it('la búsqueda rápida filtra títulos y Enter va al primero', async () => {
-  await s.browser.$('.editor-outline-btn').click();
+  await s.browser.$('.editor-title-input').click();
   await s.browser.$('.heading-outline .outline-search-input').waitForDisplayed({ timeout: 5_000 });
   // Sin letras dobles: WebKitWebDriver a veces pierde la segunda de un par repetido
   await s.browser.keys('detal');
@@ -100,7 +100,7 @@ it('la búsqueda rápida filtra títulos y Enter va al primero', async () => {
 });
 
 it('el índice abre desplegado en la ruta actual y resalta el título', async () => {
-  await s.browser.$('.editor-outline-btn').click();
+  await s.browser.$('.editor-title-input').click();
   await s.browser.$('.heading-outline').waitForDisplayed({ timeout: 5_000 });
   const state = await outlineState();
   expect(state.items).toEqual(['Inicio', 'Parte A', 'Detalle A1', 'Cierre']);
@@ -167,7 +167,7 @@ it('el popover del índice se redimensiona arrastrando su esquina y recuerda el 
   if (await s.browser.$('.heading-outline').isExisting()) await s.browser.keys(['Escape']);
   await s.browser.waitUntil(async () => !(await s.browser.$('.heading-outline').isExisting()), { timeout: 5_000 });
 
-  await s.browser.$('.editor-outline-btn').click();
+  await s.browser.$('.editor-title-input').click();
   await s.browser.$('.heading-outline .dialog-resize.se').waitForDisplayed({ timeout: 5_000 });
 
   const before = (await s.browser.execute(() => {
@@ -188,7 +188,7 @@ it('el popover del índice se redimensiona arrastrando su esquina y recuerda el 
   await s.browser.keys(['Escape']);
   await s.browser.waitUntil(async () => !(await s.browser.$('.heading-outline').isExisting()), { timeout: 5_000 });
 
-  await s.browser.$('.editor-outline-btn').click();
+  await s.browser.$('.editor-title-input').click();
   await s.browser.$('.heading-outline').waitForDisplayed({ timeout: 5_000 });
 
   const reopened = (await s.browser.execute(() => {
@@ -239,7 +239,7 @@ it('el diálogo Ctrl+F12 del índice se redimensiona arrastrando un borde y recu
 });
 
 it('la opción de numeración en el TOC alterna la numeración en el índice y en la vista de lectura', async () => {
-  await s.browser.$('.editor-outline-btn').click();
+  await s.browser.$('.editor-title-input').click();
   await s.browser.$('.heading-outline').waitForDisplayed({ timeout: 5_000 });
   await s.browser.$('.heading-outline [aria-label="Expandir todo"]').click();
 

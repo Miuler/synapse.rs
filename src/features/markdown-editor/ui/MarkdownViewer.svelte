@@ -6,7 +6,7 @@
   import { EditorState, Compartment } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
   import { mermaidLanguageDescription } from 'codemirror-lang-mermaid';
-  import { syntaxHighlighting, HighlightStyle } from '@codemirror/language';
+  import { syntaxHighlighting, HighlightStyle, foldEffect } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
   import { vim } from '@replit/codemirror-vim';
   import { undoRedoExtension } from '@shared/lib/editor-history';
@@ -1109,6 +1109,21 @@
         state,
         parent: containerRef,
       });
+      // Colapsar frontmatter YAML al abrir en edición visual
+      if (editorView.state.doc.lines >= 2 && editorView.state.doc.line(1).text.trim() === '---') {
+        for (let ln = 2; ln <= Math.min(editorView.state.doc.lines, 100); ln++) {
+          const t = editorView.state.doc.line(ln).text.trim();
+          if (t === '---' || t === '...') {
+            editorView.dispatch({
+              effects: foldEffect.of({
+                from: editorView.state.doc.line(1).to,
+                to: editorView.state.doc.line(ln).to,
+              }),
+            });
+            break;
+          }
+        }
+      }
       recordSpan(`editor ${filePath ?? ''}`, spanStart);
 
       emitSelectionInfo(editorView.state);
