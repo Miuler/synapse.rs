@@ -11,7 +11,7 @@
   import { syntaxHighlighting, HighlightStyle, foldEffect } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
   import { vim } from '@replit/codemirror-vim';
-  import { undoRedoExtension } from '@shared/lib/editor-history';
+  import { undoRedoExtension, saveEditorHistory, restoreEditorState } from '@shared/lib/editor-history';
   import { commentExtension } from '@shared/lib/editor-comment';
   import { openSearchPanel, searchKeymap, setSearchQuery, SearchQuery } from '@codemirror/search';
   import { mermaidLivePreviewField, activeFilePathFacet } from '../lib/mermaid-extension';
@@ -1083,33 +1083,31 @@
     const updateListener = createUpdateListener();
 
     try {
-      const state = EditorState.create({
-        doc: content,
-        extensions: [
-          filePathCompartment.of(activeFilePathFacet.of(filePath)),
-          onNavigateCompartment.of(onNavigateFacet.of(onNavigate || (() => {}))),
-          taskToggleExtension(),
-          vimCompartment.of(vimMode ? vim() : []),
-          readOnlyCompartment.of(EditorView.editable.of(!readOnly)),
-          viewModeCompartment.of(getActiveExtensions(viewMode)),
-          pluginExtensionsCompartment.of(editorExtensions || []),
-          basicSetup,
-          gitDiffGutter(gitBaseContent),
-          undoRedoExtension(),
-          commentExtension(),
-          yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
-          highlightLivePreviewPlugin(),
-          ...(viewMode === 'live' ? [hideFrontmatterInLivePreview] : []),
-          wikilinkAutocomplete,
-          imagePasteExtension,
-          softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
-          keymap.of(searchKeymap as any),
-          renameOccurrencesKeymap(),
-          lineKeymap(),
-          updateListener,
-          baseEditorTheme,
-        ],
-      });
+      const extensions = [
+        filePathCompartment.of(activeFilePathFacet.of(filePath)),
+        onNavigateCompartment.of(onNavigateFacet.of(onNavigate || (() => {}))),
+        taskToggleExtension(),
+        vimCompartment.of(vimMode ? vim() : []),
+        readOnlyCompartment.of(EditorView.editable.of(!readOnly)),
+        viewModeCompartment.of(getActiveExtensions(viewMode)),
+        pluginExtensionsCompartment.of(editorExtensions || []),
+        basicSetup,
+        gitDiffGutter(gitBaseContent),
+        undoRedoExtension(),
+        commentExtension(),
+        yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
+        highlightLivePreviewPlugin(),
+        ...(viewMode === 'live' ? [hideFrontmatterInLivePreview] : []),
+        wikilinkAutocomplete,
+        imagePasteExtension,
+        softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
+        keymap.of(searchKeymap as any),
+        renameOccurrencesKeymap(),
+        lineKeymap(),
+        updateListener,
+        baseEditorTheme,
+      ];
+      const state = restoreEditorState(filePath, content, extensions);
 
       const spanStart = performance.now();
       editorView = new EditorView({
@@ -1172,6 +1170,7 @@
   onDestroy(() => {
     releaseReadingHold?.();
     if (editorView) {
+      saveEditorHistory(filePath, editorView.state);
       editorView.destroy();
       editorView = null;
     }

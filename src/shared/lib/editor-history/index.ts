@@ -1,6 +1,6 @@
-import { Annotation, Prec, StateField, type Extension } from '@codemirror/state';
+import { Annotation, EditorState, Prec, StateField, type Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { undo, redo } from '@codemirror/commands';
+import { historyField, undo, redo } from '@codemirror/commands';
 import { Vim } from '@replit/codemirror-vim';
 
 /** Última línea modificada y su texto antes de la primera edición de la racha actual */
@@ -107,4 +107,42 @@ export function undoRedoExtension(): Extension {
       ])
     ),
   ];
+}
+
+const MAX_CACHED_HISTORIES = 50;
+const historyCache = new Map<string, { doc: string; json: unknown }>();
+
+/** Guarda el historial Undo/Redo de CodeMirror para conservarlo al cerrar y reabrir una pestaña. */
+export function saveEditorHistory(filePath: string | null | undefined, state: EditorState): void {
+  if (!filePath) return;
+  try {
+    const json = state.toJSON({ history: historyField });
+    historyCache.delete(filePath);
+    historyCache.set(filePath, { doc: state.doc.toString(), json });
+    if (historyCache.size > MAX_CACHED_HISTORIES) {
+      const oldest = historyCache.keys().next().value;
+      if (oldest !== undefined) historyCache.delete(oldest);
+    }
+  } catch {
+    // Si el estado no tiene historyField o no es serializable, ignorar sin afectar el cierre
+  }
+}
+
+/** Crea el EditorState restaurando el historial Undo/Redo si el contenido en disco coincide. */
+export function restoreEditorState(
+  filePath: string | null | undefined,
+  doc: string,
+  extensions: Extension[],
+): EditorState {
+  if (filePath) {
+    const cached = historyCache.get(filePath);
+    if (cached && cached.doc === doc) {
+      try {
+        return EditorState.fromJSON(cached.json, { extensions }, { history: historyField });
+      } catch {
+        historyCache.delete(filePath);
+      }
+    }
+  }
+  return EditorState.create({ doc, extensions });
 }
