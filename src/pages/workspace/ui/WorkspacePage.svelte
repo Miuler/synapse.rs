@@ -5439,6 +5439,14 @@
                         if (openedNotes[tabFile]) {
                           openedNotes[tabFile].content = updatedMarkdown;
                         }
+                        const fm = updatedMarkdown.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
+                        const titleMatch = fm?.[1].match(/^title:[ \t]*(.+)$/m);
+                        const nextTitle = titleMatch?.[1]?.trim().replace(/^["']|["']$/g, '').trim();
+                        if (nextTitle && openedNotes[tabFile] && openedNotes[tabFile].title !== nextTitle) {
+                          openedNotes[tabFile].title = nextTitle;
+                          vaultItem.title = nextTitle;
+                          vaultItemStore.patch(tabFile, { title: nextTitle });
+                        }
                         debouncedPersistVaultItemToRust(vaultItem);
                       }}
                       onSelectionChange={(info: SelectionInfo) => handleSelectionChange(tabPath, info)}
