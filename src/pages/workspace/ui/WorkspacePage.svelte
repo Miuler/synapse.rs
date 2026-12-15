@@ -3341,7 +3341,12 @@
                     lastReloaded: Date.now(),
                   };
                 } else {
-                  const noteData = await vaultRepository.readNote(matchedOpenPath);
+                  let noteData = await vaultRepository.readNote(matchedOpenPath);
+                  // Si un proceso externo truncó el archivo antes de reescribirlo, reintentar tras un breve respiro
+                  if (noteData && !(noteData.content ?? "") && (openedNotes[matchedOpenPath]?.savedContent ?? "")) {
+                    await new Promise((r) => setTimeout(r, 120));
+                    noteData = await vaultRepository.readNote(matchedOpenPath);
+                  }
                   if (noteData && (noteData.content ?? "") !== (openedNotes[matchedOpenPath]?.savedContent ?? null)) {
                     const currentMode = openedNotes[matchedOpenPath]?.viewMode || "reading";
                     // Los editores de texto aplican el contenido nuevo sin recrearse (conservan el
