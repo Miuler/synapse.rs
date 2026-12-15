@@ -1746,7 +1746,12 @@
         if (!next.count) return showWorkspaceToast(t('workspace.linkNotFound'));
         openedNotes[source].content = next.content;
         const item = vaultItemStore.get(source);
-        if (item) await persistVaultItemToRust(item);
+        await vaultRepository.saveNote({
+          relativePath: source,
+          title: openedNotes[source].title ?? item?.name ?? '',
+          content: next.content,
+          encoding: openedNotes[source].encoding || 'UTF-8',
+        });
       } else {
         const note = await vaultRepository.readNote(source);
         if (!note) return;

@@ -794,6 +794,7 @@
       style={`zoom:${appSettings.chatZoom}`}
       onscroll={(e) => {
         const el = e.currentTarget;
+        if (!agentStore.panelOpen || el.clientHeight === 0) return;
         nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
       }}
       oncopy={(e) => {

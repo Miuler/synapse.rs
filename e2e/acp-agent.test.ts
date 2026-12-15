@@ -1072,7 +1072,13 @@ it('cerrar el panel solo lo oculta: conserva el scroll y, si llegó algo nuevo, 
   expect(v.same).toBe(true); // los mismos nodos, sin volver a dibujar
   expect(v.top).toBe(120);
   await s.browser.waitUntil(async () => !(await count('.synapse-agent-panel[inert]')), { timeout: 5_000, timeoutMsg: 'abierto sigue sin admitir el foco' });
-  // Algo nuevo con el panel oculto: al mostrarlo se ve el final
+  // Estando al final, algo nuevo con el panel oculto: al mostrarlo se ve el final
+  await s.browser.execute(() => {
+    let el = document.querySelector('.acp-accordion .acp-msg.agent')!.parentElement as HTMLElement | null;
+    while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    el!.scrollTop = el!.scrollHeight;
+  });
+  await s.browser.waitUntil(async () => { v = await view(); return v.top > v.max - 5; }, { timeout: 5_000 });
   await setOpen(false);
   // Oculto queda fuera de la ventana y no admite el foco
   const hidden = await s.browser.execute(() => {

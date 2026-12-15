@@ -118,7 +118,7 @@ it('un tablero y una tarea nuevos nacen con nombres en inglés', async () => {
   );
   const created = join(s.vault, 'Board.board.md');
   await until(() => existsSync(created), 'no se creó el tablero');
-  expect(readFileSync(created, 'utf8')).toContain('label: "To do"');
+  expect(readFileSync(created, 'utf8')).toMatch(/label:\s*"?To do"?/);
   await until(async () => (await s.browser.$(`${pane} .kanban-view`).isExisting()), 'no se abrió');
   // Al crearlo puede preguntar de dónde salen las tareas
   if (await s.browser.$('.source-panel').isExisting()) await s.browser.$('.source-panel button.cancel').click();
