@@ -570,8 +570,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                             },
                             "include_index": {
                                 "type": "boolean",
-                                "default": true,
-                                "description": "Append the root and folder OKF index.md files (default true). Set to false on partial reads to keep responses compact."
+                                "description": "Append the root and folder OKF index.md files (default true for full reads, false for partial reads like chunk/section)."
                             }
                         },
                         "required": ["relative_path"]
@@ -943,7 +942,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                 // 25. git_diff_revisions
                 McpTool {
                     name: "git_diff_revisions".to_string(),
-                    description: "Shows what changed in a file between two commits: unified diff (from `from` to `to`; if `to` omitted, against the working tree), with lines added and removed. If renamed across commits, resolves the name in each commit. For binary images and diagrams, use render_diagram with `revision` on each version.".to_string(),
+                    description: "Shows what changed in a file between two commits: unified diff (from `from` to `to`; if `to` omitted, against the working tree), with lines added and removed. If renamed across commits, resolves the name in each commit. For draw.io diagrams (.drawio, .drawio.png, .drawio.svg) returns a `semantic_diff` instead: shapes and edges added, removed, or changed (label and/or geometry), matched by page and cell id. For other binary images and diagrams, use render_diagram with `revision` on each version.".to_string(),
                     annotations: Some(McpToolAnnotations::read_only()),
                     input_schema: json!({
                         "type": "object",
@@ -1224,10 +1223,14 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
     /// (cada uno hasta ~4 KB; si es más largo se corta y se indica la ruta para leerlo entero)
     fn with_okf_indexes(&self, args: &Value, mut result: McpCallToolResult) -> McpCallToolResult {
         const MAX: usize = 4096;
+        let is_partial = args
+            .get("mode")
+            .and_then(|v| v.as_str())
+            .is_some_and(|m| m != "full");
         if !args
             .get("include_index")
             .and_then(|v| v.as_bool())
-            .unwrap_or(true)
+            .unwrap_or(!is_partial)
         {
             return result;
         }
@@ -2059,6 +2062,21 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             );
         };
         let to = text("to");
+        // draw.io (`.drawio`, o embebido en `.drawio.png`/`.drawio.svg`): diff de figuras y conexiones
+        if let (Ok(Some(old_xml)), Ok(Some(new_xml))) = (self.drawio_source(rel, Some(from)), self.drawio_source(rel, to)) {
+            let diff = crate::infrastructure::search::drawio_extractor::mxfile_diff(&old_xml, &new_xml);
+            return to_text(
+                &json!({
+                    "relative_path": rel,
+                    "from": from,
+                    "to": to.unwrap_or("local"),
+                    "diagram_format": "drawio",
+                    "identical": diff.is_empty(),
+                    "semantic_diff": diff,
+                }),
+                "",
+            );
+        }
         let vault = self.vault();
         // De `from` a `to` (o a la versión local)
         let (old, new, old_path, new_path) = match to {

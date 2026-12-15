@@ -1063,7 +1063,7 @@ A[Cliente ACP] --> B[Servidor MCP]
     let resp_defaults: serde_json::Value =
         serde_json::from_str(&client.send_raw(&req_with_defaults)).unwrap();
     let content_items_defaults = resp_defaults["result"]["content"].as_array().unwrap();
-    assert_eq!(content_items_defaults.len(), 2); // nota + OKF index
+    assert_eq!(content_items_defaults.len(), 1); // nota sin OKF index en lectura parcial
     let obj_defaults: serde_json::Value =
         serde_json::from_str(content_items_defaults[0]["text"].as_str().unwrap()).unwrap();
     assert!(obj_defaults.get("toc").is_some());

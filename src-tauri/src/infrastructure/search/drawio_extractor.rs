@@ -219,7 +219,99 @@ fn diagram_models(xml: &str) -> Vec<(String, String)> {
     out
 }
 
+/// Una figura o conexión de una página, para comparar dos versiones del diagrama.
+#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+pub struct DrawioCellChange {
+    pub page: String,
+    pub id: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub edge: bool,
+    /// Texto (o `de → a` en una conexión sin texto)
+    pub label: String,
+    /// x, y, ancho, alto (relativos a su padre)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub geometry: Option<(f64, f64, f64, f64)>,
+}
+
+/// Cambio de una figura entre dos versiones: texto y/o posición.
+#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+pub struct DrawioCellUpdate {
+    pub page: String,
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<(String, String)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub geometry: Option<((f64, f64, f64, f64), (f64, f64, f64, f64))>,
+}
+
+/// Diferencias semánticas entre dos `mxfile`: figuras y conexiones añadidas, quitadas o
+/// cambiadas (comparadas por página e `id`). Se ignoran las celdas sin texto ni geometría.
+#[derive(Debug, Clone, Default, serde::Serialize, PartialEq)]
+pub struct DrawioDiff {
+    pub added: Vec<DrawioCellChange>,
+    pub removed: Vec<DrawioCellChange>,
+    pub changed: Vec<DrawioCellUpdate>,
+}
+
+impl DrawioDiff {
+    pub fn is_empty(&self) -> bool {
+        self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty()
+    }
+}
+
+fn mxfile_cells(xml: &str) -> Vec<DrawioCellChange> {
+    let mut out = Vec::new();
+    for (page, model) in diagram_models(xml) {
+        let cells = parse_cells(&model);
+        let label_of = |id: &str| cells.iter().find(|(i, _)| i == id).map(|(_, c)| c.label.clone()).unwrap_or_default();
+        for (id, c) in &cells {
+            let label = if c.label.is_empty() && c.edge {
+                let (a, b) = (label_of(&c.source), label_of(&c.target));
+                if a.is_empty() && b.is_empty() { String::new() } else { format!("{a} → {b}") }
+            } else {
+                c.label.clone()
+            };
+            if label.is_empty() && c.geometry.is_none() {
+                continue;
+            }
+            out.push(DrawioCellChange { page: page.clone(), id: id.clone(), edge: c.edge, label, geometry: c.geometry });
+        }
+    }
+    out
+}
+
+/// Compara dos versiones de un diagrama de draw.io (XML `mxfile`).
+pub fn mxfile_diff(old: &str, new: &str) -> DrawioDiff {
+    let (old, new) = (mxfile_cells(old), mxfile_cells(new));
+    let key = |c: &DrawioCellChange| (c.page.clone(), c.id.clone());
+    let old_map: std::collections::HashMap<_, _> = old.iter().map(|c| (key(c), c)).collect();
+    let new_map: std::collections::HashMap<_, _> = new.iter().map(|c| (key(c), c)).collect();
+    let mut diff = DrawioDiff::default();
+    for c in &new {
+        match old_map.get(&key(c)) {
+            None => diff.added.push(c.clone()),
+            Some(o) => {
+                let label = (o.label != c.label).then(|| (o.label.clone(), c.label.clone()));
+                let geometry = match (o.geometry, c.geometry) {
+                    (Some(a), Some(b)) if a != b => Some((a, b)),
+                    _ => None,
+                };
+                if label.is_some() || geometry.is_some() {
+                    diff.changed.push(DrawioCellUpdate { page: c.page.clone(), id: c.id.clone(), label, geometry });
+                }
+            }
+        }
+    }
+    diff.removed = old.iter().filter(|c| !new_map.contains_key(&key(c))).cloned().collect();
+    diff
+}
+
 fn page_structure(name: String, model: &str) -> DrawioPage {
+    let cells = parse_cells(model);
+    page_structure_of(name, cells)
+}
+
+fn parse_cells(model: &str) -> Vec<(String, Cell)> {
     let mut cells: Vec<(String, Cell)> = Vec::new();
     let mut reader = Reader::from_str(model);
     // `<object label=…>` envuelve al `<mxCell>` que tiene parent/source/target
@@ -276,6 +368,10 @@ fn page_structure(name: String, model: &str) -> DrawioPage {
             _ => {}
         }
     }
+    cells
+}
+
+fn page_structure_of(name: String, cells: Vec<(String, Cell)>) -> DrawioPage {
     let index: std::collections::HashMap<&str, usize> = cells.iter().enumerate().map(|(i, (id, _))| (id.as_str(), i)).collect();
     // Texto de una figura; si no tiene, el de su primer hijo con texto (p. ej. una caja con rótulo aparte)
     let label_of = |id: &str| -> String {
@@ -538,6 +634,29 @@ mod tests {
         assert_eq!(p.labels, vec!["Kafka".to_string()]);
         assert_eq!(p.edges[0], DrawioEdge { from: "Controller QTI1".into(), to: "DB ACH".into(), label: "JDBC".into() });
         assert_eq!(p.edges[1], DrawioEdge { from: "DB ACH".into(), to: "Kafka".into(), label: "publica".into() });
+    }
+
+    #[test]
+    fn diff_semantico_de_dos_versiones() {
+        let old = r#"<mxfile><diagram name="P"><mxGraphModel><root><mxCell id="0"/>
+            <mxCell id="a" value="Tablas VSAM" vertex="1"><mxGeometry x="10" y="20" width="100" height="40"/></mxCell>
+            <mxCell id="b" value="Fijo" vertex="1"><mxGeometry x="0" y="0" width="50" height="50"/></mxCell>
+            <mxCell id="c" value="Se va" vertex="1"/>
+        </root></mxGraphModel></diagram></mxfile>"#;
+        let new = r#"<mxfile><diagram name="P"><mxGraphModel><root><mxCell id="0"/>
+            <mxCell id="a" value="DB ACH Outbound" vertex="1"><mxGeometry x="12" y="20" width="100" height="40"/></mxCell>
+            <mxCell id="b" value="Fijo" vertex="1"><mxGeometry x="0" y="0" width="50" height="50"/></mxCell>
+            <mxCell id="d" value="Nuevo" vertex="1"/>
+            <mxCell id="e" edge="1" source="a" target="d"/>
+        </root></mxGraphModel></diagram></mxfile>"#;
+        let d = mxfile_diff(old, new);
+        assert_eq!(d.removed.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Se va"]);
+        assert_eq!(d.added.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Nuevo", "DB ACH Outbound → Nuevo"]);
+        assert_eq!(d.changed.len(), 1);
+        assert_eq!(d.changed[0].id, "a");
+        assert_eq!(d.changed[0].label, Some(("Tablas VSAM".into(), "DB ACH Outbound".into())));
+        assert_eq!(d.changed[0].geometry, Some(((10.0, 20.0, 100.0, 40.0), (12.0, 20.0, 100.0, 40.0))));
+        assert!(mxfile_diff(old, old).is_empty());
     }
 
     #[test]
