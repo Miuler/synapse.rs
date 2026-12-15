@@ -127,6 +127,56 @@ fn is_auth_error(err: &str) -> bool {
         || (lower.contains("login") && lower.contains("time limit"))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct WorkingAgentEntry {
+    id: String,
+    name: String,
+}
+
+fn global_working_agents_path() -> std::path::PathBuf {
+    crate::infrastructure::repository::file::workspace_registry_repository_impl::WorkspaceRegistryRepositoryImpl::resolve_config_dir()
+        .join("working-agents.json")
+}
+
+/// Registra un agente que funcionó correctamente en la lista global compartida entre bóvedas.
+fn record_global_working_agent(agent_id: &str, agent_name: &str) {
+    if agent_id.is_empty() {
+        return;
+    }
+    let path = global_working_agents_path();
+    let mut entries: Vec<WorkingAgentEntry> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    entries.retain(|e| e.id != agent_id);
+    entries.insert(
+        0,
+        WorkingAgentEntry {
+            id: agent_id.to_string(),
+            name: agent_name.to_string(),
+        },
+    );
+    entries.truncate(10);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(&entries) {
+        let _ = std::fs::write(&path, json);
+    }
+}
+
+/// Lee la lista global de agentes que han funcionado (del más reciente al más antiguo).
+fn load_global_working_agents() -> Vec<(String, String)> {
+    let path = global_working_agents_path();
+    std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Vec<WorkingAgentEntry>>(&s).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|e| (e.id, e.name))
+        .collect()
+}
+
 impl PeerRegistry {
     fn summaries_json(&self, queues: &ConversationQueueStore) -> Value {
         let items: Vec<Value> = self
@@ -161,7 +211,8 @@ impl PeerRegistry {
         Value::Array(items)
     }
 
-    /// Elige el último agente funcional distinto de `exclude_agent_id` para fallback.
+    /// Elige el último agente funcional distinto de `exclude_agent_id` para fallback
+    /// (primero local, luego la lista global compartida entre bóvedas).
     fn pick_fallback_agent(&self, exclude_agent_id: Option<&str>) -> Option<(String, String)> {
         if let Some((id, name)) = &self.last_working_agent
             && exclude_agent_id != Some(id.as_str())
@@ -175,6 +226,12 @@ impl PeerRegistry {
                     .is_none_or(|sid| !self.failed_auth_sessions.contains_key(sid))
         }) {
             return Some((conv.agent_id.clone(), conv.agent.clone()));
+        }
+        if let Some((id, name)) = load_global_working_agents()
+            .into_iter()
+            .find(|(id, _)| exclude_agent_id != Some(id.as_str()))
+        {
+            return Some((id, name));
         }
         if let Some(ref id) = self.default_agent_id
             && exclude_agent_id != Some(id.as_str())
@@ -512,9 +569,23 @@ impl WebviewConversationHubImpl {
                 if payload.get("kind").and_then(Value::as_str) == Some("message")
                     && let Some(text) = payload.get("text").and_then(Value::as_str)
                     && let Ok(mut reg) = self.registry.lock()
-                    && let Some(buf) = reg.active_output.get_mut(sid)
                 {
-                    buf.push_str(text);
+                    if let Some(buf) = reg.active_output.get_mut(sid) {
+                        buf.push_str(text);
+                    }
+                    if !text.is_empty()
+                        && let Some(conv) = reg
+                            .conversations
+                            .iter()
+                            .find(|c| c.session_id.as_deref() == Some(sid))
+                        && reg.last_working_agent.as_ref().map(|(id, _)| id.as_str())
+                            != Some(conv.agent_id.as_str())
+                    {
+                        let pair = (conv.agent_id.clone(), conv.agent.clone());
+                        reg.last_working_agent = Some(pair.clone());
+                        drop(reg);
+                        record_global_working_agent(&pair.0, &pair.1);
+                    }
                 }
             }
             "acp://tool-call" => {
@@ -1155,8 +1226,9 @@ impl WebviewConversationHubImpl {
                     match &prompt_res {
                         Ok(_) => {
                             reg.failed_auth_sessions.remove(&session_id);
-                            if let Some(pair) = failed_agent_id {
-                                reg.last_working_agent = Some(pair);
+                            if let Some((id, name)) = failed_agent_id {
+                                record_global_working_agent(&id, &name);
+                                reg.last_working_agent = Some((id, name));
                             }
                         }
                         Err(e) => {
