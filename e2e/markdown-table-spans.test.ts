@@ -77,8 +77,14 @@ it('el editor visual de tablas muestra los spans sin corromper || ni ^', async (
     return {
       hasRowspan: !!rowspanTd,
       hasColspan: !!colspanTd,
-      rowspanVal: rowspanTd?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')?.value ?? null,
-      colspanVal: colspanTd?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')?.value ?? null,
+      rowspanVal:
+        rowspanTd?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')?.value ??
+        rowspanTd?.querySelector('.cell-preview')?.getAttribute('title') ??
+        null,
+      colspanVal:
+        colspanTd?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')?.value ??
+        colspanTd?.querySelector('.cell-preview')?.getAttribute('title') ??
+        null,
     };
   })) as { hasRowspan: boolean; hasColspan: boolean; rowspanVal: string | null; colspanVal: string | null } | null;
 

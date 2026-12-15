@@ -20,7 +20,12 @@ afterAll(async () => {
 
 it('muestra cada etiqueta de una lista en línea', async () => {
   await s.browser.waitUntil(
-    () => s.browser.execute(() => /uno[\s\S]*dos[\s\S]*tres/.test(document.body.innerText) && !document.body.innerText.includes('[uno')) as Promise<boolean>,
+    () =>
+      s.browser.execute(() => {
+        const header = document.querySelector<HTMLButtonElement>('.note-properties-header');
+        if (header && header.getAttribute('aria-expanded') === 'false') header.click();
+        return /uno[\s\S]*dos[\s\S]*tres/.test(document.body.innerText) && !document.body.innerText.includes('[uno');
+      }) as Promise<boolean>,
     { timeout: 10_000, timeoutMsg: 'etiquetas sin separar' },
   );
 }, 30_000);

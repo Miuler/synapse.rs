@@ -1105,6 +1105,10 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
     /// Ejecuta una herramienta MCP por nombre
     pub fn call_tool(&self, name: &str, arguments: Option<Value>) -> McpCallToolResult {
         let mut args = arguments.unwrap_or(Value::Object(serde_json::Map::new()));
+        // `open_vault` recibe `vault` como su propio argumento principal; no debe redirigirse a `call_in_other_vault`.
+        if name == "open_vault" {
+            return self.execute_open_vault(&args);
+        }
         // `vault`: la misma herramienta, en solo lectura, sobre otra bóveda
         let mut target = args
             .as_object_mut()
@@ -2765,6 +2769,13 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             .get("expects_reply")
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
+        // Si la bóveda destino está cerrada, la abrimos automáticamente antes de enviar.
+        if let Some(vault_name) = self.closed_vault_for_target(to) {
+            let open_res = self.execute_open_vault(&json!({ "vault": vault_name }));
+            if open_res.is_error {
+                return open_res;
+            }
+        }
         match hub.send(self.caller.as_deref(), to, message, expects_reply) {
             Ok(result) => to_text(&result, ""),
             Err(e) => {

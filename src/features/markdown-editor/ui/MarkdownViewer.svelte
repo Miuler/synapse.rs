@@ -1356,38 +1356,6 @@
   });
 
   let frontmatterMetadata = $derived(isMarkdown ? extractFrontmatterAndBody(content).metadata : {});
-  let autoFrontmatterAppliedFor = '';
-
-  function ensureOkfFrontmatterOnEdit(view: EditorView) {
-    if (!isMarkdown || viewMode === 'reading' || !filePath) return;
-    const key = `${filePath}`;
-    if (autoFrontmatterAppliedFor === key) return;
-    const currentDoc = view.state.doc.toString();
-    if (extractFrontmatterAndBody(currentDoc).hasFrontmatter) {
-      autoFrontmatterAppliedFor = key;
-      return;
-    }
-    autoFrontmatterAppliedFor = key;
-    const fileName = filePath.split(/[\\/]/).pop() || filePath;
-    const stem = fileName.replace(/\.[^.]+$/, '');
-    const now = new Date().toISOString();
-    const nextDoc = replaceFrontmatter(currentDoc, {
-      title: stem,
-      type: 'note',
-      created: now,
-      updated: now,
-    });
-    if (nextDoc !== currentDoc) {
-      view.dispatch({ changes: minimalChange(currentDoc, nextDoc) });
-      foldInitialFrontmatter(view);
-    }
-  }
-
-  $effect(() => {
-    if (isMarkdown && viewMode !== 'reading' && editorView && filePath) {
-      untrack(() => ensureOkfFrontmatterOnEdit(editorView!));
-    }
-  });
 
   function handleFrontmatterChange(nextMetadata: Record<string, any>) {
     if (!editorView) return;

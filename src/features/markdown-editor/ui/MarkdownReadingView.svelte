@@ -964,6 +964,44 @@
       });
     }
   });
+
+  $effect(() => {
+    if (!renderedHtml) return;
+    tick().then(() => {
+      const body = containerRef?.querySelector<HTMLElement>('.markdown-body');
+      if (!body) return;
+      for (const table of body.querySelectorAll<HTMLTableElement>('table')) {
+        // 1. Anchos manuales vía comentario <!-- cols: 110px, 25%, auto -->
+        let prev = table.previousSibling;
+        while (prev && prev.nodeType === Node.TEXT_NODE && !prev.textContent?.trim()) {
+          prev = prev.previousSibling;
+        }
+        if (prev && prev.nodeType === Node.COMMENT_NODE) {
+          const match = /^\s*cols\s*:\s*(.+)$/i.exec(prev.textContent ?? '');
+          if (match) {
+            const widths = match[1].split(',').map((w) => w.trim()).filter(Boolean);
+            const existing = table.querySelector('colgroup');
+            if (existing) existing.remove();
+            const colgroup = document.createElement('colgroup');
+            for (const w of widths) {
+              const col = document.createElement('col');
+              if (w !== 'auto') col.style.width = w;
+              colgroup.appendChild(col);
+            }
+            table.prepend(colgroup);
+            table.style.tableLayout = 'fixed';
+          }
+        }
+        // 2. Evitar corte en guiones para códigos cortos sin espacios (ej. CP-S2-01)
+        for (const td of table.querySelectorAll<HTMLTableCellElement>('td:not([colspan])')) {
+          const txt = td.textContent?.trim() ?? '';
+          if (txt.length > 0 && txt.length <= 18 && !/\s/.test(txt)) {
+            td.style.whiteSpace = 'nowrap';
+          }
+        }
+      }
+    });
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->

@@ -125,12 +125,11 @@ it('cambiar el título renombra el archivo y el explorador se actualiza', async 
     console.log('DEBUG2', await s.browser.execute(() => [...document.querySelectorAll('.tab-pane')].map((p) => `${p.className}: ${(p.querySelector('.editor-title-input') as HTMLInputElement | null)?.value}`)), await s.browser.execute(() => [...document.querySelectorAll('.tab-title-container')].map((t) => t.outerHTML.slice(0, 200))));
     throw e;
   });
-  // Pasar a edición si el título es de solo lectura
+  // Pasar a edición con doble clic si el título es de solo lectura
   if (await title.getAttribute('readonly') !== null) {
-    await s.browser.keys(['F2']);
+    await title.doubleClick();
     await s.browser.waitUntil(async () => (await title.getAttribute('readonly')) === null, { timeout: 5_000 });
   }
-  await title.click();
   await s.browser.keys(['Control', 'a']);
   await s.browser.keys('Portada'.split(''));
   await s.browser.keys(['Enter']);

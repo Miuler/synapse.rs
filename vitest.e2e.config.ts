@@ -9,6 +9,9 @@ export default defineConfig({
     isolate: false,
     pool: 'forks',
     maxWorkers: 1,
-    reporters: ['default', 'html'],
+    reporters: ['default', 'json', 'html'],
+    outputFile: {
+      json: '.vitest/report.json',
+    },
   },
 });
