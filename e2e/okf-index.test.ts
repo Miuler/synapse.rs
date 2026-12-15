@@ -35,7 +35,7 @@ afterAll(async () => {
 
 it('genera index.md en la raíz y en cada carpeta, y conserva el propio como deprecado', async () => {
   await s.browser.waitUntil(async () => read('proyecto/index.md').includes('okf-index'), { timeout: 20_000, timeoutMsg: 'no se generó proyecto/index.md' });
-  expect(read('proyecto/index.md')).toContain('* [Plan](plan.md) - El plan del trimestre');
+  expect(read('proyecto/index.md')).toContain('* [plan](plan.md) - El plan del trimestre');
   expect(read('proyecto/index.deprecado.md')).toBe('# Índice escrito a mano\n');
   expect(read('index.md')).toStartWith('---\nokf_version: "0.3"\n');
   expect(read('index.md')).toContain('* [proyecto](proyecto/)');
@@ -43,7 +43,7 @@ it('genera index.md en la raíz y en cada carpeta, y conserva el propio como dep
 
 it('al crear una nota se actualiza el índice de su carpeta', async () => {
   writeFileSync(join(s.vault, 'proyecto/nueva.md'), '# Nueva idea\n');
-  await s.browser.waitUntil(async () => read('proyecto/index.md').includes('* [Nueva idea](nueva.md)'), {
+  await s.browser.waitUntil(async () => read('proyecto/index.md').includes('* [nueva](nueva.md)'), {
     timeout: 20_000,
     timeoutMsg: 'el índice no se actualizó al crear la nota',
   });
@@ -222,7 +222,7 @@ it('renderiza las filas de index.md al estilo del explorador sin cambiar el arch
   expect(rendered.metaText).toBe('El plan del trimestre');
 
   // El archivo físico en disco conserva el formato estándar OKF
-  expect(read('proyecto/index.md')).toContain('* [Plan](plan.md) - El plan del trimestre');
+  expect(read('proyecto/index.md')).toContain('* [plan](plan.md) - El plan del trimestre');
   expect(read('proyecto/index.md')).toContain('* [Consulta, comisiones.excalidraw](Consulta%2C%20comisiones.excalidraw)');
   expect(read('index.md')).toContain('* [proyecto](proyecto/)');
 

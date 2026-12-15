@@ -39,7 +39,7 @@ async function waitForTab(path: string, step = '') {
 
 const planLink = () =>
   [...document.querySelectorAll<HTMLElement>('.markdown-reading-wrapper .markdown-body a')].find(
-    (a) => a.textContent?.trim() === 'Plan' && a.offsetParent !== null,
+    (a) => a.textContent?.trim() === 'plan' && a.offsetParent !== null,
   );
 
 async function followPlanLink() {
