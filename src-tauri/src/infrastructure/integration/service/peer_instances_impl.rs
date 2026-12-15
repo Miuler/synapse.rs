@@ -116,3 +116,28 @@ impl PeerInstances for PeerInstancesImpl {
         Ok(res)
     }
 }
+
+/// Intenta enfocar una instancia ya abierta de `vault_path`; devuelve `true` si respondió.
+pub fn focus_vault(vault_path: &str) -> Result<bool, String> {
+    let key = port_registry::canonical_vault_key(std::path::Path::new(vault_path));
+    let peers = port_registry::live_peers();
+    let Some(peer) = peers.iter().find(|p| {
+        p.vault_path == vault_path
+            || port_registry::canonical_vault_key(std::path::Path::new(&p.vault_path)) == key
+    }) else {
+        return Ok(false);
+    };
+    Ok(call(peer, &json!({ "action": "focus" }), Duration::from_secs(3)).is_ok())
+}
+
+/// Elimina del registro global cualquier entrada huérfana para `vault_path`.
+pub fn force_unlock_vault(vault_path: &str) {
+    let key = port_registry::canonical_vault_key(std::path::Path::new(vault_path));
+    let mut reg = port_registry::read_global_registry();
+    let before = reg.vaults.len();
+    reg.vaults
+        .retain(|k, v| k != &key && v.vault_path != vault_path);
+    if reg.vaults.len() != before {
+        port_registry::write_global_registry(&reg);
+    }
+}

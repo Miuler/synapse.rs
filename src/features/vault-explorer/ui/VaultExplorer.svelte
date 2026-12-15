@@ -2861,6 +2861,16 @@
           <span>{t('explorer.menu.moveTo')}</span>
         </ContextMenu.Item>
 
+        {#if contextMenuNode && selectedPaths.length <= 1}
+          <ContextMenu.Item
+            class="context-menu-item"
+            onSelect={handleRename}
+          >
+            <Pencil class="context-menu-item-icon" />
+            <span>{t('explorer.menu.rename')}</span>
+          </ContextMenu.Item>
+        {/if}
+
         <ContextMenu.Item
           class="context-menu-item"
           disabled={(copiedPaths.length === 0 && externalClipboardFiles.length === 0) || isPasting}
@@ -3056,16 +3066,6 @@
             >
               <EyeOff class="context-menu-item-icon" />
               <span>{selectedPaths.length > 1 ? t('explorer.menu.ignoreMultiple', { count: selectedPaths.length }) : t('explorer.menu.ignore')}</span>
-            </ContextMenu.Item>
-          {/if}
-
-          {#if contextMenuNode && selectedPaths.length <= 1}
-            <ContextMenu.Item
-              class="context-menu-item"
-              onSelect={handleRename}
-            >
-              <Pencil class="context-menu-item-icon" />
-              <span>{t('explorer.menu.rename')}</span>
             </ContextMenu.Item>
           {/if}
 

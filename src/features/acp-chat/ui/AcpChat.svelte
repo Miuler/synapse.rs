@@ -835,6 +835,7 @@
           <details class="acp-msg user from-agent acp-incoming">
             <summary class="acp-from">
               {#if item.from.vault}<OctopusIcon size={12} title={t('acp.chat.fromAnotherVault')} />{/if}
+              <Bot size={12} />
               {t('acp.chat.fromHeader', { agent: item.from.agent, handle: item.from.handle })}
               <span class="acp-incoming-size">{incomingSize(item.text)}</span>
             </summary>
@@ -849,6 +850,7 @@
           <div class="acp-msg user markdown" class:from-agent={!!item.from}>
             {#if item.from}<div class="acp-from">
                 {#if item.from.vault}<OctopusIcon size={12} title={t('acp.chat.fromAnotherVault')} />{/if}
+                <Bot size={12} />
                 {t('acp.chat.fromHeader', { agent: item.from.agent, handle: item.from.handle })}
               </div>{/if}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

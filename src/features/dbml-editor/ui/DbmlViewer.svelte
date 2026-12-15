@@ -138,15 +138,6 @@
     }
   });
 
-  function handleResize(deltaX: number) {
-    if (!viewerContainerRef) return;
-    const totalW = viewerContainerRef.clientWidth;
-    if (totalW <= 0) return;
-    const basePct = editorWidthPct ?? 40;
-    const nextPct = Math.min(75, Math.max(18, basePct + (deltaX / totalW) * 100));
-    editorWidthPct = nextPct;
-    if (filePath) void diagramLayoutApi.setSplitRatio(filePath, nextPct);
-  }
 </script>
 
 <div class="dbml-viewer-container" class:is-resizing={isResizing} bind:this={viewerContainerRef}>
@@ -175,9 +166,17 @@
     </div>
 
     <SplitResizer
-      onResize={handleResize}
-      onResizeStart={() => (isResizing = true)}
-      onResizeEnd={() => (isResizing = false)}
+      container={viewerContainerRef}
+      min={18}
+      max={75}
+      bind:active={isResizing}
+      onResize={(pct) => {
+        editorWidthPct = pct;
+      }}
+      onResizeEnd={(pct) => {
+        editorWidthPct = pct;
+        if (filePath) void diagramLayoutApi.setSplitRatio(filePath, pct);
+      }}
     />
   {/if}
 

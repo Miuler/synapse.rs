@@ -120,6 +120,18 @@ pub fn peer_send(
         .send(&vault, request)
 }
 
+/// Enfoca una instancia ya abierta de `vault_path` si está viva; devuelve `true` si respondió.
+#[tauri::command(async)]
+pub fn focus_existing_vault_instance(vault_path: String) -> Result<bool, String> {
+    crate::infrastructure::integration::service::peer_instances_impl::focus_vault(&vault_path)
+}
+
+/// Limpia del registro global cualquier entrada huérfana para `vault_path`.
+#[tauri::command]
+pub fn force_unlock_vault_instance(vault_path: String) {
+    crate::infrastructure::integration::service::peer_instances_impl::force_unlock_vault(&vault_path);
+}
+
 /// Extrae los mensajes peer encolados en memoria para que el WebView los procese en orden FIFO.
 #[tauri::command]
 pub fn peer_inbox_drain(state: State<'_, AppState>) -> Vec<serde_json::Value> {

@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 /// La ventana no espera al otro agente (encola), pero puede tener que abrir la ventana de otra
 /// bóveda y esperar a que arranque.
@@ -441,6 +441,15 @@ impl WebviewConversationHubImpl {
                     && let Some(buf) = reg.active_output.get_mut(sid)
                 {
                     buf.push_str(text);
+                }
+            }
+            "acp://tool-call" => {
+                // Reiniciar el buffer al invocar herramientas para enviar solo la respuesta final,
+                // sin narración intermedia de búsquedas o lecturas.
+                if let Ok(mut reg) = self.registry.lock()
+                    && let Some(buf) = reg.active_output.get_mut(sid)
+                {
+                    buf.clear();
                 }
             }
             "acp://status" => {
@@ -1159,6 +1168,16 @@ impl ConversationHub for WebviewConversationHubImpl {
         let action = request.get("action").and_then(Value::as_str).unwrap_or("");
         if action == "ping" {
             return Ok(json!([]));
+        }
+        if action == "focus" {
+            if let Ok(guard) = self.app_handle.lock()
+                && let Some(app) = guard.as_ref()
+                && let Some(win) = app.get_webview_window("main")
+            {
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+            }
+            return Ok(json!({ "status": "focused" }));
         }
         if action == "list"
             && let Ok(reg) = self.registry.lock()
