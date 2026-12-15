@@ -73,6 +73,24 @@ impl NoteFrontmatter {
             && self.sync.is_none()
             && self.extra_properties.is_empty()
     }
+
+    /// Asegura los campos mínimos del frontmatter al guardar una nota Markdown:
+    /// rellena `title`, `type` ("note") y `created` si faltan, y actualiza `updated`.
+    pub fn ensure_defaults_on_save(content: &str, default_title: &str, now_iso: &str) -> String {
+        let (fm_opt, body) = Self::parse(content);
+        let mut fm = fm_opt.unwrap_or_default();
+        if fm.title.as_deref().is_none_or(|s| s.trim().is_empty()) && !default_title.trim().is_empty() {
+            fm.title = Some(default_title.trim().to_string());
+        }
+        if fm.node_type.as_deref().is_none_or(|s| s.trim().is_empty()) {
+            fm.node_type = Some("note".to_string());
+        }
+        if fm.created.as_deref().is_none_or(|s| s.trim().is_empty()) {
+            fm.created = Some(now_iso.to_string());
+        }
+        fm.updated = Some(now_iso.to_string());
+        Self::serialize_with_content(Some(&fm), &body)
+    }
 }
 
 impl NoteFrontmatter {
