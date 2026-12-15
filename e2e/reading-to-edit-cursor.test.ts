@@ -60,8 +60,14 @@ it('con texto repetido usa el título bajo el que estaba', async () => {
 
 it('al volver a lectura conserva la posición de la edición', async () => {
   // Seguimos en edición con «línea 10» bajo «Final» arriba
-  await s.browser.execute(() => {
-    const line = [...document.querySelectorAll('.cm-line')].find((e) => e.textContent === 'línea 30');
+  await s.browser.execute(async () => {
+    const scroller = document.querySelector<HTMLElement>('.cm-scroller');
+    let line = [...document.querySelectorAll('.cm-line')].find((e) => e.textContent === 'línea 30');
+    for (let i = 0; !line && scroller && i < 10; i++) {
+      scroller.scrollTop += 300;
+      await new Promise((r) => requestAnimationFrame(r));
+      line = [...document.querySelectorAll('.cm-line')].find((e) => e.textContent === 'línea 30');
+    }
     line?.scrollIntoView({ block: 'start' });
   });
   await Bun.sleep(300);
