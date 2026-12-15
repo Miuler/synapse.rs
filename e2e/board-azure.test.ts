@@ -403,14 +403,18 @@ it('traer no pisa lo editado en el detalle y avisa de lo que cambió en los dos 
   };
 
   await s.browser.$(`${pane} .card[data-task="ado-7"] .card-title`).doubleClick();
-  await s.browser.$('.task-dialog button[aria-label="Editar la descripción"]').waitForExist({ timeout: 10_000 });
-  await s.browser.$('.task-dialog button[aria-label="Editar la descripción"]').click();
+  const editDesc = s.browser.$('.task-dialog button[aria-label="Editar la descripción"]');
+  await editDesc.waitForClickable({ timeout: 10_000 });
+  await editDesc.click();
   await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
   await write('Mi versión');
   await save();
-  await s.browser.$('.task-dialog .history button[aria-label="Editar la entrada del histórico"]').click();
-  await s.browser.$('.confirm-dialog-btn.confirm').waitForExist({ timeout: 5_000 });
-  await s.browser.$('.confirm-dialog-btn.confirm').click();
+  const editHistory = s.browser.$('.task-dialog .history button[aria-label="Editar la entrada del histórico"]');
+  await editHistory.waitForClickable({ timeout: 5_000 });
+  await editHistory.click();
+  const confirmBtn = s.browser.$('.confirm-dialog-btn.confirm');
+  await confirmBtn.waitForClickable({ timeout: 5_000 });
+  await confirmBtn.click();
   await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
   await write('Historia corregida');
   await save();
@@ -449,8 +453,8 @@ it('traer no pisa lo editado en el detalle y avisa de lo que cambió en los dos 
 
   // Se puede renunciar a la versión de aquí: Escape con texto sin guardar pregunta antes
   await s.browser.$(`${pane} .card[data-task="ado-7"] .card-title`).doubleClick();
-  await s.browser.$('.task-dialog button[aria-label="Editar la descripción"]').waitForExist({ timeout: 10_000 });
-  await s.browser.$('.task-dialog button[aria-label="Editar la descripción"]').click();
+  await editDesc.waitForClickable({ timeout: 10_000 });
+  await editDesc.click();
   await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
   await until(
     () => s.browser.execute(() => document.activeElement === document.querySelector('.task-dialog .editor textarea')),
