@@ -362,6 +362,7 @@ pub fn run() {
                                     infrastructure::entrypoint::controller::tauri::agent_controller::synapse_tools(
                                         &app_state,
                                         Some(conv_id.as_str()),
+                                        Some(cwd.as_str()),
                                     )?;
                                 let instructions = Some(
                                     infrastructure::entrypoint::controller::tauri::agent_controller::session_instructions(

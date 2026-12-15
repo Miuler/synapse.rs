@@ -387,8 +387,21 @@ impl DynamicMcpHandler {
         let from_web = parts.is_some_and(|p| p.headers.contains_key(header::ORIGIN));
         let private = !from_web && session_token.is_some_and(|token| session_tokens().accepts(token));
 
+        let pinned_vault = parts
+            .and_then(|p| p.uri.query())
+            .and_then(parse_vault_from_query)
+            .filter(|p| p.is_dir());
         let (vault_opt, fts_opt) = self.provider.get_context();
-        let active_vault = vault_opt.unwrap_or_else(|| PathBuf::from("."));
+        let (active_vault, fts_opt) = match pinned_vault {
+            Some(pinned) => {
+                let same_as_active = vault_opt.as_ref().is_some_and(|active| {
+                    active.canonicalize().unwrap_or_else(|_| active.clone())
+                        == pinned.canonicalize().unwrap_or_else(|_| pinned.clone())
+                });
+                (pinned, if same_as_active { fts_opt } else { None })
+            }
+            None => (vault_opt.unwrap_or_else(|| PathBuf::from(".")), fts_opt),
+        };
         let note_repo = NoteRepositoryImpl::new();
         let git_service = Some(Arc::new(VersionControlImpl));
         let (catalog, prompter) = self.provider.vault_access();
@@ -890,6 +903,34 @@ fn parse_caller_from_query(query: &str) -> Option<String> {
         .find_map(|kv| kv.strip_prefix("conv="))
         .filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-'))
         .map(str::to_string)
+}
+
+fn decode_query_value(input: &str) -> Option<String> {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hi = (bytes.get(i + 1).copied()? as char).to_digit(16)? as u8;
+            let lo = (bytes.get(i + 2).copied()? as char).to_digit(16)? as u8;
+            out.push((hi << 4) | lo);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn parse_vault_from_query(query: &str) -> Option<PathBuf> {
+    query
+        .split('&')
+        .find_map(|kv| kv.strip_prefix("vault="))
+        .filter(|v| !v.is_empty())
+        .and_then(decode_query_value)
+        .filter(|v| !v.trim().is_empty())
+        .map(PathBuf::from)
 }
 
 fn empty_response(status: StatusCode) -> Response<BoxBody<Bytes, Infallible>> {

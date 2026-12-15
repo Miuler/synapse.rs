@@ -167,8 +167,15 @@ bun run check
 # 2. Verificación de build de producción del Frontend
 bun run build
 
-# 3. Verificación de la suite de pruebas del Backend Rust (todos deben pasar)
+# 3. Verificación de la suite de pruebas del Backend Rust y Clippy (todos deben pasar)
 cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml
+
+# 4. Pruebas unitarias JS/TS
+bun test src/
+
+# 5. Cuando se pida «correr todos los tests» (suite completa), ejecutar también los E2E:
+bun run test:e2e:embedded:run
 ```
 
 Adicionalmente, antes de realizar cualquier commit, verificar si los cambios son relevantes e incluirlos en `CHANGELOG.md` (inglés, `## [Unreleased]`) y en `CHANGELOG.es.md` (español, `## [Sin publicar] (Unreleased)`), con las mismas notas.

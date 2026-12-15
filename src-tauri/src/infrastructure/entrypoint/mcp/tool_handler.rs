@@ -350,6 +350,11 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                                 "type": "boolean",
                                 "default": false,
                                 "description": "Treat query as literal texts separated by `|`; only documents containing them verbatim (case-insensitive)"
+                            },
+                            "compact": {
+                                "type": "boolean",
+                                "default": false,
+                                "description": "Return compact grep-like plain text (`path:line: text` with `lines: true`, or `path: snippet` otherwise) instead of verbose JSON; saves ~70-80% tokens"
                             }
                         },
                         "required": ["query"]
@@ -1564,12 +1569,48 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             },
         };
         let query_lines = query.lines.is_some();
+        let compact = args.get("compact").and_then(|v| v.as_bool()).unwrap_or(false);
         match SearchNotesFullTextUseCase::new(&**fts, &self.note_repository).execute(query) {
             Ok(result) => {
                 /// Tope de líneas devueltas entre todos los resultados.
                 const MAX_LINES_TOTAL: usize = 200;
                 let mut lines_budget = MAX_LINES_TOTAL;
                 let mut lines_truncated = false;
+                if compact {
+                    let mut out = String::new();
+                    for h in result.hits {
+                        if query_lines {
+                            let mut lines = h.hit.lines;
+                            if lines.len() > lines_budget {
+                                lines.truncate(lines_budget);
+                                lines_truncated = true;
+                            }
+                            lines_budget -= lines.len();
+                            lines_truncated |= lines.len() < h.hit.total_line_matches;
+                            for m in lines {
+                                for b in &m.before {
+                                    out.push_str(&format!("{}- {}\n", h.hit.note_path, b));
+                                }
+                                let loc = format_match_location(m.location.as_ref());
+                                if loc.is_empty() {
+                                    out.push_str(&format!("{}: {}\n", h.hit.note_path, m.text));
+                                } else {
+                                    out.push_str(&format!("{}:{}: {}\n", h.hit.note_path, loc, m.text));
+                                }
+                                for a in &m.after {
+                                    out.push_str(&format!("{}- {}\n", h.hit.note_path, a));
+                                }
+                            }
+                        } else {
+                            let snippet: String = h.hit.snippet.iter().map(|s| s.text.as_str()).collect();
+                            out.push_str(&format!("{}: {}\n", h.hit.note_path, snippet));
+                        }
+                    }
+                    if lines_truncated {
+                        out.push_str(&format!("# truncated (total_matches={})\n", result.total));
+                    }
+                    return McpCallToolResult::text(out.trim_end());
+                }
                 let hits: Vec<_> = result
                     .hits
                     .into_iter()
@@ -2726,7 +2767,42 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             .unwrap_or(true);
         match hub.send(self.caller.as_deref(), to, message, expects_reply) {
             Ok(result) => to_text(&result, ""),
-            Err(e) => McpCallToolResult::error(e),
+            Err(e) => {
+                if let Some(vault_name) = self.closed_vault_for_target(to) {
+                    let payload = json!({
+                        "error": "vault_closed",
+                        "vault": vault_name,
+                        "hint": "open_vault",
+                        "message": e,
+                    });
+                    return McpCallToolResult::error(
+                        serde_json::to_string(&payload).unwrap_or(e),
+                    );
+                }
+                McpCallToolResult::error(e)
+            }
+        }
+    }
+
+    /// Si `to` apunta a `<bóveda>#...` y esa bóveda existe en el catálogo pero está cerrada,
+    /// devuelve su nombre para informar un error estructurado (`vault_closed`).
+    fn closed_vault_for_target(&self, to: &str) -> Option<String> {
+        let catalog = self.vault_catalog.as_ref()?;
+        let prefix = to.split_once('#').map(|(v, _)| v.trim()).unwrap_or(to.trim());
+        if prefix.is_empty() {
+            return None;
+        }
+        let here = self.vault().canonicalize().unwrap_or_else(|_| self.vault());
+        let vaults = catalog.list();
+        let target = resolve_vault(&vaults, prefix).ok()?;
+        let target_canon = target
+            .path
+            .canonicalize()
+            .unwrap_or_else(|_| target.path.clone());
+        if !target.open && target_canon != here {
+            Some(target.name)
+        } else {
+            None
         }
     }
 
@@ -3650,6 +3726,23 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
     }
 }
 
+fn format_match_location(loc: Option<&crate::domain::search::full_text::MatchLocation>) -> String {
+    use crate::domain::search::full_text::MatchLocation;
+    match loc {
+        Some(MatchLocation::Line { line }) => line.to_string(),
+        Some(MatchLocation::Page { page }) => format!("p{page}"),
+        Some(MatchLocation::Cell { sheet, row, column }) => format!("{sheet}!{column}{row}"),
+        Some(MatchLocation::Sheet { sheet }) => sheet.clone(),
+        Some(MatchLocation::Paragraph { section, paragraph }) => match section {
+            Some(s) => format!("{s}¶{paragraph}"),
+            None => format!("¶{paragraph}"),
+        },
+        Some(MatchLocation::Diagram { diagram }) => diagram.clone(),
+        Some(MatchLocation::Element { element, element_type }) => format!("{element_type}:{element}"),
+        None => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod date_tests {
     use super::utc_date;
@@ -3888,5 +3981,46 @@ mod cross_vault_tests {
         let res = allowed.execute_open_vault(&json!({"vault": "Closed"}));
         assert!(!res.is_error);
         assert_eq!(catalog.opened.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn closed_vault_for_target_detects_closed_vault_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let here = dir.path().join("Here");
+        let closed = dir.path().join("Closed");
+        let open_other = dir.path().join("OpenOther");
+        std::fs::create_dir_all(&here).unwrap();
+        std::fs::create_dir_all(&closed).unwrap();
+        std::fs::create_dir_all(&open_other).unwrap();
+        let catalog = Arc::new(FakeCatalog {
+            vaults: vec![
+                VaultRef { name: "Here".into(), path: here.clone(), open: true },
+                VaultRef { name: "Closed".into(), path: closed.clone(), open: false },
+                VaultRef { name: "OpenOther".into(), path: open_other.clone(), open: true },
+            ],
+            opened: Mutex::new(vec![]),
+        });
+        let handler = dummy_handler(&here, catalog, None);
+        assert_eq!(handler.closed_vault_for_target("Closed#1").as_deref(), Some("Closed"));
+        assert_eq!(handler.closed_vault_for_target("Closed#new").as_deref(), Some("Closed"));
+        assert_eq!(handler.closed_vault_for_target("OpenOther#1"), None);
+        assert_eq!(handler.closed_vault_for_target("#1"), None);
+        assert_eq!(handler.closed_vault_for_target("Unknown#1"), None);
+    }
+
+    #[test]
+    fn format_match_location_formats_compact_locations() {
+        use crate::domain::search::full_text::MatchLocation;
+        assert_eq!(format_match_location(Some(&MatchLocation::Line { line: 57 })), "57");
+        assert_eq!(format_match_location(Some(&MatchLocation::Page { page: 3 })), "p3");
+        assert_eq!(
+            format_match_location(Some(&MatchLocation::Cell {
+                sheet: "Hoja1".into(),
+                row: 12,
+                column: "B".into(),
+            })),
+            "Hoja1!B12"
+        );
+        assert_eq!(format_match_location(None), "");
     }
 }

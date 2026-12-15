@@ -78,6 +78,7 @@ pub fn agent_delete_profile(state: State<'_, AgentState>, id: String) -> Result<
 pub(crate) fn synapse_tools(
     app: &AppState,
     conversation: Option<&str>,
+    vault: Option<&str>,
 ) -> Result<(Vec<ToolServer>, String), String> {
     let status = app
         .mcp_runtime
@@ -88,23 +89,45 @@ pub(crate) fn synapse_tools(
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let token = session_tokens().issue(conversation);
-    let tools = tool_servers(&status.endpoint, conversation, &exe.to_string_lossy(), &token);
+    let tools = tool_servers(&status.endpoint, conversation, vault, &exe.to_string_lossy(), &token);
     Ok((tools, token))
+}
+
+/// Codifica un valor para usarlo en un parámetro de query HTTP (`%XX`).
+fn encode_query_value(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
 }
 
 /// El token va en una cabecera o en el entorno del puente: nunca en la URL ni en los argumentos.
 fn tool_servers(
     endpoint: &str,
     conversation: Option<&str>,
+    vault: Option<&str>,
     exe: &str,
     token: &str,
 ) -> Vec<ToolServer> {
-    // Cada conversación usa su propia URL del MCP, para saber quién habla con las demás
-    let url = match conversation
-        .filter(|c| c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-'))
+    // Cada conversación usa su propia URL del MCP, atada a su id y a su bóveda de origen
+    let mut params = Vec::new();
+    if let Some(conv) = conversation
+        .filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-'))
     {
-        Some(conv) => format!("{endpoint}?conv={conv}"),
-        None => endpoint.to_string(),
+        params.push(format!("conv={conv}"));
+    }
+    if let Some(v) = vault.map(str::trim).filter(|v| !v.is_empty()) {
+        params.push(format!("vault={}", encode_query_value(v)));
+    }
+    let url = if params.is_empty() {
+        endpoint.to_string()
+    } else {
+        format!("{endpoint}?{}", params.join("&"))
     };
     vec![ToolServer {
         name: crate::infrastructure::integration::service::acp::agent_runner_impl::SYNAPSE_TOOLS
@@ -179,7 +202,7 @@ pub async fn agent_start_session(
     fork: Option<bool>,
     conversation_id: Option<String>,
 ) -> Result<AgentSession, String> {
-    let (tools, token) = synapse_tools(&app, conversation_id.as_deref())?;
+    let (tools, token) = synapse_tools(&app, conversation_id.as_deref(), Some(&cwd))?;
     let instructions = Some(session_instructions(
         &cwd,
         feedback.unwrap_or(false) && cfg!(feature = "develop"),
@@ -563,11 +586,14 @@ mod tests {
         let tools = tool_servers(
             "http://127.0.0.1:4700/mcp",
             Some("conv-1"),
+            Some("/tmp/mi bóveda"),
             "/bin/synapsers",
             "secreto",
         );
         let server = &tools[0];
         let process = server.process.as_ref().unwrap();
+        assert!(server.http_url.as_ref().unwrap().contains("conv=conv-1"));
+        assert!(server.http_url.as_ref().unwrap().contains("vault=%2Ftmp%2Fmi%20b%C3%B3veda"));
         assert!(!server.http_url.as_ref().unwrap().contains("secreto"));
         assert!(!process.command.contains("secreto"));
         assert!(process.args.iter().all(|arg| !arg.contains("secreto")));

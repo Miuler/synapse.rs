@@ -247,13 +247,14 @@
   // Bajar al final cuando llega contenido nuevo; si llegó con el panel oculto, al mostrarlo. Sin nada
   // nuevo, al mostrarlo se conserva el scroll.
   let scrolledFor = '';
+  let nearBottom = true;
   $effect(() => {
     const last = conv.items.at(-1);
     const content = `${conv.items.length}:${last && 'text' in last ? last.text.length : 0}`;
     if (!agentStore.panelOpen || content === scrolledFor) return;
     scrolledFor = content;
-    // Buscando, lo nuevo no se lleva la coincidencia que se está viendo
-    if (untrack(() => searchOpen)) return;
+    // Buscando o si el usuario scrolleó arriba, lo nuevo no se lleva la vista
+    if (untrack(() => searchOpen) || !nearBottom) return;
     tick().then(() => scroller?.scrollTo({ top: scroller.scrollHeight }));
   });
 
@@ -791,6 +792,10 @@
       tabindex="-1"
       bind:this={scroller}
       style={`zoom:${appSettings.chatZoom}`}
+      onscroll={(e) => {
+        const el = e.currentTarget;
+        nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+      }}
       oncopy={(e) => {
         // Bloques completos de una respuesta: su Markdown original. En un fragmento con casillas de
         // tarea, estas van como ☐ / ✅ (como en el modo lectura de las notas)
