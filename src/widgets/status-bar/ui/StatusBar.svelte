@@ -327,6 +327,16 @@
     }, 2000);
   }
 
+  async function copyAppVersion() {
+    if (!appVersion) return;
+    try {
+      await navigator.clipboard.writeText(appVersion);
+      showToast(t('notifications.copied'));
+    } catch {
+      showToast(t('statusBar.clipboardError'));
+    }
+  }
+
   async function handleCopyMcpUrl() {
     if (onCopyMcpUrl) {
       onCopyMcpUrl();
@@ -911,9 +921,14 @@
 
     <!-- Versión de la aplicación (solo visible cuando hay espacio suficiente) -->
     {#if appVersion}
-      <div class="status-version-item" title="Synapse v{appVersion}">
+      <button
+        type="button"
+        class="status-version-item"
+        title="Synapse v{appVersion}"
+        onclick={copyAppVersion}
+      >
         v{appVersion}
-      </div>
+      </button>
     {/if}
 
     <!-- Contenedor dinámico de elementos de barra de estado para plugins de Obsidian / Synapse -->
@@ -959,6 +974,17 @@
     white-space: nowrap;
     user-select: none;
     flex-shrink: 1;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+
+  .status-version-item:hover {
+    opacity: 1;
+    background: var(--bg-hover, rgba(127, 127, 127, 0.12));
   }
 
   @container (max-width: 650px) {

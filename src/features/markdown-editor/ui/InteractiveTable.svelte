@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { Marked } from 'marked';
+  import DOMPurify from 'dompurify';
   import {
     Table,
     Plus,
@@ -232,7 +234,42 @@
     emitUpdate();
   }
 
+  const inlineMarked = new Marked({
+    breaks: true,
+    gfm: true,
+    extensions: [
+      {
+        name: 'highlight',
+        level: 'inline',
+        start(src: string) {
+          return src.indexOf('==');
+        },
+        tokenizer(src: string) {
+          const match = /^==([^=\n]+)==/.exec(src);
+          if (!match) return undefined;
+          return {
+            type: 'highlight',
+            raw: match[0],
+            text: match[1],
+            tokens: this.lexer.inlineTokens(match[1]),
+          };
+        },
+        renderer(token) {
+          return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
+        },
+      },
+    ],
+  });
+  let editingCell = $state<{ row: number; col: number } | null>(null);
+
+  function renderCellMarkdown(val: string): string {
+    if (!val) return '&nbsp;';
+    const html = inlineMarked.parseInline(val) as string;
+    return DOMPurify.isSupported ? DOMPurify.sanitize(html) : html;
+  }
+
   function focusCell(r: number, c: number) {
+    editingCell = { row: r, col: c };
     tick().then(() => {
       const el = containerRef?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
         `[data-row="${r}"][data-col="${c}"]`
@@ -341,6 +378,17 @@
   <!-- Barra superior de herramientas de tabla -->
   <div class="table-card-header">
     <div class="table-badge">
+      {#if onSwitchToSource}
+        <button
+          type="button"
+          class="table-btn table-source-btn"
+          onclick={onSwitchToSource}
+          title={t('interactiveTable.markdownSourceTitle')}
+        >
+          <Code size={12} />
+          <span>Markdown</span>
+        </button>
+      {/if}
       <Table size={13} />
       <span>{t('interactiveTable.title')}</span>
       <span class="table-stats-pill">
@@ -368,18 +416,6 @@
         <Plus size={12} />
         <span>{t('interactiveTable.colBtn')}</span>
       </button>
-
-      {#if onSwitchToSource}
-        <button
-          type="button"
-          class="table-btn table-source-btn"
-          onclick={onSwitchToSource}
-          title={t('interactiveTable.markdownSourceTitle')}
-        >
-          <Code size={12} />
-          <span>Markdown</span>
-        </button>
-      {/if}
     </div>
   </div>
 
@@ -556,19 +592,51 @@
                   </div>
                 {:else}
                   {@const displayVal = toCellDisplay(cellVal)}
-                  <textarea
-                    class="table-input cell-input"
-                    class:ellipsis-mode={colWidths[colIndex] !== null}
-                    style="text-align: {alignments[colIndex] === 'center' ? 'center' : alignments[colIndex] === 'right' ? 'right' : 'left'};"
-                    rows={Math.max(1, displayVal.split('\n').length)}
-                    value={displayVal}
-                    title={displayVal}
-                    data-row={rowIndex}
-                    data-col={colIndex}
-                    placeholder=""
-                    oninput={(e) => updateCell(rowIndex, colIndex, fromCellDisplay(e.currentTarget.value))}
-                    onkeydown={(e) => handleCellKeyDown(e, rowIndex, colIndex)}
-                  ></textarea>
+                  {@const isEditing = editingCell?.row === rowIndex && editingCell?.col === colIndex}
+                  {#if isEditing}
+                    <div class="cell-sizer" data-value={displayVal}>
+                      <textarea
+                        class="table-input cell-input"
+                        style="text-align: {alignments[colIndex] === 'center' ? 'center' : alignments[colIndex] === 'right' ? 'right' : 'left'};"
+                        rows={1}
+                        value={displayVal}
+                        title={displayVal}
+                        data-row={rowIndex}
+                        data-col={colIndex}
+                        placeholder=""
+                        oninput={(e) => updateCell(rowIndex, colIndex, fromCellDisplay(e.currentTarget.value))}
+                        onblur={() => {
+                          if (editingCell?.row === rowIndex && editingCell?.col === colIndex) {
+                            editingCell = null;
+                          }
+                        }}
+                        onkeydown={(e) => {
+                          if (e.key === 'Escape') {
+                            editingCell = null;
+                            return;
+                          }
+                          handleCellKeyDown(e, rowIndex, colIndex);
+                        }}
+                      ></textarea>
+                    </div>
+                  {:else}
+                    <div
+                      class="table-input cell-preview"
+                      role="button"
+                      tabindex="0"
+                      style="text-align: {alignments[colIndex] === 'center' ? 'center' : alignments[colIndex] === 'right' ? 'right' : 'left'};"
+                      title={displayVal}
+                      onclick={() => focusCell(rowIndex, colIndex)}
+                      onkeydown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          focusCell(rowIndex, colIndex);
+                        }
+                      }}
+                    >
+                      {@html renderCellMarkdown(displayVal)}
+                    </div>
+                  {/if}
                 {/if}
               </td>
               {/if}
@@ -681,6 +749,7 @@
 
   .interactive-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     font-family: var(--main-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
     font-size: 13.5px;
@@ -914,13 +983,71 @@
     white-space: nowrap;
   }
 
-  .cell-input {
-    display: block;
-    resize: none;
-    overflow: hidden;
+  .cell-sizer {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cell-sizer::after,
+  .cell-sizer > .cell-input {
+    grid-area: 1 / 1;
+    width: 100%;
+    min-width: 0;
     line-height: 1.4;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     word-break: break-word;
+    box-sizing: border-box;
+  }
+
+  .cell-sizer::after {
+    content: attr(data-value) ' ';
+    visibility: hidden;
+    padding: 5px 8px;
+    border: 1px solid transparent;
+    font-size: 13.5px;
+    font-family: inherit;
+    pointer-events: none;
+  }
+
+  .cell-input {
+    display: block;
+    height: 100%;
+    resize: none;
+    overflow: hidden;
+  }
+
+  .cell-preview {
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    cursor: text;
+    min-height: calc(1.4em + 12px);
+  }
+
+  .cell-preview :global(code) {
+    font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.9em;
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--bg-tertiary, rgba(127, 127, 127, 0.14));
+  }
+
+  .cell-preview :global(strong) {
+    font-weight: 700;
+  }
+
+  .cell-preview :global(mark) {
+    background: color-mix(in srgb, var(--accent, #facc15) 28%, #fef08a 55%);
+    color: inherit;
+    padding: 0 2px;
+    border-radius: 3px;
+  }
+
+  .cell-preview :global(a) {
+    color: var(--accent, #0969da);
+    text-decoration: underline;
   }
 </style>

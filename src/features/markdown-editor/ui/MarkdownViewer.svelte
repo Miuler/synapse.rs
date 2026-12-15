@@ -5,6 +5,7 @@
   import { EditorView, keymap } from '@codemirror/view';
   import { EditorState, Compartment } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
+  import { yamlFrontmatter } from '@codemirror/lang-yaml';
   import { mermaidLanguageDescription } from 'codemirror-lang-mermaid';
   import { syntaxHighlighting, HighlightStyle, foldEffect } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
@@ -1092,7 +1093,7 @@
           gitDiffGutter(gitBaseContent),
           undoRedoExtension(),
           commentExtension(),
-          markdown({ codeLanguages: [mermaidLanguageDescription] }),
+          yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
           wikilinkAutocomplete,
           imagePasteExtension,
           softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
@@ -1109,21 +1110,7 @@
         state,
         parent: containerRef,
       });
-      // Colapsar frontmatter YAML al abrir en edición visual
-      if (editorView.state.doc.lines >= 2 && editorView.state.doc.line(1).text.trim() === '---') {
-        for (let ln = 2; ln <= Math.min(editorView.state.doc.lines, 100); ln++) {
-          const t = editorView.state.doc.line(ln).text.trim();
-          if (t === '---' || t === '...') {
-            editorView.dispatch({
-              effects: foldEffect.of({
-                from: editorView.state.doc.line(1).to,
-                to: editorView.state.doc.line(ln).to,
-              }),
-            });
-            break;
-          }
-        }
-      }
+      foldInitialFrontmatter(editorView);
       recordSpan(`editor ${filePath ?? ''}`, spanStart);
 
       emitSelectionInfo(editorView.state);
@@ -1131,6 +1118,22 @@
       focusEditorIfEditable();
     } catch (e) {
       console.error('Error al inicializar CodeMirror en MarkdownViewer:', e);
+    }
+  }
+
+  function foldInitialFrontmatter(view: EditorView) {
+    if (view.state.doc.lines < 2 || view.state.doc.line(1).text.trim() !== '---') return;
+    for (let ln = 2; ln <= Math.min(view.state.doc.lines, 100); ln++) {
+      const t = view.state.doc.line(ln).text.trim();
+      if (t === '---' || t === '...') {
+        view.dispatch({
+          effects: foldEffect.of({
+            from: view.state.doc.line(1).to,
+            to: view.state.doc.line(ln).to,
+          }),
+        });
+        break;
+      }
     }
   }
 
@@ -1271,7 +1274,7 @@
                 gitDiffGutter(gitBaseContent),
                 undoRedoExtension(),
           commentExtension(),
-                markdown({ codeLanguages: [mermaidLanguageDescription] }),
+                yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
                 wikilinkAutocomplete,
                 softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
                 keymap.of(searchKeymap as any),
@@ -1351,8 +1354,10 @@
     if (editorView && c !== untrack(() => lastContent)) {
       lastContent = c;
       if (c !== editorView.state.doc.toString()) {
+        const wasEmpty = editorView.state.doc.length === 0;
         isInternalUpdate = true;
         editorView.dispatch({ changes: minimalChange(editorView.state.doc.toString(), c) });
+        if (wasEmpty) foldInitialFrontmatter(editorView);
         isInternalUpdate = false;
         emitSelectionInfo(editorView.state);
       }
