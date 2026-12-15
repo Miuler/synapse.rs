@@ -6,7 +6,7 @@
   import { EditorState, Compartment } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
   import { yamlFrontmatter } from '@codemirror/lang-yaml';
-  import { highlightLivePreviewPlugin, highlightCompletionSource } from '../lib/highlight-extension';
+  import { highlightLivePreviewPlugin, hideFrontmatterInLivePreview } from '../lib/highlight-extension';
   import { mermaidLanguageDescription } from 'codemirror-lang-mermaid';
   import { syntaxHighlighting, HighlightStyle, foldEffect } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
@@ -1099,7 +1099,7 @@
           commentExtension(),
           yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
           highlightLivePreviewPlugin(),
-          EditorState.languageData.of(() => [{ autocomplete: highlightCompletionSource }]),
+          ...(viewMode === 'live' ? [hideFrontmatterInLivePreview] : []),
           wikilinkAutocomplete,
           imagePasteExtension,
           softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
@@ -1132,11 +1132,17 @@
     for (let ln = 2; ln <= Math.min(view.state.doc.lines, 100); ln++) {
       const t = view.state.doc.line(ln).text.trim();
       if (t === '---' || t === '...') {
+        const endPos = view.state.doc.line(ln).to;
+        const moveSelection =
+          view.state.selection.main.head <= endPos
+            ? { anchor: Math.min(endPos + 1, view.state.doc.length) }
+            : undefined;
         view.dispatch({
           effects: foldEffect.of({
             from: view.state.doc.line(1).to,
-            to: view.state.doc.line(ln).to,
+            to: endPos,
           }),
+          ...(moveSelection ? { selection: moveSelection } : {}),
         });
         break;
       }
@@ -1282,7 +1288,7 @@
           commentExtension(),
                 yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
           highlightLivePreviewPlugin(),
-          EditorState.languageData.of(() => [{ autocomplete: highlightCompletionSource }]),
+          ...(viewMode === 'live' ? [hideFrontmatterInLivePreview] : []),
                 wikilinkAutocomplete,
                 softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
                 keymap.of(searchKeymap as any),
@@ -1350,6 +1356,38 @@
   });
 
   let frontmatterMetadata = $derived(isMarkdown ? extractFrontmatterAndBody(content).metadata : {});
+  let autoFrontmatterAppliedFor = '';
+
+  function ensureOkfFrontmatterOnEdit(view: EditorView) {
+    if (!isMarkdown || viewMode === 'reading' || !filePath) return;
+    const key = `${filePath}`;
+    if (autoFrontmatterAppliedFor === key) return;
+    const currentDoc = view.state.doc.toString();
+    if (extractFrontmatterAndBody(currentDoc).hasFrontmatter) {
+      autoFrontmatterAppliedFor = key;
+      return;
+    }
+    autoFrontmatterAppliedFor = key;
+    const fileName = filePath.split(/[\\/]/).pop() || filePath;
+    const stem = fileName.replace(/\.[^.]+$/, '');
+    const now = new Date().toISOString();
+    const nextDoc = replaceFrontmatter(currentDoc, {
+      title: stem,
+      type: 'note',
+      created: now,
+      updated: now,
+    });
+    if (nextDoc !== currentDoc) {
+      view.dispatch({ changes: minimalChange(currentDoc, nextDoc) });
+      foldInitialFrontmatter(view);
+    }
+  }
+
+  $effect(() => {
+    if (isMarkdown && viewMode !== 'reading' && editorView && filePath) {
+      untrack(() => ensureOkfFrontmatterOnEdit(editorView!));
+    }
+  });
 
   function handleFrontmatterChange(nextMetadata: Record<string, any>) {
     if (!editorView) return;
@@ -1395,11 +1433,11 @@
   {#if isMarkdown && viewMode === 'reading'}
     <MarkdownReadingView bind:this={readingViewRef} {content} {filePath} scrollToTerms={readingTerms} scrollToHeading={readingHeading} onRendered={onReadingRendered} {onNavigate} {isActive} {vimMode} {gitStatuses} {lockedFiles} {headingStyleMode} />
   {/if}
-  {#if isMarkdown && viewMode !== 'reading' && Object.keys(frontmatterMetadata).length > 0}
+  {#if isMarkdown && viewMode === 'live' && Object.keys(frontmatterMetadata).length > 0}
     <div class="editor-properties-bar">
       <NoteProperties
         metadata={frontmatterMetadata}
-        defaultMode={appSettings.propertiesViewMode}
+        defaultMode={appSettings.propertiesViewMode === 'hidden' ? 'hidden' : 'collapsed'}
         editable={true}
         onChange={handleFrontmatterChange}
         {onNavigate}

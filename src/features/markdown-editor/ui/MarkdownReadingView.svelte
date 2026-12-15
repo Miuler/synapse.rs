@@ -1075,7 +1075,7 @@
     {#if Object.keys(frontmatterData).length > 0}
       <NoteProperties
         metadata={frontmatterData}
-        defaultMode={appSettings.propertiesViewMode}
+        defaultMode={appSettings.propertiesViewMode === 'hidden' ? 'hidden' : 'collapsed'}
         {onNavigate}
         onTagClick={(tag) => {
           if (onNavigate) {

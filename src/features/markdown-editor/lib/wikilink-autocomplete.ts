@@ -4,6 +4,7 @@ import {
   type CompletionResult,
   type Completion,
 } from '@codemirror/autocomplete';
+import { highlightCompletionSource } from './highlight-extension';
 import { vaultApi } from '@entities/vault-item';
 import { documentWordsCompletion } from '@shared/ui/code-editor';
 
@@ -133,7 +134,7 @@ function documentWordsOutsideWikilinks(context: CompletionContext): CompletionRe
  * Extensión de CodeMirror 6 para autocompletado de Wikilinks y de las palabras del documento.
  */
 export const wikilinkAutocomplete = autocompletion({
-  override: [wikilinkCompletionSource, documentWordsOutsideWikilinks],
+  override: [highlightCompletionSource, wikilinkCompletionSource, documentWordsOutsideWikilinks],
   activateOnTyping: true,
   maxRenderedOptions: 30,
 });
