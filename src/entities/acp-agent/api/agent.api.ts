@@ -201,3 +201,13 @@ export function listenQueueChanged(
     (e) => onChanged(e.payload),
   );
 }
+
+/** Avisa que el worker en segundo plano de Rust cambió el estado de una sesión (`busy` / `ready`). */
+export function listenSessionStatus(
+  onStatus: (payload: { sessionId: string; status: 'busy' | 'ready' }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ sessionId: string; status: 'busy' | 'ready' }>(
+    'agent://session-status',
+    (e) => onStatus(e.payload),
+  );
+}

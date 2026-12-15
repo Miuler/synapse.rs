@@ -165,7 +165,7 @@ fn format_peer_prompt(request: &Value, expects_reply: bool) -> String {
         format!(" · {title}")
     };
     let note = if expects_reply {
-        " (Your reply will be sent back automatically when you finish.)\n\n"
+        " · expects_reply=true (Your reply will be sent back automatically when you finish, or use send_to_conversation with expects_reply: false.)\n\n"
     } else {
         "\n\n"
     };
@@ -943,10 +943,33 @@ impl WebviewConversationHubImpl {
                             {
                                 c.status = "busy".into();
                             }
+                            if let Ok(guard) = hub.app_handle.lock()
+                                && let Some(app) = guard.as_ref()
+                            {
+                                let _ = app.emit(
+                                    "agent://session-status",
+                                    json!({ "sessionId": session_id, "status": "busy" }),
+                                );
+                            }
                             (cid, item, remaining_user)
                         }
                         None => {
                             reg.running_workers.remove(&session_id);
+                            if let Some(c) = reg
+                                .conversations
+                                .iter_mut()
+                                .find(|c| c.session_id.as_deref() == Some(session_id.as_str()))
+                            {
+                                c.status = "ready".into();
+                            }
+                            if let Ok(guard) = hub.app_handle.lock()
+                                && let Some(app) = guard.as_ref()
+                            {
+                                let _ = app.emit(
+                                    "agent://session-status",
+                                    json!({ "sessionId": session_id, "status": "ready" }),
+                                );
+                            }
                             return;
                         }
                     }
@@ -978,6 +1001,21 @@ impl WebviewConversationHubImpl {
                     if let Ok(mut reg) = hub.registry.lock() {
                         reg.active_output.remove(&session_id);
                         reg.running_workers.remove(&session_id);
+                        if let Some(c) = reg
+                            .conversations
+                            .iter_mut()
+                            .find(|c| c.session_id.as_deref() == Some(session_id.as_str()))
+                        {
+                            c.status = "ready".into();
+                        }
+                    }
+                    if let Ok(guard) = hub.app_handle.lock()
+                        && let Some(app) = guard.as_ref()
+                    {
+                        let _ = app.emit(
+                            "agent://session-status",
+                            json!({ "sessionId": session_id, "status": "ready" }),
+                        );
                     }
                     return;
                 };

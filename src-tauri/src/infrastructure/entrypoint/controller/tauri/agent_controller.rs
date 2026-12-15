@@ -143,7 +143,10 @@ pub(crate) fn session_instructions(cwd: &str, feedback: bool) -> String {
          - Usa la escritura directa de archivos solo si `{name}` no puede hacer lo que necesitas.\n\
          - En el panel puede haber otras conversaciones con agentes (#1, #2…). Si el usuario te pide \
          preguntarle o avisarle algo a otra, usa `list_conversations` y `send_to_conversation` de \
-         `{name}`; es asíncrono: si preguntas, su respuesta te llegará después como un mensaje nuevo.\n\
+         `{name}`; es asíncrono: si preguntas, su respuesta te llegará después como un mensaje nuevo. \
+         Cuando recibas un mensaje de otra conversación con `expects_reply=true`, al terminar la \
+         tarea envía el resultado final al handle indicado usando `send_to_conversation` (con \
+         `expects_reply: false` para evitar bucles).\n\
          - Si lo que necesitas está en otra bóveda del usuario (por ejemplo, documentación de otro \
          sistema), usa `list_vaults` y pasa `vault` a las herramientas de lectura (`search_notes`, \
          `read_note`, `list_conversations`…). Es solo lectura y la primera vez el usuario debe permitirlo. \

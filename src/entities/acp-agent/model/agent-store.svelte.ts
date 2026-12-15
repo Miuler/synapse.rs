@@ -1,11 +1,12 @@
 import { t } from '@shared/lib/i18n';
+import { notificationStore } from '@shared/lib/notifications';
 import { quotaMarkdown } from '../lib/quota';
 import { agentNoticeContent, notifyIfUnfocused, onNotificationClicked, requestAttention } from '@shared/lib/attention';
 import { playAgentCompletionSound } from '@shared/lib/sound';
 import { completionNotice } from './completion-notice';
 import { PeerLink, type PeerRequest, type RemoteRef } from './peer-link';
 import { load, save } from './storage';
-import { agentApi, listenAgentEvents, listenConversationRequests, listenPeerInbox, listenQueueChanged } from '../api/agent.api';
+import { agentApi, listenAgentEvents, listenConversationRequests, listenPeerInbox, listenQueueChanged, listenSessionStatus } from '../api/agent.api';
 import { feedbackPrompt } from './feedback-prompt';
 import { savedModelChoice } from './legacy-model';
 import { replayText } from './replay-text';
@@ -846,6 +847,10 @@ export class Conversation {
     if (!item || item.type !== 'permission' || item.answered !== null) return;
     item.answered = optionId ?? '';
     this.persist();
+    const chosen = optionId
+      ? item.request.options.find((o) => o.id === optionId)?.name ?? optionId
+      : 'Cancelado';
+    notificationStore.info(`${this.agentId || 'Agente'}: ${chosen}`, item.request.title, 'agent');
     try {
       await agentApi.respondPermission(item.request.sessionId, item.request.requestId, optionId);
     } catch (e) {
@@ -862,6 +867,10 @@ export class Conversation {
     if (!item || item.type !== 'elicitation' || item.answered !== null) return;
     item.answered = { action, content: content ?? null };
     this.persist();
+    const detail = content && Object.keys(content).length > 0
+      ? `${item.request.message}\n${JSON.stringify(content)}`
+      : item.request.message;
+    notificationStore.info(`${this.agentId || 'Agente'}: ${action}`, detail, 'agent');
     const sessionId = item.request.sessionId || this.session?.id || '';
     try {
       await agentApi.respondElicitation(sessionId, item.request.requestId, action, content ?? null);
@@ -1241,6 +1250,10 @@ export class AgentStore {
         if (!c) return;
         const ids = new Set(queue.map((q) => q.id));
         c.queue = c.queue.filter((q) => ids.has(q.id));
+      });
+      void listenSessionStatus(({ sessionId, status }) => {
+        const c = this.#bySession(sessionId);
+        if (c && (c.connection === 'ready' || c.connection === 'busy')) c.connection = status;
       });
       if (typeof window !== 'undefined') {
         window.addEventListener('focus', drain);
@@ -1768,6 +1781,7 @@ export class AgentStore {
     if (opts.number >= this.#nextNumber) this.#nextNumber = opts.number + 1;
     c.incoming = opts.incoming;
     c.adoptSession(opts.session);
+    c.connection = 'busy';
     if (opts.message) {
       c.push({ type: 'user', text: opts.message, attachments: [], from: opts.from });
     }
