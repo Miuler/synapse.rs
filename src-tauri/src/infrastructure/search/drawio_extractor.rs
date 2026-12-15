@@ -234,6 +234,9 @@ pub struct DrawioCellChange {
 }
 
 /// Cambio de una figura entre dos versiones: texto y/o posición.
+/// Rectángulo `(x, y, width, height)` de una figura draw.io.
+pub type DrawioRect = (f64, f64, f64, f64);
+
 #[derive(Debug, Clone, serde::Serialize, PartialEq)]
 pub struct DrawioCellUpdate {
     pub page: String,
@@ -241,7 +244,7 @@ pub struct DrawioCellUpdate {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<(String, String)>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub geometry: Option<((f64, f64, f64, f64), (f64, f64, f64, f64))>,
+    pub geometry: Option<(DrawioRect, DrawioRect)>,
 }
 
 /// Diferencias semánticas entre dos `mxfile`: figuras y conexiones añadidas, quitadas o
