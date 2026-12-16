@@ -8,7 +8,7 @@
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
   import { t } from '@shared/lib/i18n';
-  import { markdownToCleanHtml } from '@shared/lib/markdown-export';
+  import { renderMarkdownHtml } from '@shared/lib/markdown-render';
   import type { BoardColumn, BoardComment, BoardTask } from '../model/board.svelte';
   import type { IssueLink } from '../model/issue-sync';
   import {
@@ -367,7 +367,7 @@
         {#if editing?.key === 'description'}
           {@render editor(t('board.detail.description'), 8)}
         {:else if file.description}
-          <div class="description markdown-body">{@html markdownToCleanHtml(file.description)}</div>
+          <div class="description markdown-body">{@html renderMarkdownHtml(file.description)}</div>
         {:else}
           <p class="empty">{t('board.detail.noDescription')}</p>
         {/if}
@@ -384,7 +384,7 @@
           <div class="section-title">
             <h3>{t('board.detail.acceptanceCriteria')}</h3>
           </div>
-          <div class="description markdown-body">{@html markdownToCleanHtml(file.acceptanceCriteria)}</div>
+          <div class="description markdown-body">{@html renderMarkdownHtml(file.acceptanceCriteria)}</div>
         {/if}
       {/if}
       {#if failed && !editing}<p class="editor-error" role="alert">{failed}</p>{/if}
@@ -454,7 +454,7 @@
               {#if editing?.key === commentKey(comment)}
                 {@render editor(t('board.detail.editComment'), 3)}
               {:else}
-                <div class="comment-text markdown-body">{@html markdownToCleanHtml(comment.text)}</div>
+                <div class="comment-text markdown-body">{@html renderMarkdownHtml(comment.text)}</div>
               {/if}
             </div>
           {/each}

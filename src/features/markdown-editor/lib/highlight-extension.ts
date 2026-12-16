@@ -1,66 +1,16 @@
-import type { MarkedExtension } from 'marked';
 import { startCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { RangeSetBuilder, StateField, type Text } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import {
+  HIGHLIGHT_COLORS,
+  parseHighlightColor,
+  highlightMarkedExtension,
+  type HighlightColorDef,
+} from '@shared/lib/markdown-render';
 
-export interface HighlightColorDef {
-  id: 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple';
-  emoji: string;
-  label: string;
-}
-
-export const HIGHLIGHT_COLORS: HighlightColorDef[] = [
-  { id: 'red', emoji: '🔴', label: 'Red' },
-  { id: 'orange', emoji: '🟠', label: 'Orange' },
-  { id: 'yellow', emoji: '🟡', label: 'Yellow' },
-  { id: 'green', emoji: '🟢', label: 'Green' },
-  { id: 'blue', emoji: '🔵', label: 'Blue' },
-  { id: 'purple', emoji: '🟣', label: 'Purple' },
-];
-
-const EMOJI_TO_COLOR = new Map<string, HighlightColorDef['id']>(
-  HIGHLIGHT_COLORS.map((c) => [c.emoji, c.id])
-);
+export { HIGHLIGHT_COLORS, parseHighlightColor, highlightMarkedExtension, type HighlightColorDef };
 
 const HIGHLIGHT_RE = /==((?:🔴|🟠|🟡|🟢|🔵|🟣)?)([^=\n]+)==/gu;
-
-export function parseHighlightColor(prefix: string): HighlightColorDef['id'] | null {
-  return EMOJI_TO_COLOR.get(prefix) ?? null;
-}
-
-/**
- * Extensión de `marked` para resaltar texto con `==texto==` y `==🟠texto==` (6 colores).
- */
-export function highlightMarkedExtension(): MarkedExtension {
-  return {
-    extensions: [
-      {
-        name: 'highlight',
-        level: 'inline',
-        start(src: string) {
-          return src.indexOf('==');
-        },
-        tokenizer(src: string) {
-          const match = /^==((?:🔴|🟠|🟡|🟢|🔵|🟣)?)([^=\n]+)==/u.exec(src);
-          if (!match) return undefined;
-          const color = parseHighlightColor(match[1]);
-          return {
-            type: 'highlight',
-            raw: match[0],
-            color,
-            text: match[2],
-            tokens: this.lexer.inlineTokens(match[2]),
-          };
-        },
-        renderer(token) {
-          const color = (token as { color?: string | null }).color;
-          const cls = color ? `synapse-hl synapse-hl-${color}` : 'synapse-hl';
-          return `<mark class="${cls}">${this.parser.parseInline(token.tokens ?? [])}</mark>`;
-        },
-      },
-    ],
-  };
-}
 
 /**
  * Autocompletado de CodeMirror: al escribir `==` sugiere los 6 colores de resaltado.
