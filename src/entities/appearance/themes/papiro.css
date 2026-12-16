@@ -206,8 +206,7 @@ html[data-theme] {
   background: var(--hover-bg-subtle);
 }
 
-.markdown-body pre,
-.markdown-body code {
+.markdown-body pre {
   border: 1px solid var(--border-subtle);
 }
 

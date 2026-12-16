@@ -4,11 +4,14 @@
   antes, porque el proveedor conserva el original.
 -->
 <script lang="ts">
-  import { ExternalLink, SquareCheckBig, Send, Pencil } from 'lucide-svelte';
+  import { ExternalLink, SquareCheckBig, Send, Pencil, Copy, Check } from 'lucide-svelte';
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
+  import { CodeEditor } from '@shared/ui/code-editor';
+  import { appSettings } from '@entities/settings';
   import { t } from '@shared/lib/i18n';
   import { renderMarkdownHtml } from '@shared/lib/markdown-render';
+  import { copyMarkdownRich } from '@shared/lib/markdown-export';
   import type { BoardColumn, BoardComment, BoardTask } from '../model/board.svelte';
   import type { IssueLink } from '../model/issue-sync';
   import {
@@ -169,7 +172,40 @@
   /** Los valores que ya usa el tablero, como sugerencias. */
   const used = (key: 'type' | 'assignee') => [...new Set(tasks.flatMap((other) => other[key] ?? []))].sort();
   let activityTab = $state<'comments' | 'history'>('comments');
+  let rawBlocks = $state<Record<string, boolean>>({});
+  let copiedKey = $state<string | null>(null);
+  let editorMode = $state<'live' | 'source'>('live');
+  let editorVimMode = $state(appSettings.vimMode);
+  let editorSoftWrap = $state(appSettings.softWrap);
   let draft = $state('');
+  let tagDraft = $state('');
+  let allTags = $derived(
+    [...new Set(tasks.flatMap((other) => other.tags ?? []).map((tag) => tag.trim()).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  );
+  let availableTags = $derived(allTags.filter((tag) => !(task.tags ?? []).includes(tag)));
+
+  function addTag(raw: string) {
+    const value = raw.trim();
+    if (!value) return;
+    const current = task.tags ?? [];
+    if (!current.includes(value)) onUpdate({ tags: [...current, value] });
+    tagDraft = '';
+  }
+
+  function removeTag(tag: string) {
+    onUpdate({ tags: (task.tags ?? []).filter((item) => item !== tag) });
+  }
+
+  async function copyBlock(key: string, text: string) {
+    if (await copyMarkdownRich(text)) {
+      copiedKey = key;
+      setTimeout(() => {
+        if (copiedKey === key) copiedKey = null;
+      }, 1500);
+    }
+  }
 
   /** Lo que se está editando: un texto a la vez. */
   let editing = $state<{ key: string; original: string; text: string; save: (text: string) => Promise<void> } | null>(null);
@@ -279,7 +315,56 @@
 {#snippet editor(label: string, rows: number)}
   {#if editing}
     <div class="editor">
-      <textarea aria-label={label} {rows} use:grabFocus bind:value={editing.text} onkeydown={editorKeys}></textarea>
+      <div class="editor-toolbar">
+        <button
+          type="button"
+          class="editor-tool-btn"
+          class:active={editorMode === 'live'}
+          onclick={() => (editorMode = 'live')}
+        >
+          {t('statusBar.modes.live')}
+        </button>
+        <button
+          type="button"
+          class="editor-tool-btn"
+          class:active={editorMode === 'source'}
+          onclick={() => (editorMode = 'source')}
+        >
+          {t('statusBar.modes.source')}
+        </button>
+        <button
+          type="button"
+          class="editor-tool-btn"
+          class:active={editorSoftWrap}
+          onclick={() => (editorSoftWrap = !editorSoftWrap)}
+        >
+          {t('statusBar.softWrap')}
+        </button>
+        <button
+          type="button"
+          class="editor-tool-btn"
+          class:active={editorVimMode}
+          onclick={() => (editorVimMode = !editorVimMode)}
+        >
+          VIM
+        </button>
+      </div>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="editor-cm" aria-label={label} style="--min-rows: {rows}" onkeydown={editorKeys}>
+        <CodeEditor
+          content={editing.text}
+          mode="markdown"
+          livePreview={editorMode === 'live'}
+          softWrap={editorSoftWrap}
+          vimMode={editorVimMode}
+          readOnly={saving}
+          isActive={true}
+          onChange={(value) => {
+            if (editing) editing.text = value;
+          }}
+          onRun={saveEditing}
+        />
+      </div>
       {#if failed}<p class="editor-error" role="alert">{failed}</p>{/if}
       <div class="editor-actions">
         <button type="button" class="editor-cancel" onclick={() => (editing = null)}>{t('common.cancel')}</button>
@@ -294,6 +379,28 @@
   <button type="button" class="pencil" aria-label={label} title={disabledHint ?? label} disabled={!!editing || !!disabledHint} {onclick}>
     <Pencil size={12} />
   </button>
+  {/if}
+{/snippet}
+
+{#snippet blockActions(key: string, text: string)}
+  {#if text && editing?.key !== key}
+    <button
+      type="button"
+      class="editor-tool-btn"
+      class:active={!!rawBlocks[key]}
+      onclick={() => (rawBlocks = { ...rawBlocks, [key]: !rawBlocks[key] })}
+    >
+      {t('board.views.raw')}
+    </button>
+    <button
+      type="button"
+      class="pencil"
+      aria-label={t('common.copy')}
+      title={t('copy.hint')}
+      onclick={() => copyBlock(key, text)}
+    >
+      {#if copiedKey === key}<Check size={12} />{:else}<Copy size={12} />{/if}
+    </button>
   {/if}
 {/snippet}
 
@@ -359,15 +466,22 @@
       {#if folder && file}
         <div class="section-title">
           <h3>{t('board.detail.description')}</h3>
-          {@render pencil(t('board.detail.editDescription'), () => {
-            const previous = file.description;
-            edit('description', previous, (text) => onSaveDescription(previous, text));
-          })}
+          <div class="section-actions">
+            {@render blockActions('description', file.description)}
+            {@render pencil(t('board.detail.editDescription'), () => {
+              const previous = file.description;
+              edit('description', previous, (text) => onSaveDescription(previous, text));
+            })}
+          </div>
         </div>
         {#if editing?.key === 'description'}
           {@render editor(t('board.detail.description'), 8)}
         {:else if file.description}
-          <div class="description markdown-body">{@html renderMarkdownHtml(file.description)}</div>
+          {#if rawBlocks.description}
+            <div class="description is-plain">{@render linkedText(file.description)}</div>
+          {:else}
+            <div class="description markdown-body">{@html renderMarkdownHtml(file.description)}</div>
+          {/if}
         {:else}
           <p class="empty">{t('board.detail.noDescription')}</p>
         {/if}
@@ -383,8 +497,15 @@
         {#if file.acceptanceCriteria}
           <div class="section-title">
             <h3>{t('board.detail.acceptanceCriteria')}</h3>
+            <div class="section-actions">
+              {@render blockActions('acceptance', file.acceptanceCriteria)}
+            </div>
           </div>
-          <div class="description markdown-body">{@html renderMarkdownHtml(file.acceptanceCriteria)}</div>
+          {#if rawBlocks.acceptance}
+            <div class="description is-plain">{@render linkedText(file.acceptanceCriteria)}</div>
+          {:else}
+            <div class="description markdown-body">{@html renderMarkdownHtml(file.acceptanceCriteria)}</div>
+          {/if}
         {/if}
       {/if}
       {#if failed && !editing}<p class="editor-error" role="alert">{failed}</p>{/if}
@@ -442,17 +563,22 @@
                   {comment.timestamp.replace('T', ' ').slice(0, 19)}{comment.author ? ` · ${comment.author}` : ''}
                   {#if comment.edited}<em class="edited">{t('board.detail.edited')}</em>{/if}
                 </span>
-                {@render pencil(
-                  t('board.detail.editComment'),
-                  () => {
-                    const ref = commentRef(comment);
-                    edit(commentKey(comment), comment.text, (text) => onSaveEntry(ref, text));
-                  },
-                  unknownSent(comment) ? t('board.detail.pullToEdit') : undefined,
-                )}
+                <div class="section-actions">
+                  {@render blockActions(commentKey(comment), comment.text)}
+                  {@render pencil(
+                    t('board.detail.editComment'),
+                    () => {
+                      const ref = commentRef(comment);
+                      edit(commentKey(comment), comment.text, (text) => onSaveEntry(ref, text));
+                    },
+                    unknownSent(comment) ? t('board.detail.pullToEdit') : undefined,
+                  )}
+                </div>
               </div>
               {#if editing?.key === commentKey(comment)}
                 {@render editor(t('board.detail.editComment'), 3)}
+              {:else if rawBlocks[commentKey(comment)]}
+                <div class="comment-text is-plain">{@render linkedText(comment.text)}</div>
               {:else}
                 <div class="comment-text markdown-body">{@html renderMarkdownHtml(comment.text)}</div>
               {/if}
@@ -660,12 +786,43 @@
             </div>
           </dd>
         {/if}
-        {#if task.tags?.length}
+        {#if !readOnly || task.tags?.length}
           <dt>{t('board.tags')}</dt>
           <dd class="detail-tags">
-            {#each task.tags as tag (tag)}
-              <span class="detail-tag">{tag}</span>
+            {#each task.tags ?? [] as tag (tag)}
+              <span class="detail-tag">
+                {tag}
+                {#if !readOnly}
+                  <button type="button" class="tag-remove" aria-label={tag} onclick={() => removeTag(tag)}>×</button>
+                {/if}
+              </span>
             {/each}
+            {#if !readOnly}
+              <input
+                type="text"
+                class="tag-input"
+                list="task-tags-list"
+                placeholder="+ {t('board.tags')}"
+                bind:value={tagDraft}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter' || e.key === ',') {
+                    e.preventDefault();
+                    addTag(tagDraft);
+                  } else if (e.key === 'Escape' && tagDraft) {
+                    e.stopPropagation();
+                    tagDraft = '';
+                  }
+                }}
+                onchange={() => {
+                  if (availableTags.includes(tagDraft.trim())) addTag(tagDraft);
+                }}
+              />
+              <datalist id="task-tags-list">
+                {#each availableTags as tag (tag)}
+                  <option value={tag}></option>
+                {/each}
+              </datalist>
+            {/if}
           </dd>
         {/if}
       </dl>
@@ -862,10 +1019,74 @@
     gap: 6px;
   }
 
-  .editor textarea {
-    resize: vertical;
+  .editor-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .editor-tool-btn {
+    padding: 2px 8px;
+    font-size: 11px;
+    border: 1px solid var(--border-primary);
+    border-radius: 5px;
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .editor-tool-btn:hover {
+    color: var(--text-primary);
+  }
+
+  .editor-tool-btn.active {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+
+  .editor-preview {
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    padding: 10px 12px;
+    background: var(--bg-primary);
     max-height: 55vh;
     overflow-y: auto;
+  }
+
+  .task-main :global(.markdown-body) {
+    background: var(--bg-primary);
+    padding: 8px 10px;
+    border-radius: 6px;
+  }
+
+  .task-main :global(.markdown-body code) {
+    font-family: var(--code-font, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace);
+    font-size: 90%;
+    padding: 0;
+    background: transparent;
+    border: none;
+  }
+
+  .editor-cm {
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    overflow: hidden;
+    min-height: calc(var(--min-rows, 4) * 1.5em + 16px);
+    max-height: 55vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .editor-cm :global(.cm-editor) {
+    height: auto;
+    max-height: 55vh;
+  }
+
+  .editor-cm :global(.cm-scroller) {
+    overflow: auto;
+    max-height: 55vh;
   }
 
   .editor-actions {
@@ -1045,6 +1266,9 @@
   }
 
   .detail-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     font-size: 11px;
     padding: 0 5px;
     border-radius: 4px;
@@ -1053,7 +1277,32 @@
     color: var(--text-secondary);
   }
 
-  .description,
+  .tag-remove {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 0;
+    line-height: 1;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .tag-remove:hover {
+    color: var(--text-primary);
+  }
+
+  .tag-input {
+    width: 100%;
+    margin-top: 2px;
+    padding: 2px 6px;
+    font-size: 11px;
+    border: 1px solid var(--border-primary);
+    border-radius: 4px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+  }
+
+  .description.is-plain,
   .history {
     margin: 0;
     font-size: 12px;
@@ -1061,9 +1310,21 @@
     user-select: text;
   }
 
+  .section-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .description {
-    white-space: pre-wrap;
+    margin: 0;
+    user-select: text;
     overflow-wrap: anywhere;
+  }
+
+  .description.is-plain,
+  .comment-text.is-plain {
+    white-space: pre-wrap;
   }
 
   .history {
@@ -1149,10 +1410,13 @@
   }
 
   .comment-text {
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .comment-text.is-plain {
     font-size: 12px;
     color: var(--text-primary);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 
   .comment-form {

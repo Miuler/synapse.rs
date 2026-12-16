@@ -25,6 +25,7 @@
   import { jsonRefLinks, jumpToPointer } from '../lib/json-ref';
   import { gitDiffGutter, setGitBaseContent } from '../lib/git-diff-gutter';
   import { vimReadOnlyEditExtension, exitVimInsertIfActive } from '../lib/vim-read-only-edit';
+  import { markdownLivePreviewExtension } from '../lib/markdown-live-preview';
 
   registerVimFolding();
   import { d2Autocomplete, mermaidAutocomplete, plantumlAutocomplete } from '../lib/diagram-autocompletion';
@@ -55,6 +56,8 @@
     readOnly?: boolean;
     vimMode?: boolean;
     softWrap?: boolean;
+    /** Activa estilos visuales en vivo cuando `mode === 'markdown'`. */
+    livePreview?: boolean;
     /** Pestaña activa: al volver a ella, el editor recupera el foco (y su cursor). */
     isActive?: boolean;
     /** Ctrl+Enter: acción del editor (en los diagramas, redibujar ya). */
@@ -84,6 +87,7 @@
     readOnly = false,
     vimMode = false,
     softWrap = true,
+    livePreview = false,
     isActive = false,
     onRun,
     mode = 'markdown',
@@ -105,6 +109,7 @@
   let isInternalUpdate = false;
   const vimCompartment = new Compartment();
   const softWrapCompartment = new Compartment();
+  const livePreviewCompartment = new Compartment();
   const lintCompartment = new Compartment();
   // Lectura/Edición cambia sin volver a crear el editor. En lectura se usa `readOnly` y no
   // `editable`: el editor sigue recibiendo el foco, con cursor, selección y Ctrl+F para buscar.
@@ -433,6 +438,7 @@
       extensions: [
         vimCompartment.of(vimMode ? vim() : []),
         softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
+        livePreviewCompartment.of(mode === 'markdown' && livePreview ? markdownLivePreviewExtension() : []),
         lintCompartment.of([linterExtension, lintGutter()]),
         // En el body: dentro del editor los contenedores de la vista recortan o tapan los tooltips
         tooltips({ parent: document.body }),
@@ -526,6 +532,15 @@
     if (editorView) {
       editorView.dispatch({
         effects: softWrapCompartment.reconfigure(wrap ? EditorView.lineWrapping : []),
+      });
+    }
+  });
+
+  $effect(() => {
+    const live = mode === 'markdown' && livePreview;
+    if (editorView) {
+      editorView.dispatch({
+        effects: livePreviewCompartment.reconfigure(live ? markdownLivePreviewExtension() : []),
       });
     }
   });

@@ -1695,11 +1695,12 @@
 
   :global(.markdown-body code) {
     font-family: var(--code-font, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace);
-    font-size: 85%;
-    padding: 0.2em 0.4em;
+    font-size: 90%;
+    padding: 0;
     margin: 0;
-    background-color: var(--code-inline-bg, rgba(175, 184, 193, 0.2));
-    border-radius: 4px;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
   }
 
   :global(.markdown-body pre code) {

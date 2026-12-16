@@ -590,8 +590,10 @@
 
   .quick-filters {
     display: inline-flex;
+    align-items: center;
     flex-wrap: wrap;
     gap: 4px;
+    margin-inline: auto;
   }
 
   .quick-filter {
