@@ -17,6 +17,7 @@
   } from '../model/board.svelte';
   import { takeNewBoard } from '../model/new-boards';
   import { boardsApi, type BoardError } from '../api/boards.api';
+  import { connectionsApi } from '../api/connections.api';
   import {
     editDescription,
     editEntry,
@@ -117,11 +118,43 @@
   let tableSort = $state<TaskSort | null>(null);
   type QuickFilter = 'unassigned' | 'overdue' | 'recent';
   let quickFilter = $state<QuickFilter | null>(null);
+  let assigneeFilter = $state('');
+  let resolvedMe = $state<string | null>(null);
+  let checkedSourceKey = '';
+  $effect(() => {
+    if (assigneeFilter !== '@me') return;
+    const provider = doc.source?.provider;
+    const connection = doc.source?.connection ?? '';
+    if (!provider) return;
+    const key = `${provider}:${connection}`;
+    if (checkedSourceKey === key) return;
+    checkedSourceKey = key;
+    connectionsApi
+      .check({ provider, id: connection, name: '', server: '', org: '', project: '', user: '' })
+      .then(({ name }) => {
+        if (name?.trim()) resolvedMe = name.trim();
+      })
+      .catch(() => {});
+  });
+  let assignees = $derived(
+    [...new Set(doc.tasks.map((task) => task.assignee?.trim()).filter((a): a is string => Boolean(a && a !== '@me')))]
+      .sort((a, b) => a.localeCompare(b)),
+  );
   let visibleTasks = $derived.by(() => {
-    if (!quickFilter) return doc.tasks;
-    const today = new Date().toISOString().slice(0, 10);
-    const weekAgo = Date.now() - 7 * 86_400_000;
+    const today = quickFilter === 'overdue' ? new Date().toISOString().slice(0, 10) : '';
+    const weekAgo = quickFilter === 'recent' ? Date.now() - 7 * 86_400_000 : 0;
+    const sourceAssignee = doc.source?.assignee?.trim();
+    const meTarget = (sourceAssignee && sourceAssignee !== '@me' ? sourceAssignee : resolvedMe)?.toLowerCase() ?? null;
     return doc.tasks.filter((task) => {
+      if (assigneeFilter) {
+        const current = task.assignee?.trim() ?? '';
+        if (assigneeFilter === '@me') {
+          if (current.toLowerCase() !== '@me' && (!meTarget || current.toLowerCase() !== meTarget)) return false;
+        } else if (current !== assigneeFilter) {
+          return false;
+        }
+      }
+      if (!quickFilter) return true;
       if (quickFilter === 'unassigned') return !task.assignee?.trim();
       if (quickFilter === 'overdue') return Boolean(task.dueDate && task.status !== 'done' && task.dueDate < today);
       const iso = doc.source?.links?.[task.id]?.updated ?? task.stateChangedAt ?? task.createdAt;
@@ -345,6 +378,18 @@
             {t(`board.quickFilters.${key}`)}
           </button>
         {/each}
+        <select
+          class="quick-filter-select"
+          class:active={assigneeFilter !== ''}
+          aria-label={t('board.assignee')}
+          bind:value={assigneeFilter}
+        >
+          <option value="">{t('board.assignee')}</option>
+          <option value="@me">{t('board.quickFilters.me')}</option>
+          {#each assignees as person (person)}
+            <option value={person}>{person}</option>
+          {/each}
+        </select>
       </div>
     {/if}
 
@@ -564,10 +609,27 @@
     border-color: var(--border-secondary);
   }
 
-  .quick-filter.active {
+  .quick-filter.active,
+  .quick-filter-select.active {
     background: color-mix(in srgb, var(--accent) 16%, transparent);
     border-color: var(--accent);
     color: var(--text-primary);
+  }
+
+  .quick-filter-select {
+    padding: 4px 10px;
+    font-size: 12px;
+    border: 1px solid var(--border-primary);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    max-width: 160px;
+  }
+
+  .quick-filter-select:hover {
+    color: var(--text-primary);
+    border-color: var(--border-secondary);
   }
 
   .board-body {

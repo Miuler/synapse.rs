@@ -304,6 +304,7 @@ export const en = {
       unassigned: 'Unassigned',
       overdue: 'Overdue',
       recent: 'Recent',
+      me: '@me',
     },
     estimate: 'Estimate',
     dueDate: 'Due date',

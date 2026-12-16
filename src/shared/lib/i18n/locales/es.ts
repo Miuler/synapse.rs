@@ -305,6 +305,7 @@ export const es: TranslationSchema = {
       unassigned: 'Sin asignar',
       overdue: 'Vencidos',
       recent: 'Recientes',
+      me: '@me',
     },
     estimate: 'Estimación',
     dueDate: 'Vencimiento',

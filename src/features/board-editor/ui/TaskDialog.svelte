@@ -8,6 +8,7 @@
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
   import { t } from '@shared/lib/i18n';
+  import { markdownToCleanHtml } from '@shared/lib/markdown-export';
   import type { BoardColumn, BoardComment, BoardTask } from '../model/board.svelte';
   import type { IssueLink } from '../model/issue-sync';
   import {
@@ -167,6 +168,7 @@
   );
   /** Los valores que ya usa el tablero, como sugerencias. */
   const used = (key: 'type' | 'assignee') => [...new Set(tasks.flatMap((other) => other[key] ?? []))].sort();
+  let activityTab = $state<'comments' | 'history'>('comments');
   let draft = $state('');
 
   /** Lo que se está editando: un texto a la vez. */
@@ -214,7 +216,16 @@
 
   /** Un fotograma después: al abrirse, el botón que lo pidió o el aviso aún se quedan el foco. */
   function grabFocus(node: HTMLTextAreaElement) {
+    const fit = () => {
+      node.style.height = 'auto';
+      node.style.height = `${node.scrollHeight}px`;
+    };
+    fit();
+    node.addEventListener('input', fit);
     requestAnimationFrame(() => node.focus());
+    return {
+      destroy: () => node.removeEventListener('input', fit),
+    };
   }
 
   function editorKeys(e: KeyboardEvent) {
@@ -356,7 +367,7 @@
         {#if editing?.key === 'description'}
           {@render editor(t('board.detail.description'), 8)}
         {:else if file.description}
-          <div class="description">{@render linkedText(file.description)}</div>
+          <div class="description markdown-body">{@html markdownToCleanHtml(file.description)}</div>
         {:else}
           <p class="empty">{t('board.detail.noDescription')}</p>
         {/if}
@@ -373,12 +384,39 @@
           <div class="section-title">
             <h3>{t('board.detail.acceptanceCriteria')}</h3>
           </div>
-          <div class="description">{@render linkedText(file.acceptanceCriteria)}</div>
+          <div class="description markdown-body">{@html markdownToCleanHtml(file.acceptanceCriteria)}</div>
         {/if}
       {/if}
       {#if failed && !editing}<p class="editor-error" role="alert">{failed}</p>{/if}
 
-      <h3>{t('board.detail.comments')}</h3>
+      <div class="activity-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activityTab === 'comments'}
+          class="activity-tab"
+          class:active={activityTab === 'comments'}
+          onclick={() => (activityTab = 'comments')}
+        >
+          {t('board.detail.comments')}
+          {#if comments.length > 0}<span class="activity-count">{comments.length}</span>{/if}
+        </button>
+        {#if history.length > 0}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activityTab === 'history'}
+            class="activity-tab"
+            class:active={activityTab === 'history'}
+            onclick={() => (activityTab = 'history')}
+          >
+            {t('board.detail.history')}
+            <span class="activity-count">{history.length}</span>
+          </button>
+        {/if}
+      </div>
+
+      {#if activityTab === 'comments'}
       {#if !readOnly}
       <form class="comment-form" onsubmit={submit}>
         <!-- Con algo escrito, Escape no cierra el diálogo: se perdería -->
@@ -416,15 +454,13 @@
               {#if editing?.key === commentKey(comment)}
                 {@render editor(t('board.detail.editComment'), 3)}
               {:else}
-                <div class="comment-text">{@render linkedText(comment.text)}</div>
+                <div class="comment-text markdown-body">{@html markdownToCleanHtml(comment.text)}</div>
               {/if}
             </div>
           {/each}
         {/if}
       </div>
-
-      {#if history.length}
-        <h3>{t('board.detail.history')}</h3>
+      {:else if history.length}
         <ul class="history">
           {#each history as entry, i (i)}
             <li>
@@ -828,6 +864,8 @@
 
   .editor textarea {
     resize: vertical;
+    max-height: 55vh;
+    overflow-y: auto;
   }
 
   .editor-actions {
@@ -1040,6 +1078,47 @@
   .history-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .activity-tabs {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--border-primary);
+    margin: 16px 0 12px;
+  }
+
+  .activity-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 2px 8px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .activity-tab:hover {
+    color: var(--text-primary);
+  }
+
+  .activity-tab.active {
+    color: var(--text-primary);
+    border-bottom-color: var(--accent);
+  }
+
+  .activity-count {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
   }
 
   .comments-list {
