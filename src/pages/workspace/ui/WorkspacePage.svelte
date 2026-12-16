@@ -2589,6 +2589,7 @@
   let pdfViewers = $state<Record<string, any>>({});
   let markdownViewers = $state<Record<string, any>>({});
   /** Visores de Word y de hojas de cálculo abiertos, para Ctrl+F. */
+  let diagramViewers = $state<Record<string, { triggerSearch: () => boolean } | null>>({});
   let officeViewers = $state<Record<string, { triggerSearch: () => void } | null>>({});
   let recentSaveTimestamps: Record<string, number> = {};
 
@@ -4499,6 +4500,11 @@
           office.triggerSearch();
           return;
         }
+        // Con el foco en el código del diagrama, Ctrl+F es del editor
+        if (targetPath && diagramViewers[targetPath]?.triggerSearch()) {
+          stopEvent();
+          return;
+        }
       }
       if (matchesShortcut(e, ws.search_fulltext)) {
         stopEvent();
@@ -5158,6 +5164,7 @@
                 {:else if isDiagramFile(tabFile)}
                   {#if isD2File(tabFile)}
                     <D2Viewer
+                      bind:this={diagramViewers[tabPath]}
                       {content}
                       isActive={tabPath === activePath}
                       filePath={tabFile}
@@ -5174,6 +5181,7 @@
                     />
                   {:else if isPlantUmlFile(tabFile)}
                     <PlantUmlViewer
+                      bind:this={diagramViewers[tabPath]}
                       {content}
                       isActive={tabPath === activePath}
                       filePath={tabFile}
@@ -5206,6 +5214,7 @@
                     />
                   {:else if appSettings.mermaidRenderer === 'mermaidjs'}
                     <MermaidViewer
+                      bind:this={diagramViewers[tabPath]}
                       {content}
                       isActive={tabPath === activePath}
                       filePath={tabFile}
@@ -5222,6 +5231,7 @@
                     />
                   {:else}
                     <MermanViewer
+                      bind:this={diagramViewers[tabPath]}
                       {content}
                       isActive={tabPath === activePath}
                       filePath={tabFile}

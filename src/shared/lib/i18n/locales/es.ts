@@ -166,6 +166,8 @@ export const es: TranslationSchema = {
     close: 'Cerrar la búsqueda (Esc)',
     document: 'Buscar en el documento',
     workbook: 'Buscar en el libro',
+    diagram: 'Buscar en el diagrama',
+    diagramTitle: 'Buscar en el diagrama (Ctrl+F)',
   },
   chatSearch: {
     placeholder: 'Buscar en la conversación',

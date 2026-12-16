@@ -11,3 +11,7 @@ test('encuentra todas las apariciones sin solaparse', () => {
   expect(findAll('aaaa', 'aa')).toEqual([0, 2]);
   expect(findAll('algo', '')).toEqual([]);
 });
+
+test('el espacio duro se busca como uno normal', () => {
+  expect(findAll(foldForSearch('Servicio web'), 'servicio web')).toEqual([0]);
+});

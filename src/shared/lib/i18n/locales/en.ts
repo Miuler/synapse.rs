@@ -165,6 +165,8 @@ export const en = {
     close: 'Close search (Esc)',
     document: 'Search in the document',
     workbook: 'Search in the workbook',
+    diagram: 'Search in the diagram',
+    diagramTitle: 'Search in the diagram (Ctrl+F)',
   },
   chatSearch: {
     placeholder: 'Search in the conversation',

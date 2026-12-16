@@ -31,6 +31,12 @@
     onSelectionChange,
   }: Props = $props();
 
+  let viewer = $state<ReturnType<typeof DiagramSplitViewer> | null>(null);
+  /** Ctrl+F: busca en el diagrama; `false` si le toca al editor de código. */
+  export function triggerSearch(): boolean {
+    return viewer?.triggerSearch() ?? false;
+  }
+
   let svgContent = $state('');
   let error = $state('');
   let diagnostics = $state<EditorDiagnostic[]>([]);
@@ -65,6 +71,7 @@
 </script>
 
 <DiagramSplitViewer
+  bind:this={viewer}
   {content}
   {filePath}
   engineName="PlantUML"

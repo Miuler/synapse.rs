@@ -6,6 +6,7 @@
   import { diagramLayoutApi } from '@shared/api';
   import { SplitResizer } from '@shared/ui/split-resizer';
   import { LaserCanvas, LaserToggle, laserShortcuts, LASER_CURSOR } from '@shared/ui/laser-pointer';
+  import DiagramFind, { type Box } from './DiagramFind.svelte';
   import { t } from '@shared/lib/i18n';
 
   interface Props {
@@ -141,27 +142,55 @@
   });
 
   // Transformación interactiva del ViewBox con Pan & Zoom
-  $effect(() => {
-    const s = scale;
-    const px = panX;
-    const py = panY;
-    const bVb = baseViewBox;
-
-    if (containerRef && bVb) {
-      const svg = containerRef.querySelector('svg');
-      if (svg) {
-        const { x, y, w, h } = bVb;
-        const curScale = Math.max(0.1, s);
-        const newW = w / curScale;
-        const newH = h / curScale;
-
-        const newX = x + (w - newW) / 2 + px;
-        const newY = y + (h - newH) / 2 + py;
-
-        svg.setAttribute('viewBox', `${newX} ${newY} ${newW} ${newH}`);
-      }
-    }
+  const viewBox = $derived.by(() => {
+    if (!baseViewBox) return '';
+    const { x, y, w, h } = baseViewBox;
+    const curScale = Math.max(0.1, scale);
+    const newW = w / curScale;
+    const newH = h / curScale;
+    return `${x + (w - newW) / 2 + panX} ${y + (h - newH) / 2 + panY} ${newW} ${newH}`;
   });
+  $effect(() => {
+    void svgContent; // un SVG nuevo puede tener el mismo viewBox
+    if (viewBox) containerRef?.querySelector('svg')?.setAttribute('viewBox', viewBox);
+  });
+
+  // Búsqueda en el diagrama (Ctrl+F)
+  let searchOpen = $state(false);
+  let searchRequest = $state(0);
+  /** Abre la búsqueda; `false` si el foco está en el código, que tiene la suya. */
+  export function triggerSearch(): boolean {
+    if (viewerContainerRef?.querySelector('.editor-pane')?.contains(document.activeElement)) return false;
+    openSearch();
+    return true;
+  }
+  function openSearch() {
+    searchOpen = true;
+    searchRequest++;
+  }
+  function closeSearch() {
+    searchOpen = false;
+    containerRef?.focus();
+  }
+
+  /** Deja a la vista una coincidencia: acerca si el texto no se lee y centra si queda fuera. */
+  function revealBox(box: Box, lineHeight: number) {
+    if (!containerRef || !baseViewBox) return;
+    const px = lineHeight / unitsPerPx(scale);
+    const zoomed = px > 0 && px < 11 && scale < 10;
+    if (zoomed) scale = Math.min(10, (scale * 15) / px);
+    const upp = unitsPerPx(scale);
+    const rect = containerRef.getBoundingClientRect();
+    const dx = box.x + box.w / 2 - (baseViewBox.x + baseViewBox.w / 2);
+    const dy = box.y + box.h / 2 - (baseViewBox.y + baseViewBox.h / 2);
+    // Margen para no quedar bajo la barra de búsqueda ni los controles de zoom
+    const outX = Math.abs(dx - panX) + box.w / 2 > (rect.width / 2 - 24) * upp;
+    const outY = Math.abs(dy - panY) + box.h / 2 > (rect.height / 2 - 72) * upp;
+    if (zoomed || outX || outY) {
+      panX = dx;
+      panY = dy;
+    }
+  }
 
   /**
    * Unidades del viewBox por píxel de pantalla con el zoom `s`. El SVG se ajusta al contenedor
@@ -321,8 +350,9 @@
     />
   {/if}
 
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
   <div
+    tabindex="-1"
     class="preview-pane"
     class:laser-cursor={isLaserMode && !(isDragging && !drawing)}
     style:--laser-cursor={LASER_CURSOR}
@@ -350,12 +380,25 @@
         {@html svgContent}
       </div>
     {/if}
+    {#if searchOpen && containerRef}
+      <DiagramFind
+        pane={containerRef}
+        svgContent={error ? '' : svgContent}
+        {viewBox}
+        request={searchRequest}
+        onReveal={revealBox}
+        onClose={closeSearch}
+      />
+    {/if}
 
     <!-- Capa de lienzo transparente para el Puntero Láser -->
     <LaserCanvas bind:this={laser} active={isLaserMode} />
   </div>
 
   <Toolbar.Root class="zoom-controls" aria-label={t('diagramViewer.zoomControlsAria')}>
+    <Toolbar.Button class="search-btn" onclick={openSearch} title={t('find.diagramTitle')} aria-label={t('find.diagramTitle')}
+      ><Search size={15} /></Toolbar.Button
+    >
     <LaserToggle bind:active={isLaserMode} />
     <Separator.Root class="separator" orientation="vertical" />
     <Toolbar.Button onclick={() => (scale = Math.max(0.1, scale / 1.2))} aria-label={t('diagramViewer.zoomOutAria')}>-</Toolbar.Button>
@@ -545,6 +588,7 @@
     cursor: grab;
     touch-action: none;
     position: relative;
+    outline: none;
   }
 
   .preview-pane:active {

@@ -4,7 +4,8 @@
 export function foldForSearch(text: string): string {
   let out = '';
   for (const unit of text.split('')) {
-    const folded = (unit.normalize('NFD')[0] ?? unit).toLowerCase();
+    // El espacio duro (PlantUML separa así las palabras) se busca como uno normal
+    const folded = unit === '\u00a0' ? ' ' : (unit.normalize('NFD')[0] ?? unit).toLowerCase();
     out += folded.length === 1 ? folded : unit;
   }
   return out;
@@ -23,14 +24,30 @@ export function findAll(folded: string, query: string): number[] {
 const BLOCKS = 'p, li, td, th, pre, h1, h2, h3, h4, h5, h6, blockquote, summary, div, details';
 // Botones y opciones son interfaz, no contenido
 const SKIP = 'button, select, textarea, input, svg, style, script';
+// En un diagrama, cada etiqueta es un bloque
+const SVG_BLOCKS = `${BLOCKS}, text, foreignObject`;
+const SVG_SKIP = 'style, script, title, desc, defs, metadata';
+// Cada línea de una etiqueta SVG es un tspan con posición propia
+const SVG_LINE = 'tspan[x], tspan[y], tspan[dy]';
 
 /** Coincidencias de `query` dentro de `root`, en orden; también dentro de lo plegado. `skip` descarta texto. */
 export function searchRanges(root: HTMLElement, query: string, skip?: (parent: Element) => boolean): Range[] {
+  return collectRanges(root, query, false, skip);
+}
+
+/** Como `searchRanges`, en el SVG de un diagrama: un salto de línea en una etiqueta cuenta como espacio. */
+export function searchSvgRanges(root: Element, query: string): Range[] {
+  return collectRanges(root, query, true);
+}
+
+function collectRanges(root: Element, query: string, svg: boolean, skip?: (parent: Element) => boolean): Range[] {
   if (!foldForSearch(query).trim()) return [];
   const ranges: Range[] = [];
   let nodes: { node: Text; start: number }[] = [];
   let text = '';
   let block: Element | null = null;
+  let line: Element | null = null;
+  let broke = false;
   const flush = () => {
     if (nodes.length) {
       // Última pieza que empieza en `at` o antes; para un final, la que lo contiene
@@ -44,21 +61,32 @@ export function searchRanges(root: HTMLElement, query: string, skip?: (parent: E
         const to = locate(i + query.length - 1);
         const range = document.createRange();
         range.setStart(from.node, from.offset);
-        range.setEnd(to.node, to.offset + 1);
+        range.setEnd(to.node, Math.min(to.offset + 1, to.node.length));
         ranges.push(range);
       }
     }
     nodes = [];
     text = '';
   };
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | (svg ? NodeFilter.SHOW_ELEMENT : 0));
+  for (let next = walker.nextNode(); next; next = walker.nextNode()) {
+    if (next.nodeType !== Node.TEXT_NODE) {
+      if (next.nodeName.toLowerCase() === 'br') broke = true;
+      continue;
+    }
+    const n = next as Text;
     const parent = n.parentElement;
-    if (!n.data || !parent || parent.closest(SKIP)) continue;
+    if (!n.data || !parent || parent.closest(svg ? SVG_SKIP : SKIP)) continue;
     if (skip?.(parent)) continue;
-    const b = parent.closest(BLOCKS);
+    const b = parent.closest(svg ? SVG_BLOCKS : BLOCKS);
     if (b !== block) flush();
     block = b;
+    if (svg) {
+      const l = parent.closest(SVG_LINE);
+      if (text && (broke || l !== line) && !/\s$/.test(text) && !/^\s/.test(n.data)) text += ' ';
+      line = l;
+      broke = false;
+    }
     nodes.push({ node: n, start: text.length });
     text += n.data;
   }
