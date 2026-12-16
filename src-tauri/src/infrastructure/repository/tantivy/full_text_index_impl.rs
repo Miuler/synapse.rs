@@ -24,8 +24,11 @@ use tantivy::{
 
 /// Subirla obliga a reconstruir el índice (4: extractores de draw.io y ArchiMate; 5: XML genérico
 /// e identificadores partidos; 6: extractor y tipo propio para BPMN; 7: palabras y entidades de Word;
-/// 8: PDF por páginas, Word por párrafos con títulos, campos `layout` y `truncated`).
-pub const SCHEMA_VERSION: &str = "8";
+/// 8: PDF por páginas, Word por párrafos con títulos, campos `layout` y `truncated`; 9: tipo propio para D2).
+pub const SCHEMA_VERSION: &str = "9";
+/// Primera versión con los campos `layout` y `truncated` y el texto de PDF y Word por páginas y
+/// párrafos: un índice anterior abierto en solo lectura se trata como `legacy`.
+const LAYOUT_SCHEMA_VERSION: u32 = 8;
 
 #[derive(Clone, Copy)]
 pub struct TantivyFields {
@@ -200,8 +203,9 @@ impl FullTextIndexImpl {
         }
         // Los campos nuevos van al final del esquema: un índice anterior se sigue pudiendo leer
         let legacy = fs::read_to_string(dir.join("SCHEMA_VERSION"))
-            .map(|v| v.trim() != SCHEMA_VERSION)
-            .unwrap_or(true);
+            .ok()
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .is_none_or(|v| v < LAYOUT_SCHEMA_VERSION);
         let (_, fields) = Self::build_schema();
         let mmap_dir = MmapDirectory::open(dir)
             .map_err(|e| format!("Failed to open MmapDirectory at {:?}: {}", dir, e))?;
@@ -1061,7 +1065,7 @@ fn locate_in_body(
                 diagram: lines[j].to_string(),
             }),
         // Markdown, Mermaid y código: el caso de uso pone el número de línea del archivo
-        DocumentKind::Markdown | DocumentKind::Mermaid | DocumentKind::Code => {
+        DocumentKind::Markdown | DocumentKind::Mermaid | DocumentKind::D2 | DocumentKind::Code => {
             Some(MatchLocation::Line { line: i + 1 })
         }
         // En Excalidraw los textos no tienen un orden ni una página útiles
@@ -1685,6 +1689,19 @@ mod tests {
 
     fn exacta(textos: &[&str]) -> FullTextQuery {
         FullTextQuery { limit: 10, exact: textos.iter().map(|t| t.to_string()).collect(), ..Default::default() }
+    }
+
+    #[test]
+    fn kind_separa_d2_de_mermaid() {
+        let index = indice(vec![
+            ("red.d2", DocumentKind::D2, "api -> base"),
+            ("flujo.mmd", DocumentKind::Mermaid, "graph TD; api --> base"),
+        ]);
+        let buscar = |text: &str| rutas(&index, FullTextQuery { text: text.into(), limit: 10, ..Default::default() });
+        assert_eq!(buscar("api kind:d2"), ["red.d2"]);
+        assert_eq!(buscar("api kind:mermaid"), ["flujo.mmd"]);
+        let (hits, _) = index.search(&FullTextQuery { text: "kind:d2".into(), limit: 10, ..Default::default() }).unwrap();
+        assert_eq!(hits[0].kind, DocumentKind::D2);
     }
 
     #[test]

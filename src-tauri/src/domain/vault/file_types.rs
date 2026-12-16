@@ -168,7 +168,11 @@ impl SupportedFileTypes {
         } else if self.is_markdown_file(filename) {
             Some("markdown")
         } else if self.is_diagram_file(filename) {
-            Some("mermaid")
+            if filename.to_lowercase().ends_with(".d2") {
+                Some("d2")
+            } else {
+                Some("mermaid")
+            }
         } else if self.is_code_file(filename) {
             Some("code")
         } else if self.is_image_file(filename) {
@@ -243,6 +247,7 @@ mod tests {
         assert_eq!(types.kind_name("presupuesto.xlsx"), Some("excel"));
         assert_eq!(types.kind_name("foto.png"), Some("image"));
         assert_eq!(types.kind_name("flujo.mermaid"), Some("mermaid"));
+        assert_eq!(types.kind_name("arquitectura/Red.D2"), Some("d2"));
         assert_eq!(types.kind_name("payroll.cbl"), Some("code"));
         assert_eq!(types.kind_name("migraciones/001_crear_tablas.SQL"), Some("code"));
         assert_eq!(types.kind_name("dibujo.excalidraw"), Some("excalidraw"));

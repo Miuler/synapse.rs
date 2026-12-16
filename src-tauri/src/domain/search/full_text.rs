@@ -7,6 +7,8 @@ pub enum DocumentKind {
     #[default]
     Markdown,
     Mermaid,
+    /// Diagrama D2 (`.d2`).
+    D2,
     Code,
     Excalidraw,
     Pdf,
@@ -27,6 +29,7 @@ impl DocumentKind {
         match self {
             DocumentKind::Markdown => "markdown",
             DocumentKind::Mermaid => "mermaid",
+            DocumentKind::D2 => "d2",
             DocumentKind::Code => "code",
             DocumentKind::Excalidraw => "excalidraw",
             DocumentKind::Pdf => "pdf",
@@ -42,6 +45,7 @@ impl DocumentKind {
         match value {
             "markdown" => Some(DocumentKind::Markdown),
             "mermaid" => Some(DocumentKind::Mermaid),
+            "d2" => Some(DocumentKind::D2),
             "code" => Some(DocumentKind::Code),
             "excalidraw" => Some(DocumentKind::Excalidraw),
             "pdf" => Some(DocumentKind::Pdf),

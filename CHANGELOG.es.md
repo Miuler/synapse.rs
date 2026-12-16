@@ -20,6 +20,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 - Capturas de temas de la web y el README: se difuminaron el explorador de archivos y el título de una pestaña, que mostraban contenido de una bóveda personal.
 
+### Corregido
+
+- Quick Open (`Ctrl+O`) y búsqueda en contenido (`Ctrl+Shift+F`): los archivos `.d2` se clasificaban como Mermaid, así que `kind:d2` no devolvía resultados y salían con la insignia «MERMAID». Ahora tienen su propio tipo `d2` (el índice de búsqueda se reconstruye una vez tras actualizar).
+
 ## [1.0.0-beta.14] - 2026-12-14
 
 ### Añadido

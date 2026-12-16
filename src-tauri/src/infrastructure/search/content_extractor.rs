@@ -332,7 +332,7 @@ fn extract_document_inner(
         ));
     }
 
-    // 7. Diagramas (Mermaid)
+    // 7. Diagramas de texto (D2; el resto se indexa como Mermaid)
     let is_diagram = file_types
         .diagrams
         .iter()
@@ -341,8 +341,13 @@ fn extract_document_inner(
     if is_diagram {
         let (_, mut decoded) = detect_and_decode(bytes);
         truncate_safe(&mut decoded, indexing.max_extracted_chars);
+        let kind = if lower_name.ends_with(".d2") {
+            DocumentKind::D2
+        } else {
+            DocumentKind::Mermaid
+        };
         return Some(Extracted::plain(
-            DocumentKind::Mermaid,
+            kind,
             file_name.to_string(),
             decoded,
             String::new(),
@@ -538,6 +543,14 @@ mod tests {
         assert_eq!(title, "Mi Título");
         assert!(body.contains("Este es un párrafo con negrita y enlace."));
         assert!(body.contains("let x = 42;"));
+    }
+
+    #[test]
+    fn test_extract_diagramas_d2_y_mermaid() {
+        let file_types = SupportedFileTypes::default();
+        let kind = |name: &str| extract(Path::new(name), b"a -> b", &file_types).unwrap().0;
+        assert_eq!(kind("Red.D2"), DocumentKind::D2);
+        assert_eq!(kind("flujo.mmd"), DocumentKind::Mermaid);
     }
 
     #[test]

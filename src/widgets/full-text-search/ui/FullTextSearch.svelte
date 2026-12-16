@@ -626,7 +626,8 @@
     color: var(--accent, #0969da);
   }
 
-  .fts-kind-tag.mermaid {
+  .fts-kind-tag.mermaid,
+  .fts-kind-tag.d2 {
     background: color-mix(in srgb, var(--orange, var(--orange, #e36209)) 12%, transparent);
     color: var(--orange, #e36209);
   }

@@ -87,7 +87,7 @@ impl<I: FullTextIndex, N: NoteRepository> SearchNotesFullTextUseCase<I, N> {
             if query.lines.is_some() {
                 // En los formatos de texto, sobre el archivo: el índice guarda un texto procesado
                 // (en Markdown, sin frontmatter y un párrafo por línea) y los números no coincidirían
-                let plain_text = matches!(h.kind, DocumentKind::Markdown | DocumentKind::Mermaid | DocumentKind::Code);
+                let plain_text = matches!(h.kind, DocumentKind::Markdown | DocumentKind::Mermaid | DocumentKind::D2 | DocumentKind::Code);
                 (h.lines, h.total_line_matches) = match (&note, plain_text) {
                     (Some(note), true) => self.full_text_index.match_lines(&q, &note.content),
                     _ => self.full_text_index.match_document_lines(&q, &h.note_path),

@@ -1286,7 +1286,8 @@
     color: var(--accent, #0969da);
   }
 
-  .quick-fts-kind.mermaid {
+  .quick-fts-kind.mermaid,
+  .quick-fts-kind.d2 {
     background: color-mix(in srgb, var(--orange, var(--orange, #e36209)) 12%, transparent);
     color: var(--orange, #e36209);
   }

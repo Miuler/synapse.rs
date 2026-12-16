@@ -8,7 +8,8 @@ const types: KindClassifier = {
   isExcelFile: ends('xlsx'),
   isDrawingFile: ends('excalidraw', 'excalidraw.md'),
   isMarkdownFile: (p) => ends('md')(p) && !ends('excalidraw.md')(p),
-  isDiagramFile: ends('mermaid'),
+  isD2File: ends('d2'),
+  isDiagramFile: ends('mermaid', 'd2'),
   isCodeFile: ends('cbl'),
   isImageFile: ends('png'),
 };
@@ -25,6 +26,15 @@ describe('kind-filter', () => {
     expect(fileKindName('d.excalidraw.md', types)).toBe('excalidraw');
     expect(fileKindName('nota.md', types)).toBe('markdown');
     expect(fileKindName('x.zzz', types)).toBeNull();
+  });
+
+  it('distingue D2 de Mermaid', () => {
+    expect(fileKindName('a/Red.D2', types)).toBe('d2');
+    expect(fileKindName('flujo.mermaid', types)).toBe('mermaid');
+    expect(matchesKindFilter('red.d2', ['d2'], types)).toBe(true);
+    expect(matchesKindFilter('red.d2', ['mermaid'], types)).toBe(false);
+    expect(matchesKindFilter('flujo.mermaid', ['mermaid'], types)).toBe(true);
+    expect(matchesKindFilter('flujo.mermaid', ['d2'], types)).toBe(false);
   });
 
   it('filtra por prefijo del tipo y sin filtros deja pasar todo', () => {

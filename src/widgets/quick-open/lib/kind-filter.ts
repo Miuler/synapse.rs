@@ -7,6 +7,7 @@ export interface KindClassifier {
   isExcelFile(path: string): boolean;
   isDrawingFile(path: string): boolean;
   isMarkdownFile(path: string): boolean;
+  isD2File(path: string): boolean;
   isDiagramFile(path: string): boolean;
   isCodeFile(path: string): boolean;
   isImageFile(path: string): boolean;
@@ -38,7 +39,7 @@ export function fileKindName(path: string, types: KindClassifier): string | null
   if (types.isExcelFile(path)) return 'excel';
   if (types.isDrawingFile(path)) return 'excalidraw';
   if (types.isMarkdownFile(path)) return 'markdown';
-  if (types.isDiagramFile(path)) return 'mermaid';
+  if (types.isDiagramFile(path)) return types.isD2File(path) ? 'd2' : 'mermaid';
   if (types.isCodeFile(path)) return 'code';
   if (types.isImageFile(path)) return 'image';
   return null;
