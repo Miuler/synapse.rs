@@ -17,6 +17,57 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** Prefija los encabezados Markdown con numeración jerárquica (coincide con los contadores CSS). */
+export function applyHeadingNumbers(markdown: string): string {
+  const fmMatch = markdown.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/);
+  const frontmatter = fmMatch ? fmMatch[0] : '';
+  const body = fmMatch ? markdown.slice(frontmatter.length) : markdown;
+  const lines = body.split('\n');
+
+  let hasH1 = false;
+  let fence: string | null = null;
+  for (const line of lines) {
+    const trimmed = line.trimStart();
+    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      if (!fence) fence = fenceMatch[1][0];
+      else if (trimmed.startsWith(fence.repeat(3))) fence = null;
+      continue;
+    }
+    if (!fence && /^#\s/.test(line)) {
+      hasH1 = true;
+      break;
+    }
+  }
+
+  const counters = [0, 0, 0, 0, 0, 0];
+  fence = null;
+  const numbered = lines.map((line) => {
+    const trimmed = line.trimStart();
+    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      if (!fence) fence = fenceMatch[1][0];
+      else if (trimmed.startsWith(fence.repeat(3))) fence = null;
+      return line;
+    }
+    if (fence) return line;
+
+    const match = line.match(/^(#{1,6})\s+(.*)$/);
+    if (!match) return line;
+
+    const hashes = match[1];
+    const level = hashes.length;
+    counters[level - 1] += 1;
+    for (let i = level; i < 6; i++) counters[i] = 0;
+
+    const start = hasH1 ? 0 : 1;
+    const prefix = `${counters.slice(start, level).join('.')}. `;
+    return `${hashes} ${prefix}${match[2]}`;
+  });
+
+  return frontmatter + numbered.join('\n');
+}
+
 /** Convierte Markdown a HTML limpio (sin frontmatter YAML). */
 export function markdownToCleanHtml(markdown: string): string {
   const body = stripFrontmatter(markdown);
@@ -24,9 +75,13 @@ export function markdownToCleanHtml(markdown: string): string {
 }
 
 /** Copia el documento al portapapeles con ambos formatos: text/html (renderizado) y text/plain (Markdown). */
-export async function copyMarkdownRich(markdown: string): Promise<boolean> {
-  const html = markdownToCleanHtml(markdown);
-  return writeRichClipboard({ html, text: markdown });
+export async function copyMarkdownRich(
+  markdown: string,
+  options?: { numberedHeadings?: boolean },
+): Promise<boolean> {
+  const content = options?.numberedHeadings ? applyHeadingNumbers(markdown) : markdown;
+  const html = markdownToCleanHtml(content);
+  return writeRichClipboard({ html, text: content });
 }
 
 /** Genera un documento HTML5 autocontenido con estilos limpios de lectura/impresión. */

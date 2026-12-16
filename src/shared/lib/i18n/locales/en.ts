@@ -2510,6 +2510,8 @@ export const en = {
     unfoldLine: 'Unfold',
     foldedCode: 'folded code',
     unfold: 'unfold',
+    lineNumbers: 'Line numbers',
+    numberedHeadings: 'Numbered headings',
   },
   readingView: {
     youtubeThumbAlt: 'YouTube thumbnail',

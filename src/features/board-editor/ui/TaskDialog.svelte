@@ -4,7 +4,7 @@
   antes, porque el proveedor conserva el original.
 -->
 <script lang="ts">
-  import { ExternalLink, SquareCheckBig, Send, Pencil, Copy, Check } from 'lucide-svelte';
+  import { ExternalLink, SquareCheckBig, Send, Pencil, Copy, Check, Hash, ListOrdered } from 'lucide-svelte';
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
   import { CodeEditor } from '@shared/ui/code-editor';
@@ -177,6 +177,8 @@
   let editorMode = $state<'live' | 'source'>('live');
   let editorVimMode = $state(appSettings.vimMode);
   let editorSoftWrap = $state(appSettings.softWrap);
+  let editorLineNumbers = $state(true);
+  let editorNumberedHeadings = $state(true);
   let draft = $state('');
   let tagDraft = $state('');
   let allTags = $derived(
@@ -199,7 +201,7 @@
   }
 
   async function copyBlock(key: string, text: string) {
-    if (await copyMarkdownRich(text)) {
+    if (await copyMarkdownRich(text, { numberedHeadings: editorNumberedHeadings })) {
       copiedKey = key;
       setTimeout(() => {
         if (copiedKey === key) copiedKey = null;
@@ -348,6 +350,26 @@
         >
           VIM
         </button>
+        <button
+          type="button"
+          class="editor-tool-btn editor-tool-icon"
+          class:active={editorLineNumbers}
+          aria-label={t('codeEditor.lineNumbers')}
+          title={t('codeEditor.lineNumbers')}
+          onclick={() => (editorLineNumbers = !editorLineNumbers)}
+        >
+          <Hash size={12} />
+        </button>
+        <button
+          type="button"
+          class="editor-tool-btn editor-tool-icon"
+          class:active={editorNumberedHeadings}
+          aria-label={t('codeEditor.numberedHeadings')}
+          title={t('codeEditor.numberedHeadings')}
+          onclick={() => (editorNumberedHeadings = !editorNumberedHeadings)}
+        >
+          <ListOrdered size={12} />
+        </button>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="editor-cm" aria-label={label} style="--min-rows: {rows}" onkeydown={editorKeys}>
@@ -355,6 +377,8 @@
           content={editing.text}
           mode="markdown"
           livePreview={editorMode === 'live'}
+          showLineNumbers={editorLineNumbers}
+          numberedHeadings={editorNumberedHeadings}
           softWrap={editorSoftWrap}
           vimMode={editorVimMode}
           readOnly={saving}
@@ -384,6 +408,16 @@
 
 {#snippet blockActions(key: string, text: string)}
   {#if text && editing?.key !== key}
+    <button
+      type="button"
+      class="editor-tool-btn editor-tool-icon"
+      class:active={editorNumberedHeadings}
+      aria-label={t('codeEditor.numberedHeadings')}
+      title={t('codeEditor.numberedHeadings')}
+      onclick={() => (editorNumberedHeadings = !editorNumberedHeadings)}
+    >
+      <ListOrdered size={12} />
+    </button>
     <button
       type="button"
       class="editor-tool-btn"
@@ -480,7 +514,13 @@
           {#if rawBlocks.description}
             <div class="description is-plain">{@render linkedText(file.description)}</div>
           {:else}
-            <div class="description markdown-body">{@html renderMarkdownHtml(file.description)}</div>
+            <div
+              class="description markdown-body"
+              class:heading-numbered={editorNumberedHeadings}
+              class:heading-has-h1={/^#\s/m.test(file.description)}
+            >
+              {@html renderMarkdownHtml(file.description)}
+            </div>
           {/if}
         {:else}
           <p class="empty">{t('board.detail.noDescription')}</p>
@@ -504,7 +544,13 @@
           {#if rawBlocks.acceptance}
             <div class="description is-plain">{@render linkedText(file.acceptanceCriteria)}</div>
           {:else}
-            <div class="description markdown-body">{@html renderMarkdownHtml(file.acceptanceCriteria)}</div>
+            <div
+              class="description markdown-body"
+              class:heading-numbered={editorNumberedHeadings}
+              class:heading-has-h1={/^#\s/m.test(file.acceptanceCriteria)}
+            >
+              {@html renderMarkdownHtml(file.acceptanceCriteria)}
+            </div>
           {/if}
         {/if}
       {/if}
@@ -580,7 +626,13 @@
               {:else if rawBlocks[commentKey(comment)]}
                 <div class="comment-text is-plain">{@render linkedText(comment.text)}</div>
               {:else}
-                <div class="comment-text markdown-body">{@html renderMarkdownHtml(comment.text)}</div>
+                <div
+                  class="comment-text markdown-body"
+                  class:heading-numbered={editorNumberedHeadings}
+                  class:heading-has-h1={/^#\s/m.test(comment.text)}
+                >
+                  {@html renderMarkdownHtml(comment.text)}
+                </div>
               {/if}
             </div>
           {/each}
@@ -1067,6 +1119,95 @@
     padding: 0;
     background: transparent;
     border: none;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered) {
+    counter-reset: h1-c h2-c;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered.heading-has-h1 > h1) {
+    counter-increment: h1-c;
+    counter-reset: h2-c h3-c h4-c h5-c h6-c;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered.heading-has-h1 > h1::before) {
+    content: counter(h1-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h2) {
+    counter-increment: h2-c;
+    counter-reset: h3-c h4-c h5-c h6-c;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h2::before) {
+    content: counter(h2-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered.heading-has-h1 > h2::before) {
+    content: counter(h1-c) '.' counter(h2-c) '. ';
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h3) {
+    counter-increment: h3-c;
+    counter-reset: h4-c h5-c h6-c;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h3::before) {
+    content: counter(h2-c) '.' counter(h3-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered.heading-has-h1 > h3::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '. ';
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h4) {
+    counter-increment: h4-c;
+    counter-reset: h5-c h6-c;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h4::before) {
+    content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered.heading-has-h1 > h4::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '. ';
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h5) {
+    counter-increment: h5-c;
+    counter-reset: h6-c;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h5::before) {
+    content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered.heading-has-h1 > h5::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '. ';
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h6) {
+    counter-increment: h6-c;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered > h6::before) {
+    content: counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '.' counter(h6-c) '. ';
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-main :global(.markdown-body.heading-numbered.heading-has-h1 > h6::before) {
+    content: counter(h1-c) '.' counter(h2-c) '.' counter(h3-c) '.' counter(h4-c) '.' counter(h5-c) '.' counter(h6-c) '. ';
   }
 
   .editor-cm {

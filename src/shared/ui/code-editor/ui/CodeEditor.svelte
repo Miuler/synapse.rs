@@ -25,7 +25,7 @@
   import { jsonRefLinks, jumpToPointer } from '../lib/json-ref';
   import { gitDiffGutter, setGitBaseContent } from '../lib/git-diff-gutter';
   import { vimReadOnlyEditExtension, exitVimInsertIfActive } from '../lib/vim-read-only-edit';
-  import { markdownLivePreviewExtension } from '../lib/markdown-live-preview';
+  import { markdownLivePreviewExtension, markdownNumberedHeadingsExtension } from '../lib/markdown-live-preview';
 
   registerVimFolding();
   import { d2Autocomplete, mermaidAutocomplete, plantumlAutocomplete } from '../lib/diagram-autocompletion';
@@ -58,6 +58,10 @@
     softWrap?: boolean;
     /** Activa estilos visuales en vivo cuando `mode === 'markdown'`. */
     livePreview?: boolean;
+    /** Muestra u oculta la numeración de líneas en el margen izquierdo. */
+    showLineNumbers?: boolean;
+    /** Numera jerárquicamente los títulos Markdown (`1.`, `1.1.`, ...). */
+    numberedHeadings?: boolean;
     /** Pestaña activa: al volver a ella, el editor recupera el foco (y su cursor). */
     isActive?: boolean;
     /** Ctrl+Enter: acción del editor (en los diagramas, redibujar ya). */
@@ -88,6 +92,8 @@
     vimMode = false,
     softWrap = true,
     livePreview = false,
+    showLineNumbers = true,
+    numberedHeadings = false,
     isActive = false,
     onRun,
     mode = 'markdown',
@@ -110,6 +116,7 @@
   const vimCompartment = new Compartment();
   const softWrapCompartment = new Compartment();
   const livePreviewCompartment = new Compartment();
+  const numberedHeadingsCompartment = new Compartment();
   const lintCompartment = new Compartment();
   // Lectura/Edición cambia sin volver a crear el editor. En lectura se usa `readOnly` y no
   // `editable`: el editor sigue recibiendo el foco, con cursor, selección y Ctrl+F para buscar.
@@ -439,6 +446,9 @@
         vimCompartment.of(vimMode ? vim() : []),
         softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
         livePreviewCompartment.of(mode === 'markdown' && livePreview ? markdownLivePreviewExtension() : []),
+        numberedHeadingsCompartment.of(
+          mode === 'markdown' && numberedHeadings ? markdownNumberedHeadingsExtension() : [],
+        ),
         lintCompartment.of([linterExtension, lintGutter()]),
         // En el body: dentro del editor los contenedores de la vista recortan o tapan los tooltips
         tooltips({ parent: document.body }),
@@ -546,6 +556,15 @@
   });
 
   $effect(() => {
+    const numbered = mode === 'markdown' && numberedHeadings;
+    if (editorView) {
+      editorView.dispatch({
+        effects: numberedHeadingsCompartment.reconfigure(numbered ? markdownNumberedHeadingsExtension() : []),
+      });
+    }
+  });
+
+  $effect(() => {
     const diagList = diagnostics;
     if (editorView) {
       const newLinter = linter((view) => buildDiagnostics(view, diagList));
@@ -577,7 +596,7 @@
   });
 </script>
 
-<div class="codemirror-container" bind:this={containerRef}></div>
+<div class="codemirror-container" class:hide-line-numbers={!showLineNumbers} bind:this={containerRef}></div>
 
 <style>
   .codemirror-container {
@@ -586,5 +605,8 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+  }
+  .codemirror-container.hide-line-numbers :global(.cm-lineNumbers) {
+    display: none;
   }
 </style>

@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Diálogo de tarea (`TaskDialog`, `CodeEditor`): añadidos botones para mostrar los números de línea en el editor y para numerar jerárquicamente los títulos (`1.`, `1.1.`, …) en la descripción, los criterios de aceptación y los comentarios; el copiado enriquecido incluye la numeración si está activa.
 - Callouts de Obsidian (`@shared/lib/markdown-callouts`, `MarkdownReadingView`, `MarkdownViewer`): añadido soporte completo para bloques `> [!tipo] Título` (todos los tipos y alias oficiales, callouts plegables `+`/`-`, callouts anidados y estilos adaptados a tema claro/oscuro) tanto en Vista de lectura como en Live Preview.
 - Reordenar y redimensionar columnas en tablas Markdown (`InteractiveTable`): añadido reordenamiento de columnas por arrastrar y soltar desde la cabecera, redimensionamiento interactivo arrastrando el borde derecho (con doble clic para restablecer) y truncado con `...` y tooltip en celdas con ancho fijo.
 - Toggle de Soft Wrap en la barra de estado y Vim (`:set wrap` / `:set wrap!`): añadido un botón **Wrap** en `StatusBar` (activado por defecto, persistido en la configuración) visible únicamente al editar en un editor CodeMirror (Markdown en modo En vivo/Fuente, archivos de código y editores de código de diagramas), sincronizado con la opción `wrap` de Vim (`:set wrap`, `:set nowrap`, `:set wrap!`, `:set wrap?`).

@@ -2511,6 +2511,8 @@ export const es: TranslationSchema = {
     unfoldLine: 'Desplegar',
     foldedCode: 'código plegado',
     unfold: 'desplegar',
+    lineNumbers: 'Números de línea',
+    numberedHeadings: 'Títulos numerados',
   },
   readingView: {
     youtubeThumbAlt: 'Miniatura de YouTube',

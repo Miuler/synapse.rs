@@ -1,9 +1,84 @@
 import { RangeSetBuilder } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { parseHighlightColor } from '@shared/lib/markdown-render';
 
 const INLINE_RE = /(\*\*\*|___|\*\*|__|~~|==|\*|_)(?!\s)([^*\n_~=]+?)(?<!\s)\1/gu;
 const HEADING_RE = /^(#{1,6})\s+/;
+const FENCE_RE = /^(`{3,}|~{3,})/;
+
+class HeadingNumberWidget extends WidgetType {
+  constructor(readonly label: string) {
+    super();
+  }
+  eq(other: HeadingNumberWidget) {
+    return other.label === this.label;
+  }
+  toDOM() {
+    const span = document.createElement('span');
+    span.className = 'cm-heading-number';
+    span.textContent = this.label;
+    return span;
+  }
+}
+
+function buildNumberedHeadingDecorations(view: EditorView): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  const doc = view.state.doc;
+  const headings: Array<{ pos: number; level: number }> = [];
+  let inFence = false;
+  let minLevel = 6;
+
+  for (let i = 1; i <= doc.lines; i++) {
+    const line = doc.line(i);
+    if (FENCE_RE.test(line.text.trimStart())) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const match = HEADING_RE.exec(line.text);
+    if (!match) continue;
+    const level = match[1].length;
+    if (level < minLevel) minLevel = level;
+    headings.push({ pos: line.from + match[0].length, level });
+  }
+
+  const counters = [0, 0, 0, 0, 0, 0];
+  for (const h of headings) {
+    counters[h.level - 1] += 1;
+    for (let j = h.level; j < 6; j++) counters[j] = 0;
+    const label = `${counters.slice(minLevel - 1, h.level).join('.')}. `;
+    builder.add(h.pos, h.pos, Decoration.widget({ widget: new HeadingNumberWidget(label), side: -1 }));
+  }
+
+  return builder.finish();
+}
+
+export function markdownNumberedHeadingsExtension() {
+  return [
+    ViewPlugin.fromClass(
+      class {
+        decorations: DecorationSet;
+        constructor(view: EditorView) {
+          this.decorations = buildNumberedHeadingDecorations(view);
+        }
+        update(update: ViewUpdate) {
+          if (update.docChanged) {
+            this.decorations = buildNumberedHeadingDecorations(update.view);
+          }
+        }
+      },
+      { decorations: (v) => v.decorations },
+    ),
+    EditorView.baseTheme({
+      '.cm-heading-number': {
+        color: 'var(--accent)',
+        opacity: '0.78',
+        fontWeight: '700',
+        userSelect: 'none',
+      },
+    }),
+  ];
+}
 
 function buildDecorations(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
