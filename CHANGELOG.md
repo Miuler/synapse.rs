@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Interactive Markdown Table Column Reorder & Resize (`InteractiveTable`): added drag-and-drop column reordering via header grip handles, interactive column width resizing by dragging the right header border (with double-click to reset), and ellipsis truncation with full-content tooltips on fixed-width cells.
 - Soft Wrap Toggle in Status Bar & Vim (`:set wrap` / `:set wrap!`): added a **Wrap** toggle button in `StatusBar` (enabled by default, persisted in settings) shown only while editing a CodeMirror editor (Markdown Live/Source, code files, and diagram code editors), synchronized with the Vim `wrap` option (`:set wrap`, `:set nowrap`, `:set wrap!`, `:set wrap?`).
 
+### Changed
+
+- Website and README theme screenshots: blurred the file explorer and a tab title that showed personal vault content.
+
 ## [1.0.0-beta.14] - 2026-12-14
 
 ### Added
