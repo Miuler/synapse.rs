@@ -14,6 +14,8 @@ const modeText = () => s.browser.$('.editor-header .view-toggle-btn').getText();
 const hasNormalCursor = () => s.browser.$('.tab-pane:not(.hidden) .cm-vimMode').isExisting();
 
 async function openYaml(vimMode: boolean) {
+  // La app guarda sus ajustes al arrancar: escribir antes de que termine se perdería
+  await s.browser.$('.file-tree-item[data-path="config.yaml"]').waitForExist({ timeout: 30_000 });
   await s.browser.execute((vim: boolean) => {
     localStorage.setItem('synapse_settings', JSON.stringify({ vimMode: vim }));
   }, vimMode);

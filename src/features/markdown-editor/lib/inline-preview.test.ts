@@ -29,6 +29,11 @@ describe('formato renderizado en vivo', () => {
     expect(shown('a\n\n---\nfin', 4)).toBe('a\n\n---\nfin');
   });
 
+  test('las citas muestran sus `>` solo con el cursor dentro', () => {
+    expect(shown('> una\n> dos\n\nfin')).toBe('una\ndos\n\nfin');
+    expect(shown('> una\n> dos\n\nfin', 3)).toBe('> una\n> dos\n\nfin');
+  });
+
   test('no toca casillas, enlaces wiki ni bloques de código', () => {
     const doc = '- [ ] a [[b]]\n```\n**c**\n```\nfin';
     expect(shown(doc)).toBe(doc);

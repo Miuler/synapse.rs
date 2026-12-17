@@ -34,6 +34,44 @@ export function normalizeHeadingText(text: string): string {
     .normalize('NFC');
 }
 
+/** Ancla al estilo de GitHub (`#catálogo-de-códigos`): sin signos y con guiones por espacios. */
+export function headingSlug(text: string): string {
+  return text
+    .replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target: string, alias?: string) => alias ?? target)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .normalize('NFC')
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+/**
+ * Posición del encabezado al que apunta un ancla, o -1. Vale su texto o su ancla de GitHub;
+ * los títulos repetidos se distinguen con `-1`, `-2`…
+ */
+export function findHeadingIndex(headings: readonly string[], wanted: string): number {
+  const text = normalizeHeadingText(wanted);
+  if (!text) return -1;
+  const exact = headings.findIndex((h) => normalizeHeadingText(h) === text);
+  if (exact !== -1) return exact;
+
+  let anchor = wanted.trim();
+  try {
+    anchor = decodeURIComponent(anchor);
+  } catch {
+    // Un `%` literal se queda como está
+  }
+  anchor = anchor.normalize('NFC').toLowerCase();
+  const seen = new Map<string, number>();
+  return headings.findIndex((h) => {
+    const slug = headingSlug(h);
+    const repeated = seen.get(slug) ?? 0;
+    seen.set(slug, repeated + 1);
+    return (repeated ? `${slug}-${repeated}` : slug) === anchor;
+  });
+}
+
 const HEADING_LINE = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 const FENCE_LINE = /^ {0,3}(```|~~~)/;
 
@@ -42,9 +80,7 @@ const FENCE_LINE = /^ {0,3}(```|~~~)/;
  * Ignora el frontmatter y los bloques de código, donde un `# comentario` no es un título.
  */
 export function findHeadingLine(lines: Iterable<string>, heading: string): number {
-  const wanted = normalizeHeadingText(heading);
-  if (!wanted) return -1;
-
+  const headings: { text: string; line: number }[] = [];
   let index = 0;
   let inFence = false;
   let inFrontmatter = false;
@@ -57,11 +93,12 @@ export function findHeadingLine(lines: Iterable<string>, heading: string): numbe
       inFence = !inFence;
     } else if (!inFence) {
       const match = HEADING_LINE.exec(line);
-      if (match && normalizeHeadingText(match[2]) === wanted) return index;
+      if (match) headings.push({ text: match[2], line: index });
     }
     index++;
   }
-  return -1;
+  const found = findHeadingIndex(headings.map((h) => h.text), heading);
+  return found === -1 ? -1 : headings[found].line;
 }
 
 /**

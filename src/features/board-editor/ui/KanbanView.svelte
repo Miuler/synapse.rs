@@ -1,10 +1,20 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Calendar, MessageSquare, Plus, User } from 'lucide-svelte';
+  import { Calendar, MessageSquare, Plus } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
+  import Avatar from './Avatar.svelte';
+  import type { IssueSource } from '../model/issue-sync';
+  import { typeIcon } from '../model/type-icon';
+  import { DEFAULT_AGING, urgencyOf, urgencyTags, urgencyTitle, type Aging } from '../model/urgency';
   import { clampColumnWidth, COLUMN_WIDTH, type BoardColumn, type BoardTask } from '../model/board.svelte';
 
   interface Props {
+    /** El tablero guarda fechas de vencimiento. */
+    withDue?: boolean;
+    /** Los días desde los que se tiñe una tarea. */
+    aging?: Aging;
+    /** De dónde salen las tareas: con él se piden los avatares. */
+    source?: IssueSource;
     tasks: BoardTask[];
     columns: BoardColumn[];
     /** En modo lectura solo se mira: nada se mueve, se añade ni se ensancha. */
@@ -24,7 +34,7 @@
   }
 
   let {
-    tasks, columns, readOnly = false, outside, fields, widths, onResizeColumn, onMoveTask, onOpenTask, onAddTask, onSelectComments,
+    tasks, columns, withDue = false, aging = DEFAULT_AGING, source, readOnly = false, outside, fields, widths, onResizeColumn, onMoveTask, onOpenTask, onAddTask, onSelectComments,
   }: Props = $props();
 
   // Arrastre con eventos de puntero: el de HTML5 no llega a soltar en el webview (Tauri atiende el
@@ -217,10 +227,15 @@
           {@const showArea = fields.includes('area') && task.area}
           {@const showParent = fields.includes('parent') && task.parent}
           {@const showDue = fields.includes('dueDate') && task.dueDate}
-          {@const aging = task.status !== 'done' ? daysInState(task.stateChangedAt) : undefined}
+          {@const inState = task.status !== 'done' ? daysInState(task.stateChangedAt) : undefined}
+          {@const urgency = urgencyOf(task, withDue, aging)}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
           <div
             class="card"
+            class:aging={urgency?.age}
+            class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
+            style:--age={urgency?.age ? `${Math.round(urgency.age * 30)}%` : null}
+            title={urgencyTitle(urgency)}
             class:dragging={drag?.moving && drag.id === task.id}
             class:drop-before={dropHere?.before === task.id}
             role="listitem"
@@ -262,22 +277,19 @@
                 <span class="dep-badge">↳ {task.dependsOn}</span>
               {/if}
             </div>
-            <div class="card-title">{task.title}</div>
-            {#if (fields.includes('type') && task.type) || (fields.includes('severity') && task.severity) || (fields.includes('assignee') && task.assignee)}
+            <div class="card-title" data-icon={typeIcon(task.type)}>{task.title}</div>
+            {#if urgencyTags(urgency).length}
+              <div class="card-tags">{#each urgencyTags(urgency) as tag (tag.label)}<span class="urgency-tag {tag.kind}">{tag.label}</span>{/each}</div>
+            {/if}
+            {#if (fields.includes('type') && task.type) || (fields.includes('severity') && task.severity)}
               <div class="card-data">
                 <div class="card-data-badges">
                   {#if fields.includes('type') && task.type}<span class="card-type">{task.type}</span>{/if}
                   {#if fields.includes('severity') && task.severity}<span class="card-severity">{task.severity}</span>{/if}
                 </div>
-                {#if fields.includes('assignee') && task.assignee}
-                  <span class="card-assignee" title="{t('board.assignee')}: {task.assignee}">
-                    <User size={11} />
-                    <span>{task.assignee}</span>
-                  </span>
-                {/if}
               </div>
             {/if}
-            {#if showIteration || showArea || showParent || showDue || aging !== undefined}
+            {#if showIteration || showArea || showParent || showDue || inState !== undefined}
               <div class="card-meta">
                 {#if showIteration}
                   <span class="meta-item" title="{t('board.iteration')}: {task.iteration}">{leaf(task.iteration!)}</span>
@@ -294,8 +306,8 @@
                     <span>{task.dueDate}</span>
                   </span>
                 {/if}
-                {#if aging !== undefined}
-                  <span class="meta-item" title={t('board.daysInState', { days: aging })}>{aging}d</span>
+                {#if inState !== undefined}
+                  <span class="meta-item" title={t('board.daysInState', { days: inState })}>{inState}d</span>
                 {/if}
               </div>
             {/if}
@@ -311,14 +323,18 @@
             </div>
             <div class="card-footer">
               <span class="dates">{task.start} · {task.duration}d</span>
-              <button
-                type="button"
-                class="comment-btn"
-                onclick={() => onSelectComments(task.id)}
-              >
-                <MessageSquare size={12} />
-                <span>{task.comments.length}</span>
-              </button>
+              <div class="card-people">
+                <button type="button" class="comment-btn" onclick={() => onSelectComments(task.id)}>
+                  <MessageSquare size={12} />
+                  <span>{task.comments.length}</span>
+                </button>
+                {#if fields.includes('assignee') && task.assignee}
+                  <span class="card-assignee" title="{t('board.assignee')}: {task.assignee}">
+                    <Avatar name={task.assignee} url={task.assigneeAvatar} {source} />
+                    <span class="sr-only">{task.assignee}</span>
+                  </span>
+                {/if}
+              </div>
             </div>
           </div>
         {/each}
@@ -522,6 +538,17 @@
     gap: 6px;
   }
 
+
+  /* Cuanto más antigua y abierta, más roja; vencida o sin vencimiento, borde morado */
+  .card.aging {
+    background: color-mix(in srgb, #ef4444 var(--age), var(--bg-primary));
+  }
+
+  .card.due-alert {
+    border-color: #a855f7;
+    box-shadow: inset 4px 0 0 #a855f7;
+  }
+
   .card:hover {
     border-color: var(--accent);
   }
@@ -591,17 +618,23 @@
     background: var(--bg-tertiary);
   }
 
-  .card-assignee {
-    display: inline-flex;
+  .card-people {
+    display: flex;
     align-items: center;
-    gap: 3px;
-    min-width: 0;
-    color: var(--text-secondary);
+    gap: 6px;
   }
 
-  .card-assignee span {
+  .card-assignee {
+    display: inline-flex;
+  }
+
+  /* El nombre sigue ahí para lectores de pantalla */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 
@@ -638,6 +671,33 @@
     color: var(--text-secondary);
   }
 
+  .urgency-tag {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .urgency-tag.overdue {
+    background: #7e22ce;
+  }
+
+  .urgency-tag.soon {
+    background: #b45309;
+  }
+
+  .urgency-tag.undated {
+    background: transparent;
+    border: 1px solid #a855f7;
+    color: #7e22ce;
+  }
+
+  .urgency-tag.stuck {
+    background: #b91c1c;
+  }
+
   .outside-badge {
     padding: 0 5px;
     border: 1px dashed var(--warning, #d97706);
@@ -649,6 +709,11 @@
     background: var(--bg-tertiary);
     padding: 0 5px;
     border-radius: 4px;
+  }
+
+  /* Con CSS: el texto del título sigue siendo solo el de la tarea */
+  .card-title[data-icon]::before {
+    content: attr(data-icon) ' ';
   }
 
   .card-title {

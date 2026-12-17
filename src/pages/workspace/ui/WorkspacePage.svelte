@@ -97,7 +97,7 @@
   import {BreadCrumb} from "@widgets/breadcrumb";
   import {UnsavedChangesDialog} from "@shared/ui/unsaved-changes-dialog";
   import { copyMarkdownRich, buildStandaloneHtmlDocument, buildDocxBytes } from "@shared/lib/markdown-export";
-  import { Check, ChevronsDownUp, ChevronsUpDown, ListTree, ListOrdered } from "lucide-svelte";
+  import { Check, ChevronsDownUp, ChevronsUpDown, Copy, ListTree, ListOrdered } from "lucide-svelte";
   import {
     isSyntheticTab,
     isTabCopy,
@@ -435,10 +435,23 @@
   // Línea del título visible en cada pestaña de Markdown (para la ruta de títulos junto al título)
   let headingLines = $state<Record<string, number>>({});
   let headingStyleMode = $state<'hierarchy' | 'numbered'>(
-    typeof localStorage !== 'undefined' && localStorage.getItem('synapse.headingStyleMode') === 'numbered'
-      ? 'numbered'
-      : 'hierarchy'
+    typeof localStorage !== 'undefined' && localStorage.getItem('synapse.headingStyleMode') === 'hierarchy'
+      ? 'hierarchy'
+      : 'numbered'
   );
+  let copiedNote = $state<string | null>(null);
+  let copiedNoteTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Copia la nota como se ve: sin propiedades y con la numeración de títulos si está activa. */
+  async function copyNote(content: string, tabPath?: string) {
+    const body = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').replace(/^\s*\n/, '');
+    if (!(await copyMarkdownRich(body, { numberedHeadings: headingStyleMode === 'numbered' }))) return;
+    if (!tabPath) return;
+    copiedNote = tabPath;
+    if (copiedNoteTimer) clearTimeout(copiedNoteTimer);
+    copiedNoteTimer = setTimeout(() => (copiedNote = null), 2000);
+  }
+
   async function handleHeaderAction(actionId: string, pane: 'left' | 'right') {
     const file = pane === 'right' ? activeSplitFile : activeFile;
     if (!file) return;
@@ -447,7 +460,7 @@
     const title = (stem.split(/[\\/]/).pop() || stem);
 
     if (actionId === 'copy-document') {
-      await copyMarkdownRich(content);
+      await copyNote(content);
       return;
     }
     if (actionId === 'export-html') {
@@ -1611,8 +1624,9 @@
         return;
       }
       openLinkTarget(cleanPath, anchor, replace);
-    } else if (anchor && activeTabPath) {
-      pendingScrollTerms[activeTabPath] = [anchor];
+    } else if (anchor && (fromTab ?? activeTabPath)) {
+      // `[texto](#título)`: un título de la misma nota
+      pendingScrollHeadings[fromTab ?? activeTabPath!] = { text: anchor, id: ++headingRequestId };
     }
   }
 
@@ -5441,6 +5455,17 @@
                   </span>
                   {/if}
                     <span class="editor-title-spacer"></span>
+                    {#if isMarkdownFile(tabPath)}
+                      <button
+                        type="button"
+                        class="editor-outline-btn editor-copy-btn"
+                        aria-label={t('common.copy')}
+                        title={t('copy.hint')}
+                        onclick={() => copyNote(content, tabPath)}
+                      >
+                        {#if copiedNote === tabPath}<Check size={16} />{:else}<Copy size={16} />{/if}
+                      </button>
+                    {/if}
                   </div>
 
                   <div class="editor-main-content">

@@ -159,6 +159,8 @@ fn card(id: &str, content: &str) -> Result<TaskCard, String> {
         activated_at: task.activated_at,
         resolved_at: task.resolved_at,
         closed_at: task.closed_at,
+        auto_start: task.auto_start,
+        assignee_avatar: task.assignee_avatar,
         start: task.start,
         duration: task.duration,
         depends_on: task.depends_on,

@@ -266,6 +266,24 @@
       selection: { anchor: line.from },
       effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 8 }),
     });
+    // En el editor visual la tabla es un solo bloque: hay que llevar arriba la fila dentro de él
+    if (anchor.tableRow && rowLine !== null) scrollWidgetRow(line.from, anchor.tableRow.row);
+  }
+
+  function tableWidgets(view: EditorView): HTMLElement[] {
+    return [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-table-widget-container')];
+  }
+
+  function scrollWidgetRow(rowFrom: number, row: number, attempts = 10) {
+    requestAnimationFrame(() => {
+      const view = editorView;
+      if (!view) return;
+      // La tabla del cursor: la última que empieza antes de la fila
+      const widget = tableWidgets(view).filter((w) => view.posAtDOM(w) <= rowFrom).pop();
+      const rowEl = widget?.querySelectorAll<HTMLElement>('tbody tr')[row - 1];
+      if (rowEl) rowEl.scrollIntoView({ block: 'start' });
+      else if (attempts > 0) scrollWidgetRow(rowFrom, row, attempts - 1);
+    });
   }
 
   // Primera línea visible al editar: al volver a lectura, se lleva esa parte del documento arriba.
@@ -276,6 +294,13 @@
     const top = editorView.scrollDOM.getBoundingClientRect().top + 4;
     const block = editorView.lineBlockAtHeight(top - editorView.documentTop);
     editorAnchorLine = editorView.state.doc.lineAt(Math.min(block.from, editorView.state.doc.length)).number - 1;
+    // Dentro de una tabla visual, la primera fila visible y no el principio de la tabla
+    const widget = tableWidgets(editorView).find((w) => editorView!.posAtDOM(w) === block.from);
+    if (widget) {
+      const row = [...widget.querySelectorAll('tbody tr')].findIndex((tr) => tr.getBoundingClientRect().bottom > top);
+      // Cabecera y separador van antes de la primera fila
+      if (row >= 0) editorAnchorLine += row + 2;
+    }
   }
 
   /** Solo letras y números, para comparar una línea del archivo con el texto renderizado. */
@@ -515,7 +540,7 @@
     { tag: tags.link, color: 'var(--accent, #0969da)', textDecoration: 'underline' },
     { tag: tags.url, color: 'var(--accent, #0969da)' },
     { tag: tags.monospace, fontFamily: 'var(--code-font, monospace)', color: 'var(--accent, #0969da)' },
-    { tag: tags.quote, color: 'var(--text-secondary, #656d76)', fontStyle: 'italic', borderLeft: '3px solid var(--border-primary, #d0d7de)', paddingLeft: '8px' },
+    { tag: tags.quote, color: 'var(--text-secondary, #656d76)', fontStyle: 'italic' },
     { tag: tags.keyword, color: 'var(--syntax-keyword, #cf222e)', fontWeight: '600' },
     { tag: tags.comment, color: 'var(--syntax-comment, #6e7781)', fontStyle: 'italic' },
     { tag: tags.content, color: 'var(--text-primary, #1f2328)' },

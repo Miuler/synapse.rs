@@ -18,6 +18,8 @@ use crate::domain::issue::provider_descriptor::{
 use crate::infrastructure::service::http::{azure_devops_wiql, html_markdown};
 use crate::infrastructure::service::os::secret_store::SecretStore;
 use crate::infrastructure::service::os::{git_binary, one_password};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use reqwest::{Method, Url};
 use serde::Serialize;
@@ -370,6 +372,42 @@ impl AzureDevOpsClient {
         })
     }
 
+    /// La imagen de `url` como `data:`, para mostrarla sin que la interfaz conozca el token.
+    async fn image(&self, project: &Project, url: &str) -> Result<String, IssueError> {
+        if !within(&project.collection, url) {
+            return Err(IssueError::new(Kind::HostNotAllowed, url));
+        }
+        let token = self.token().await?;
+        let failed = |e: reqwest::Error| IssueError::new(Kind::Request, e.to_string());
+        let client = reqwest::Client::builder()
+            .user_agent("Synapse")
+            .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(failed)?;
+        let response = authorized(client.get(url), token)?.send().await.map_err(failed)?;
+        let kind = response
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(';').next())
+            .map(|v| v.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        let not_image = || IssueError::new(Kind::Request, format!("HTTP {}", response.status()));
+        // Sin SVG: es un documento, no solo una imagen
+        if response.status() != reqwest::StatusCode::OK
+            || !["image/png", "image/jpeg", "image/gif"].contains(&kind.as_str())
+            || response.content_length().is_some_and(|n| n > AVATAR_LIMIT as u64)
+        {
+            return Err(not_image());
+        }
+        let bytes = response.bytes().await.map_err(failed)?;
+        if bytes.len() > AVATAR_LIMIT {
+            return Err(IssueError::new(Kind::Request, "image too large"));
+        }
+        Ok(format!("data:{kind};base64,{}", STANDARD.encode(bytes)))
+    }
+
     async fn send(
         &self,
         method: Method,
@@ -385,15 +423,7 @@ impl AzureDevOpsClient {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(failed)?;
-        let mut request = client.request(method, url);
-        request = if token.starts_with("Basic ") {
-            let mut value = HeaderValue::from_str(&token)
-                .map_err(|_| IssueError::new(Kind::Auth, ""))?;
-            value.set_sensitive(true);
-            request.header(AUTHORIZATION, value)
-        } else {
-            request.basic_auth("", Some(token))
-        };
+        let mut request = authorized(client.request(method, url), token)?;
         if let Some((content_type, body)) = body {
             request = request
                 .header(CONTENT_TYPE, content_type)
@@ -412,6 +442,37 @@ impl AzureDevOpsClient {
         result
     }
 }
+
+/// La petición con la credencial: un valor `Basic …` tal cual, o un token personal.
+fn authorized(
+    request: reqwest::RequestBuilder,
+    token: String,
+) -> Result<reqwest::RequestBuilder, IssueError> {
+    if !token.starts_with("Basic ") {
+        return Ok(request.basic_auth("", Some(token)));
+    }
+    let mut value =
+        HeaderValue::from_str(&token).map_err(|_| IssueError::new(Kind::Auth, ""))?;
+    value.set_sensitive(true);
+    Ok(request.header(AUTHORIZATION, value))
+}
+
+/// Si `url` es una imagen de la misma colección que el proyecto: solo a ella viaja el token.
+fn within(collection: &str, url: &str) -> bool {
+    let (Ok(base), Ok(url)) = (Url::parse(collection), Url::parse(url)) else {
+        return false;
+    };
+    let prefix = format!("{}/", base.path().trim_end_matches('/')).to_ascii_lowercase();
+    let path = url.path().to_ascii_lowercase();
+    base.origin() == url.origin()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && path.starts_with(&prefix)
+        && path.contains("/_apis/")
+}
+
+/// Un avatar pesa unos pocos KB.
+const AVATAR_LIMIT: usize = 512 * 1024;
 
 fn interpret(status: u16, text: &str) -> Result<Value, IssueError> {
     // 203: Azure DevOps responde así con la página de inicio de sesión
@@ -647,6 +708,13 @@ fn extra(value: &Value) -> BTreeMap<String, String> {
     if let Some(count) = fields[COMMENT_COUNT].as_u64() {
         extra.insert("comment_count".to_string(), count.to_string());
     }
+    let assigned = &fields["System.AssignedTo"];
+    if let Some(url) = assigned["_links"]["avatar"]["href"]
+        .as_str()
+        .or_else(|| assigned["imageUrl"].as_str())
+    {
+        extra.insert("assignee_avatar".to_string(), url.to_string());
+    }
     let field = text_field(value);
     if !is_markdown(value, field)
         && fields[field]
@@ -874,6 +942,58 @@ impl AzureDevOpsClient {
         Ok(set_field("System.State", &state.name))
     }
 
+    async fn patch(&self, url: &str, operations: &[Value]) -> Result<Value, IssueError> {
+        let body = ("application/json-patch+json", Value::Array(operations.to_vec()));
+        self.send(Method::PATCH, url, Some(body)).await
+    }
+
+    /// Un estado en curso al que el work item sí puede pasar ahora, para llegar desde él a
+    /// `target`. Se pregunta con `validateOnly`, que no guarda nada.
+    async fn intermediate_state(
+        &self,
+        project: &Project,
+        id: u64,
+        url: &str,
+        revision: u64,
+        target: &str,
+    ) -> Result<Option<String>, IssueError> {
+        let batch = format!("{}/_apis/wit/workitemsbatch?{API}", project.collection);
+        let body = json!({
+            "ids": [id],
+            "fields": ["System.WorkItemType", "System.State"],
+            "errorPolicy": "Omit",
+        });
+        let response = self
+            .send(Method::POST, &batch, Some(("application/json", body)))
+            .await?;
+        let item = issue(&response["value"][0], None)
+            .ok_or_else(|| IssueError::new(Kind::NotFound, id.to_string()))?;
+        let probe = format!("{url}&validateOnly=true");
+        let states = self.type_states(project, &item.issue_type).await?;
+        // Si el tipo no tiene el estado pedido no hay camino: mover la tarea solo la dejaría a medias
+        if !states.iter().any(|s| s.name == target) {
+            return Ok(None);
+        }
+        for state in states {
+            if state.category != StateCategory::Doing
+                || state.name == target
+                || state.name == item.state.name
+            {
+                continue;
+            }
+            let operations = [
+                json!({"op": "test", "path": "/rev", "value": revision}),
+                set_field("System.State", &state.name),
+            ];
+            match self.patch(&probe, &operations).await {
+                Ok(_) => return Ok(Some(state.name)),
+                Err(error) if error.kind == Kind::Rule => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(None)
+    }
+
     /// Dónde y cómo escribir la descripción de un work item que ya existe.
     async fn description_patch(
         &self,
@@ -1086,6 +1206,13 @@ impl IssueProvider for AzureDevOpsClient {
     /// `connectionData` de la organización o colección: es lo que usa el cliente oficial de
     /// Microsoft para saber quién entra (no figura en la referencia REST) y vale con cualquier
     /// alcance del token, a diferencia de la lista de proyectos.
+    fn avatar<'a>(&'a self, scope: &'a str, url: &'a str) -> ProviderFuture<'a, Option<String>> {
+        Box::pin(async move {
+            let project = self.project(scope)?;
+            self.image(&project, url).await.map(Some)
+        })
+    }
+
     fn check<'a>(&'a self) -> ProviderFuture<'a, Account> {
         Box::pin(async move {
             let server = self
@@ -1264,8 +1391,39 @@ impl IssueProvider for AzureDevOpsClient {
             if let Some(markdown) = &changes.description {
                 patch.push(self.description_patch(&project, id, markdown).await?);
             }
-            let body = ("application/json-patch+json", Value::Array(patch));
-            expect_issue(&self.send(Method::PATCH, &url, Some(body)).await?, Some(&project))
+            let failed = match self.patch(&url, &patch).await {
+                Ok(response) => return expect_issue(&response, Some(&project)),
+                Err(error) => error,
+            };
+            // Hay reglas del proceso, que las transiciones del tipo no declaran, que obligan a pasar
+            // por otro estado antes de llegar al pedido
+            let Some(target) = changes.state.as_deref().filter(|_| {
+                changes.issue_type.is_none()
+                    && failed.kind == Kind::Rule
+                    && failed.detail.contains("'State'")
+            }) else {
+                return Err(failed);
+            };
+            let Some(step) = self.intermediate_state(&project, id, &url, revision, target).await?
+            else {
+                return Err(failed);
+            };
+            let test = |rev: u64| json!({"op": "test", "path": "/rev", "value": rev});
+            let moved = self
+                .patch(&url, &[test(revision), set_field("System.State", &step)])
+                .await?;
+            let moved = expect_issue(&moved, Some(&project))?;
+            // Desde aquí la tarea ya cambió: un fallo tiene que decir dónde quedó
+            let stuck = |error: IssueError| {
+                IssueError::new(error.kind, format!("{step} → {target}: {}", error.detail))
+            };
+            patch[0] = test(moved
+                .revision
+                .as_deref()
+                .and_then(|r| r.parse().ok())
+                .ok_or_else(|| stuck(IssueError::new(Kind::Conflict, "missing revision")))?);
+            let response = self.patch(&url, &patch).await.map_err(stuck)?;
+            expect_issue(&response, Some(&project))
         })
     }
 
@@ -1694,6 +1852,71 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn si_una_regla_impide_el_estado_pasa_antes_por_uno_en_curso() {
+        const REJECTED: &str = r#"{"typeKey":"RuleValidationException","message":"The field 'State' contains the value 'Done' that is not in the list of supported values"}"#;
+        let (origin, requests) = serve_status(vec![
+            (400, REJECTED),
+            (200, r#"{"value":[{"id":5,"rev":2,"fields":{"System.State":"To Do","System.WorkItemType":"Issue"}}]}"#),
+            (200, r#"{"value":[{"name":"To Do","category":"Proposed"},{"name":"Doing","category":"InProgress"},{"name":"Resolving","category":"InProgress"},{"name":"Done","category":"Completed"}]}"#),
+            (400, REJECTED),
+            (200, r#"{"id":5,"rev":2,"fields":{}}"#),
+            (200, r#"{"id":5,"rev":3,"fields":{"System.State":"Resolving"}}"#),
+            (200, r#"{"id":5,"rev":4,"fields":{"System.State":"Done"}}"#),
+        ]);
+        let changes = IssueChanges {
+            state: Some("Done".into()),
+            ..Default::default()
+        };
+        let item = client(Some(&origin))
+            .update(&format!("{origin}/org/Proyecto"), "5", Some("2"), &changes)
+            .await
+            .unwrap();
+        assert_eq!(item.state.name, "Done");
+        let requests = requests.join().unwrap();
+        assert!(requests[3].contains("validateOnly=true") && requests[3].contains("\"Doing\""));
+        assert!(requests[4].contains("validateOnly=true") && requests[4].contains("\"Resolving\""));
+        assert!(!requests[5].contains("validateOnly") && requests[5].contains("\"Resolving\""));
+        assert!(requests[6].contains(r#"{"op":"test","path":"/rev","value":3}"#));
+        assert!(requests[6].contains("\"Done\""));
+    }
+
+    #[tokio::test]
+    async fn si_el_tipo_no_tiene_el_estado_no_se_mueve_la_tarea() {
+        let (origin, requests) = serve_status(vec![
+            (400, r#"{"typeKey":"RuleValidationException","message":"The field 'State' contains the value 'In Progress' that is not in the list of supported values"}"#),
+            (200, r#"{"value":[{"id":5,"rev":2,"fields":{"System.State":"To Do","System.WorkItemType":"Issue"}}]}"#),
+            (200, r#"{"value":[{"name":"To Do","category":"Proposed"},{"name":"Resolving","category":"InProgress"}]}"#),
+        ]);
+        let changes = IssueChanges {
+            state: Some("In Progress".into()),
+            ..Default::default()
+        };
+        let error = client(Some(&origin))
+            .update(&format!("{origin}/org/Proyecto"), "5", Some("2"), &changes)
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind, Kind::Rule);
+        assert!(error.detail.contains("'In Progress'"));
+        // El servidor de prueba solo atiende estas tres: un PATCH de más habría fallado
+        assert_eq!(requests.join().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn el_avatar_solo_se_pide_dentro_de_la_coleccion() {
+        let base = "https://dev.azure.com/Org";
+        assert!(within(base, "https://dev.azure.com/org/_apis/GraphProfile/MemberAvatars/x"));
+        for url in [
+            "https://dev.azure.com/otra/_apis/GraphProfile/MemberAvatars/x",
+            "https://dev.azure.com.evil.test/Org/_apis/x",
+            "http://dev.azure.com/Org/_apis/x",
+            "https://u:p@dev.azure.com/Org/_apis/x",
+            "https://dev.azure.com/Org/_apis/../../otra/_apis/x",
+        ] {
+            assert!(!within(base, url), "{url}");
+        }
+    }
+
+    #[tokio::test]
     async fn una_redireccion_es_un_error_de_autenticacion_y_no_se_sigue() {
         let (origin, request) = serve(
             "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9/login\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
@@ -1798,12 +2021,16 @@ mod tests {
 
     /// Como `serve`, para varias peticiones seguidas: responde cada cuerpo JSON en orden.
     fn serve_json(bodies: Vec<&'static str>) -> (String, JoinHandle<Vec<String>>) {
+        serve_status(bodies.into_iter().map(|body| (200, body)).collect())
+    }
+
+    fn serve_status(replies: Vec<(u16, &'static str)>) -> (String, JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let handle = std::thread::spawn(move || {
-            bodies
+            replies
                 .into_iter()
-                .map(|body| {
+                .map(|(status, body)| {
                     let (mut stream, _) = listener.accept().unwrap();
                     let mut chunk = [0u8; 4096];
                     let mut received = Vec::new();
@@ -1825,7 +2052,7 @@ mod tests {
                     }
                     let length = body.len();
                     let reply = format!(
-                        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}"
+                        "HTTP/1.1 {status} X\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}"
                     );
                     stream.write_all(reply.as_bytes()).unwrap();
                     String::from_utf8_lossy(&received).into_owned()

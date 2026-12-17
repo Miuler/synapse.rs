@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { applyPull, buildPushPlan, runPush, usesFilter, type Issue, type IssueLink, type IssueProvider, type IssueWriter } from './issue-sync';
+import { applyPull, autoChanges, buildPushPlan, runPush, usesFilter, type Issue, type IssueLink, type IssueProvider, type IssueWriter } from './issue-sync';
 import { parseBoardMarkdown, type BoardDocument, type BoardTask } from './board.svelte';
 
 const provider: IssueProvider = {
@@ -208,5 +208,24 @@ describe('Enviar', () => {
 
     const next = buildPushPlan(doc, provider, [item(1, 'Antes', 'To Do'), item(99, 'Nueva', 'In Progress', 2)]);
     expect(next.changes.map((c) => [c.taskId, c.comments.map((x) => x.timestamp)])).toEqual([['t1', ['b']]]);
+  });
+});
+
+describe('autoChanges', () => {
+  const change = (taskId: string, extra = {}) => ({ taskId, comments: [], conflict: false, ...extra });
+  const plan = {
+    changes: [
+      change('limpia'),
+      change('choca', { conflict: true }),
+      change('formato', { description: { text: 'x', lossy: true } }),
+      change('comentario', { edits: [{ remote: '1', timestamp: 't', text: 'x' }] }),
+      change('ajena'),
+    ],
+  } as unknown as Parameters<typeof autoChanges>[0];
+
+  it('envía solo lo editado que no pisa nada y retiene el resto', () => {
+    const { send, held } = autoChanges(plan, ['limpia', 'choca', 'formato', 'comentario']);
+    expect(send.map((c) => c.taskId)).toEqual(['limpia']);
+    expect(held).toEqual(['choca', 'formato', 'comentario']);
   });
 });

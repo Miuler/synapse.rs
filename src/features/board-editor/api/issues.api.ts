@@ -13,6 +13,19 @@ export const issueProviders = () => invokeTauri<IssueProvider[]>('issues_provide
 /** A quién se pide: sin conexión elegida, Rust toma la que cubra el ámbito. */
 const target = ({ provider, connection, scope }: IssueSource) => ({ provider, connection: connection || null, scope });
 
+const avatars = new Map<string, Promise<string | null>>();
+
+/** El avatar como `data:`, pedido una vez por sesión; `null` si no se puede. */
+export function fetchAvatar(source: IssueSource, url: string) {
+  const key = `${source.connection} ${source.scope} ${url}`;
+  let found = avatars.get(key);
+  if (!found) {
+    found = invokeTauri<string | null>('issues_avatar', { ...target(source), url }).catch(() => null);
+    avatars.set(key, found);
+  }
+  return found;
+}
+
 /** Las tareas de `query` (vacía, ninguna) y las de `linked`. */
 export function fetchIssues(source: IssueSource, query: string, linked: string[]) {
   return invokeTauri<{ items: Issue[]; requested: string[]; matched: string[]; editable: string[] }>('issues_fetch', {

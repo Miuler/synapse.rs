@@ -15,7 +15,7 @@
   import { resolveVaultImageUrl, parseImageDimensions } from '../lib/image-resolver';
   import { resolveMarkdownWikilinks } from '../lib/link-resolver';
   import { applyFolds, revealFolded, setAllFolds, toggleFold } from '../lib/reading-fold';
-  import { normalizeHeadingText, type HeadingTarget } from '../lib/heading-anchor';
+  import { findHeadingIndex, type HeadingTarget } from '../lib/heading-anchor';
   import { expandSectionEmbeds, type EmbedLoader } from '../lib/section-embed';
   import { vaultApi } from '@entities/vault-item';
   import { mountBoardReferences } from '@entities/board';
@@ -712,13 +712,12 @@
   /** Lleva al encabezado con ese texto; si no hay ninguno, busca el texto como cualquier otro término. */
   export function goToHeading(heading: string) {
     if (!containerRef || !heading) return;
-    const wanted = normalizeHeadingText(heading);
-    for (const el of containerRef.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')) {
-      if (normalizeHeadingText(el.textContent ?? '') === wanted) {
-        reveal(el);
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
+    const headings = [...containerRef.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')];
+    const el = headings[findHeadingIndex(headings.map((h) => h.textContent ?? ''), heading)];
+    if (el) {
+      reveal(el);
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
     }
     scrollToMatch([heading]);
   }

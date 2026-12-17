@@ -46,13 +46,13 @@ const topPart = () =>
     return row?.textContent?.trim() ?? '';
   }) as Promise<string>;
 const atTop = (text: string, msg: string) =>
-  s.browser.waitUntil(async () => (await topPart()).replace(/^#+\s*/, '').startsWith(text), { timeout: 8_000, timeoutMsg: msg });
+  s.browser.waitUntil(async () => (await topPart()).replace(/^(#+\s*)?([\d.]+\.\s*)?/, '').startsWith(text), { timeout: 8_000, timeoutMsg: msg });
 /** Lleva ese título arriba, en lectura o en edición. */
 const show = (text: string) =>
   s.browser.execute((text: string) => {
     const pane = document.querySelector('.tab-pane:not(.hidden)')!;
     const all = [...pane.querySelectorAll('.markdown-body h2, .cm-line')];
-    all.find((e) => e.textContent?.trim().replace(/^#+\s*/, '') === text)!.scrollIntoView({ block: 'start' });
+    all.find((e) => e.textContent?.trim().replace(/^(#+\s*)?([\d.]+\.\s*)?/, '') === text)!.scrollIntoView({ block: 'start' });
   }, text);
 
 /** En edición solo existen las líneas cercanas: baja hasta que aparezca la del título. */
@@ -61,7 +61,7 @@ const showEditing = (text: string) =>
     () =>
       s.browser.execute((text: string) => {
         const pane = document.querySelector('.tab-pane:not(.hidden)')!;
-        const line = [...pane.querySelectorAll('.cm-line')].find((e) => e.textContent?.trim().replace(/^#+\s*/, '') === text);
+        const line = [...pane.querySelectorAll('.cm-line')].find((e) => e.textContent?.trim().replace(/^(#+\s*)?([\d.]+\.\s*)?/, '') === text);
         if (line) line.scrollIntoView({ block: 'start' });
         else {
           const scroller = pane.querySelector('.cm-scroller')!;

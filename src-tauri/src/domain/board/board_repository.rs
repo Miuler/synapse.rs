@@ -43,6 +43,10 @@ pub struct TaskCard {
     pub activated_at: Option<String>,
     pub resolved_at: Option<String>,
     pub closed_at: Option<String>,
+    /// La fecha de inicio que se puso sola porque no había ninguna.
+    pub auto_start: Option<String>,
+    /// Dirección del avatar del asignado en el proveedor.
+    pub assignee_avatar: Option<String>,
     pub start: String,
     pub duration: u32,
     pub depends_on: String,

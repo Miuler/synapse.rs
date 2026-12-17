@@ -27,3 +27,17 @@ describe('heading-anchor', () => {
     expect(findHeadingLine(lines, 'Presupuesto')).toBe(6);
   });
 });
+
+describe('anclas al estilo de GitHub', () => {
+  const lines = ['# Intro', '## Catálogo de Modalidades, Códigos de Canal e Instrumentos', '## Intro'];
+
+  it('encuentran el título por su ancla, con y sin codificar', () => {
+    const anchor = 'catálogo-de-modalidades-códigos-de-canal-e-instrumentos';
+    expect(findHeadingLine(lines, anchor)).toBe(1);
+    expect(findHeadingLine(lines, encodeURIComponent(anchor))).toBe(1);
+  });
+
+  it('los repetidos llevan sufijo', () => {
+    expect(findHeadingLine(lines, 'intro-1')).toBe(2);
+  });
+});

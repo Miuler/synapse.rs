@@ -191,6 +191,19 @@ pub async fn issues_activity(
     )
 }
 
+/// El avatar de una persona, pedido con el token de la conexión.
+#[tauri::command]
+pub async fn issues_avatar(
+    provider: String,
+    connection: Option<String>,
+    scope: String,
+    url: String,
+) -> Result<Option<String>, IssueError> {
+    connect(&provider, connection.as_deref(), &scope)?
+        .avatar(&scope, &url)
+        .await
+}
+
 #[tauri::command]
 pub async fn issues_update(
     provider: String,

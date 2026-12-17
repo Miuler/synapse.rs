@@ -366,8 +366,11 @@ it('tras convertir un tablero, «Enviar» manda cada comentario pendiente una so
   await until(() => readFileSync(join(s.vault, 'convertido.board.md'), 'utf8').includes('synced_at:'), 'no se anotó la fecha');
 
   await s.browser.$(`${pane} .card[data-task="ado-7"] .card-title`).doubleClick();
+  await s.browser.$('.task-dialog .activity-tab:nth-child(2)').waitForExist({ timeout: 10_000 });
+  await s.browser.$('.task-dialog .activity-tab:nth-child(2)').click();
   await s.browser.$('.task-dialog .history').waitForExist({ timeout: 10_000 });
-  expect(await s.browser.$('.task-dialog .description').getText()).toBe('Descripción de **Azure**');
+  await s.browser.$('.task-dialog .activity-tab:nth-child(1)').click();
+  expect(await s.browser.$('.task-dialog .description').getText()).toBe('Descripción de Azure');
   await until(async () => (await s.browser.$('.task-dialog .comments-list').getText()).includes('Ana'), 'no se ve quién comentó');
   await shot('azure-actividad');
   await s.browser.$('.task-dialog .resizable-dialog-close').click();
@@ -393,9 +396,9 @@ it('traer no pisa lo editado en el detalle y avisa de lo que cambió en los dos 
     s.browser.execute(() => document.querySelector('.tab-pane:not(.hidden) .issues-status')?.textContent ?? '') as Promise<string>;
   const write = (value: string) =>
     s.browser.execute((value) => {
-      const field = document.querySelector('.task-dialog .editor textarea') as HTMLTextAreaElement;
-      field.value = value;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+      const content = document.querySelector('.task-dialog .editor .cm-content') as any;
+      const view = content.cmView?.view ?? content.cmTile?.view;
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
     }, value);
   const save = async () => {
     await s.browser.$('.task-dialog .editor-save').click();
@@ -406,16 +409,17 @@ it('traer no pisa lo editado en el detalle y avisa de lo que cambió en los dos 
   const editDesc = s.browser.$('.task-dialog button[aria-label="Editar la descripción"]');
   await editDesc.waitForClickable({ timeout: 10_000 });
   await editDesc.click();
-  await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
+  await s.browser.$('.task-dialog .editor .cm-content').waitForExist({ timeout: 5_000 });
   await write('Mi versión');
   await save();
+  await s.browser.$('.task-dialog .activity-tab:nth-child(2)').click();
   const editHistory = s.browser.$('.task-dialog .history button[aria-label="Editar la entrada del histórico"]');
   await editHistory.waitForClickable({ timeout: 5_000 });
   await editHistory.click();
   const confirmBtn = s.browser.$('.confirm-dialog-btn.confirm');
   await confirmBtn.waitForClickable({ timeout: 5_000 });
   await confirmBtn.click();
-  await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
+  await s.browser.$('.task-dialog .editor .cm-content').waitForExist({ timeout: 5_000 });
   await write('Historia corregida');
   await save();
   await s.browser.execute(() => {
@@ -455,9 +459,9 @@ it('traer no pisa lo editado en el detalle y avisa de lo que cambió en los dos 
   await s.browser.$(`${pane} .card[data-task="ado-7"] .card-title`).doubleClick();
   await editDesc.waitForClickable({ timeout: 10_000 });
   await editDesc.click();
-  await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
+  await s.browser.$('.task-dialog .editor .cm-content').waitForExist({ timeout: 5_000 });
   await until(
-    () => s.browser.execute(() => document.activeElement === document.querySelector('.task-dialog .editor textarea')),
+    () => s.browser.execute(() => document.activeElement === document.querySelector('.task-dialog .editor .cm-content')),
     'el editor no tomó el foco',
   );
   await write('a medias');
@@ -466,7 +470,7 @@ it('traer no pisa lo editado en el detalle y avisa de lo que cambió en los dos 
     await s.browser.$('.confirm-dialog-btn.cancel').click();
     await s.browser.$('.confirm-dialog').waitForExist({ reverse: true, timeout: 5_000 });
     await s.browser.pause(300);
-    expect(await s.browser.$('.task-dialog .editor textarea').getValue()).toBe('a medias');
+    expect(await s.browser.$('.task-dialog .editor .cm-content').getText()).toBe('a medias');
   };
   await s.browser.keys(['Escape']);
   await keepEditing();
@@ -504,11 +508,11 @@ it('«Enviar» manda lo editado, indica lo no admitido o rechazado y no pisa nad
     await s.browser.$('.task-dialog').waitForExist({ reverse: true, timeout: 5_000 });
   };
   const write = async (value: string) => {
-    await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
+    await s.browser.$('.task-dialog .editor .cm-content').waitForExist({ timeout: 5_000 });
     await s.browser.execute((value) => {
-      const field = document.querySelector('.task-dialog .editor textarea') as HTMLTextAreaElement;
-      field.value = value;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+      const content = document.querySelector('.task-dialog .editor .cm-content') as any;
+      const view = content.cmView?.view ?? content.cmTile?.view;
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
     }, value);
     await s.browser.$('.task-dialog .editor-save').click();
     await s.browser.$('.task-dialog .editor').waitForExist({ reverse: true, timeout: 10_000 });
@@ -541,14 +545,14 @@ it('«Enviar» manda lo editado, indica lo no admitido o rechazado y no pisa nad
   await write('Texto nuevo');
   const editComment = async (containing: string, text: string) => {
     await s.browser.execute((containing) => {
-      const comment = [...document.querySelectorAll('.task-dialog .comment-item')].find((c) => c.querySelector('.comment-text')?.textContent === containing)!;
-      (comment.querySelector('.pencil') as HTMLElement).click();
+      const comment = [...document.querySelectorAll('.task-dialog .comment-item')].find((c) => c.querySelector('.comment-text')?.textContent?.trim() === containing)!;
+      (comment.querySelector('.pencil:not(.copy-block)') as HTMLElement).click();
     }, containing);
     await write(text);
   };
   // Uno enviado desde aquí y otro de otra persona
   await editComment('nuevo', 'nuevo y corregido');
-  await editComment('visto por *Ana*', 'visto y corregido');
+  await editComment('visto por Ana', 'visto y corregido');
   await assign('Nadie');
   await close();
   writes.length = 0;

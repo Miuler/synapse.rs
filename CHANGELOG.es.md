@@ -28,6 +28,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Los enlaces a un título de la misma nota (`[texto](#mi-título)`, anclas al estilo de GitHub) ya llevan a ese título.
 - Modo En vivo de Markdown: las líneas bajo tablas, callouts, diagramas e imágenes ya no se desincronizan del cursor ni de la numeración.
 - Renombrar un archivo desde su título ya no cierra la pestaña.
 - Frontmatter en Markdown: queda plegado por defecto y se pliega y despliega desde el margen, tanto en Fuente como en En vivo (antes En vivo lo ocultaba del todo).

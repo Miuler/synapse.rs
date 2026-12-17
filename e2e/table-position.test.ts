@@ -23,7 +23,7 @@ const firstRow = (name: string) =>
     const pane = document.querySelector('.tab-pane:not(.hidden)')!;
     const top = pane.querySelector('.editor-wrapper')!.getBoundingClientRect().top + 6;
     const reading = pane.querySelector('.markdown-body');
-    const rows = reading ? reading.querySelectorAll('tr') : pane.querySelectorAll('.cm-line');
+    const rows = reading ? reading.querySelectorAll('tr') : pane.querySelectorAll('.cm-line, .cm-table-widget-container tbody tr');
     const row = [...rows].find((r) => r.getClientRects().length && r.getBoundingClientRect().bottom > top);
     return Number(new RegExp(`${n}-(\\d+)`).exec(row?.textContent ?? '')?.[1] ?? -1);
   }, name) as Promise<number>;

@@ -28,6 +28,10 @@ export interface BoardTask {
   title: string;
   status: string;
   start: string; // YYYY-MM-DD
+  /** La fecha de inicio que se puso sola: mientras `start` sea esta, la tarea no tiene una propia. */
+  autoStart?: string;
+  /** Dirección del avatar del asignado en el proveedor. */
+  assigneeAvatar?: string;
   duration: number; // días
   dependsOn: string; // id de otra tarea o '-'
   progress: number; // 0-100

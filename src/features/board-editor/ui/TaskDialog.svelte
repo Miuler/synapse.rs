@@ -428,7 +428,7 @@
     </button>
     <button
       type="button"
-      class="pencil"
+      class="pencil copy-block"
       aria-label={t('common.copy')}
       title={t('copy.hint')}
       onclick={() => copyBlock(key, text)}
@@ -789,7 +789,14 @@
         {#if link}
           <dt>{t('issues.linked')}</dt>
           <dd class="detail-link">
-            #{link.id}
+            {#if task.url}
+              <a class="detail-link-ext" href={task.url} target="_blank" rel="noopener noreferrer" title={t('board.openInProvider')}>
+                <span>#{link.id}</span>
+                <ExternalLink size={11} />
+              </a>
+            {:else}
+              #{link.id}
+            {/if}
             <span class="detail-note">{t('board.detail.syncedState', { state: link.state })}</span>
             {#if link.outside}<span class="detail-note detail-outside">{t('issues.outside')}</span>{/if}
           </dd>

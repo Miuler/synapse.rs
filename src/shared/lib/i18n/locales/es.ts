@@ -264,6 +264,7 @@ export const es: TranslationSchema = {
     },
   },
   board: {
+    urgency: { settings: 'Colores de urgencia', legend: 'Las tareas empezadas se ven más rojas cuanto más llevan sin avanzar: sin cambiar de estado ni recibir un comentario de su responsable.', from: 'Empieza a los (días)', to: 'Rojo máximo a los (días)', purple: 'Vencida, o sin fecha de inicio o de vencimiento.', noStart: 'Sin inicio', stuck: 'Sin avance {days} d', overdue: 'Vencida hace {days} d', soon: 'Vence en {days} d', today: 'Vence hoy', none: 'Sin fin' },
     newMenu: 'Nuevo tablero (.board.md)',
     newKind: 'Tablero de tareas (Kanban, Gantt)',
     defaultName: 'Tablero',
@@ -303,7 +304,7 @@ export const es: TranslationSchema = {
     parent: 'Padre',
     children: 'Hijos',
     daysInState: '{days}d en el estado actual',
-    quickFilters: {
+    quickFilters: { undated: 'Sin fechas',
       unassigned: 'Sin asignar',
       overdue: 'Vencidos',
       recent: 'Recientes',
@@ -467,6 +468,10 @@ export const es: TranslationSchema = {
     createHeading: 'Crear como tareas nuevas ({type})',
     createComments: 'Con {count} comentarios',
     confirm: 'Enviar ({count})',
+    auto: 'Enviar al guardar',
+    autoHint: 'Envía solo a {provider} lo que edites en las tareas vinculadas; si hay conflicto, avisa antes',
+    autoHeld: 'No se envió, porque pisaría cambios o formato en {provider}: {tasks}.',
+    autoReview: 'Revisar',
     sent: 'Enviado: {updated} actualizadas, {created} creadas, {comments} comentarios.',
     outside: 'Fuera del filtro',
     outsideCount: 'Fuera del filtro: {tasks}.',

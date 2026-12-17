@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
   import { CloudDownload, CloudUpload, Settings2, X } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
@@ -10,6 +10,7 @@
   import { issueErrorText, linkedIds, pullIssues, type PullConflict } from '../model/pull';
   import type { TaskFile } from '../model/folder-board';
   import {
+    autoChanges,
     buildPushPlan,
     hasChanges,
     runPush,
@@ -28,11 +29,13 @@
     isNew?: boolean;
     /** En modo lectura no se sincroniza desde aquí; lo ya empezado termina de guardarse. */
     readOnly?: boolean;
+    /** Ruta del tablero: identifica su ajuste de envío automático. */
+    path?: string;
     /** Solo en los tableros de carpeta: con ella se guarda también la descripción y la actividad. */
     readTask?: (id: string) => Promise<{ task: TaskFile }>;
   }
 
-  let { read, write, isNew = false, readOnly = false, readTask }: Props = $props();
+  let { read, write, isNew = false, readOnly = false, path = '', readTask }: Props = $props();
 
   let busy = $state(false);
   let providers = $state<IssueProvider[]>([]);
@@ -197,6 +200,16 @@
     const changes = outgoing;
     review = null;
     await sync(async (source, declared) => {
+      await deliver(
+        source,
+        declared,
+        $state.snapshot(changes) as PushChange[],
+        plan.unlinked.filter((u) => toCreate[u.id]).map((u) => u.id),
+      );
+    });
+  }
+
+  async function deliver(source: IssueSource, declared: IssueProvider, changes: PushChange[], create: string[]) {
       const result = await runPush(
         declared,
         issueWriter(source),
@@ -221,8 +234,8 @@
           });
           write({ ...doc, tasks, source: { ...doc.source, links: { ...doc.source.links, [taskId]: link } } });
         },
-        $state.snapshot(changes) as PushChange[],
-        plan.unlinked.filter((u) => toCreate[u.id]).map((u) => u.id),
+        changes,
+        create,
         descriptions,
       );
       messages = [
@@ -230,8 +243,79 @@
         t('issues.sent', { updated: result.updated, created: result.created, comments: result.comments }),
         ...result.errors.map((e) => `${e.taskId}: ${errorText(e.error)}`),
       ];
+  }
+
+  // Envío automático: se activa por tablero y en este equipo, no en el archivo, para que un tablero
+  // ajeno no pueda encenderlo solo
+  const AUTO_DELAY = 3000;
+  const autoKey = untrack(() => `synapse:board-autopush:${path}`);
+  function savedAuto(): boolean {
+    try {
+      return localStorage.getItem(autoKey) === '1';
+    } catch {
+      return false;
+    }
+  }
+  let auto = $state(savedAuto());
+  /** Las tareas editadas aquí que aún no se han enviado solas. */
+  const dirty = new Set<string>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let held = $state<string[]>([]);
+
+  function toggleAuto() {
+    auto = !auto;
+    try {
+      localStorage.setItem(autoKey, auto ? '1' : '0');
+    } catch {
+      /* sin acceso a localStorage */
+    }
+    if (!auto) {
+      clearTimeout(timer);
+      dirty.clear();
+      held = [];
+    }
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => void autoPush(), AUTO_DELAY);
+  }
+
+  /** El usuario cambió estas tareas: las vinculadas se envían al dejar de editar. */
+  export function edited(ids: string[]) {
+    if (!auto || readOnly || !ids.length) return;
+    for (const id of ids) dirty.add(id);
+    schedule();
+  }
+
+  async function autoPush() {
+    // Con otra sincronización o una revisión abierta se espera
+    if (busy || review || editing) return schedule();
+    const ids = [...dirty].filter((id) => read().source?.links?.[id]);
+    dirty.clear();
+    if (!auto || readOnly || !ids.length) return;
+    await sync(async (source, declared) => {
+      const { items, editable } = await fetchIssues(source, '', ids.map((id) => read().source!.links![id].id));
+      const local: Record<string, string> = {};
+      if (readTask) {
+        await Promise.all(ids.map(async (id) => (local[id] = (await readTask(id)).task.description)));
+      }
+      const doc = read();
+      if (doc.source?.scope !== source.scope) return;
+      descriptions = local;
+      const plan = buildPushPlan(doc, declared, items, { descriptions, editable });
+      const { send, held: waiting } = autoChanges(plan, ids);
+      held = [...held.filter((id) => !ids.includes(id)), ...waiting];
+      const notes = plan.unsupported.filter((u) => ids.includes(u.taskId)).map(unsupportedText);
+      const unmapped = plan.unmapped.filter((id) => ids.includes(id));
+      if (unmapped.length) notes.push(t('issues.unmapped', { tasks: unmapped.join(', ') }));
+      messages = notes;
+      if (send.length) await deliver(source, declared, send, []);
     });
   }
+
+  // Lo que quede sin enviar al cerrar el tablero sigue pendiente para «Enviar»
+  onDestroy(() => clearTimeout(timer));
 
   const taskTitle = (id: string) => read().tasks.find((task) => task.id === id)?.title ?? id;
 </script>
@@ -244,16 +328,26 @@
   <button type="button" class="issues-push" disabled={busy || readOnly || !!editing} title={readOnly ? t('board.readOnly') : t('issues.pushHint', { provider: provider?.name ?? '' })} onclick={preparePush}>
     <CloudUpload size={14} /> {t('issues.push')}
   </button>
+  <label class="issues-auto" title={t('issues.autoHint', { provider: provider?.name ?? '' })}>
+    <input type="checkbox" checked={auto} disabled={readOnly || !read().source} onchange={toggleAuto} />
+    {t('issues.auto')}
+  </label>
   <button type="button" class="issues-settings" disabled={busy || readOnly || !!editing} title={readOnly ? t('board.readOnly') : t('issues.settings', { provider: provider?.name ?? '' })} aria-label={t('issues.settings', { provider: provider?.name ?? '' })} onclick={openSettings}>
     <Settings2 size={14} />
   </button>
 </div>
 
-{#if busy || messages.length}
+{#if busy || messages.length || held.length}
   <div class="issues-status" role="status">
     <div>
       {#if busy}<p>{t('issues.syncing')}</p>{/if}
       {#each messages as message, i (i)}<p>{message}</p>{/each}
+      {#if held.length}
+        <p>{t('issues.autoHeld', { provider: provider?.name ?? '', tasks: held.map(taskTitle).join(', ') })}</p>
+        <button type="button" class="issues-review-held" disabled={busy || readOnly} onclick={() => { held = []; void preparePush(); }}>
+          {t('issues.autoReview')}
+        </button>
+      {/if}
       {#if !busy && pullConflicts?.length}
         <button type="button" class="issues-resolve-conflicts" onclick={() => (resolvingConflicts = true)}>
           {t('issues.resolveConflicts')}
@@ -261,7 +355,7 @@
       {/if}
     </div>
     {#if !busy}
-      <button type="button" title={t('common.close')} aria-label={t('common.close')} onclick={() => { messages = []; pullConflicts = null; }}><X size={13} /></button>
+      <button type="button" title={t('common.close')} aria-label={t('common.close')} onclick={() => { messages = []; pullConflicts = null; held = []; }}><X size={13} /></button>
     {/if}
   </div>
 {/if}
@@ -400,6 +494,14 @@
     align-items: center;
     gap: 6px;
     font-size: 12px;
+  }
+
+  .issues-auto {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-muted);
+    cursor: pointer;
   }
 
   .issues-name {

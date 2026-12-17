@@ -97,6 +97,10 @@ pub struct TaskFile {
     pub activated_at: Option<String>,
     pub resolved_at: Option<String>,
     pub closed_at: Option<String>,
+    /// La fecha de inicio que se puso sola porque no había ninguna.
+    pub auto_start: Option<String>,
+    /// Dirección del avatar del asignado en el proveedor.
+    pub assignee_avatar: Option<String>,
     pub start: String,
     /// Días.
     pub duration: u32,
@@ -146,6 +150,8 @@ impl Default for TaskFile {
             activated_at: None,
             resolved_at: None,
             closed_at: None,
+            auto_start: None,
+            assignee_avatar: None,
             start: String::new(),
             duration: 1,
             depends_on: "-".into(),
@@ -318,6 +324,8 @@ pub fn parse(content: &str) -> Result<TaskFile, BoardError> {
                 "activated_at" => task.activated_at = text(),
                 "resolved_at" => task.resolved_at = text(),
                 "closed_at" => task.closed_at = text(),
+                "auto_start" => task.auto_start = text(),
+                "assignee_avatar" => task.assignee_avatar = text(),
                 "start" => task.start = value.to_string(),
                 "duration" => task.duration = number('d').unwrap_or(1).max(1),
                 "depends" => task.depends_on = text().unwrap_or_else(|| "-".into()),
@@ -409,6 +417,8 @@ pub fn serialize(task: &TaskFile) -> String {
         ("activated_at", &task.activated_at),
         ("resolved_at", &task.resolved_at),
         ("closed_at", &task.closed_at),
+        ("auto_start", &task.auto_start),
+        ("assignee_avatar", &task.assignee_avatar),
     ] {
         if let Some(value) = value {
             add(key, value);
@@ -545,6 +555,8 @@ mod tests {
             state_changed_at: Some("2026-01-02T03:04:05".into()),
             activated_at: Some("2026-01-01T12:00:00".into()),
             resolved_at: Some("2026-01-10T15:30:00".into()),
+            auto_start: Some("2026-01-02".into()),
+            assignee_avatar: Some("https://dev.azure.com/o/_apis/a".into()),
             closed_at: Some("2026-01-11T16:00:00".into()),
             start: "2026-01-02".into(),
             duration: 3,

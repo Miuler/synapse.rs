@@ -44,6 +44,8 @@ interface TaskData {
   activatedAt: string | null;
   resolvedAt: string | null;
   closedAt: string | null;
+  autoStart: string | null;
+  assigneeAvatar: string | null;
   start: string;
   duration: number;
   dependsOn: string;
@@ -121,6 +123,8 @@ const OPTIONAL = [
   'activatedAt',
   'resolvedAt',
   'closedAt',
+  'autoStart',
+  'assigneeAvatar',
 ] as const;
 const REQUIRED = ['title', 'status', 'start', 'duration', 'dependsOn', 'progress'] as const;
 
@@ -157,6 +161,7 @@ export function folderDocument({ board, tasks }: BoardSnapshot): BoardDocument {
     columns,
     columnWidths: board.columnWidths,
     fields: board.fields,
+    extraFrontmatter: board.extraFrontmatter || undefined,
     tasks: list,
     source: board.source ? { ...board.source, connection: board.source.connection ?? '', links } : undefined,
   };
@@ -174,6 +179,7 @@ export function boardFile(previous: BoardFile, doc: BoardDocument): BoardFile {
     defaultView: doc.defaultView,
     columns: doc.columns,
     columnWidths: doc.columnWidths ?? {},
+    extraFrontmatter: doc.extraFrontmatter ?? '',
     source,
     order: doc.tasks.map((task) => task.id),
   };
@@ -230,6 +236,8 @@ const emptyTask = (): TaskFile => ({
   activatedAt: null,
   resolvedAt: null,
   closedAt: null,
+  autoStart: null,
+  assigneeAvatar: null,
   start: '',
   duration: 1,
   dependsOn: '-',

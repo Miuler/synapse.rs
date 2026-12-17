@@ -37,6 +37,11 @@ pub trait IssueProvider: Send + Sync {
         today: &'a str,
     ) -> ProviderFuture<'a, String>;
 
+    /// El avatar de `url` como `data:`; `None` si el proveedor no los entrega.
+    fn avatar<'a>(&'a self, _scope: &'a str, _url: &'a str) -> ProviderFuture<'a, Option<String>> {
+        Box::pin(async { Ok(None) })
+    }
+
     /// Ids que devuelve la consulta.
     fn search<'a>(&'a self, scope: &'a str, query: &'a str) -> ProviderFuture<'a, Vec<String>>;
 

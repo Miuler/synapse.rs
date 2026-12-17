@@ -128,6 +128,7 @@ export function columnOf(doc: BoardDocument, provider: IssueProvider, state: Iss
 const REMOTE_OPTIONAL = [
   'type',
   'assignee',
+  'assigneeAvatar',
   'key',
   'url',
   'tags',
@@ -158,6 +159,7 @@ function remoteFields(item: Issue): Partial<BoardTask> {
   const fields: Partial<BoardTask> = {
     type: item.type || undefined,
     assignee: item.assignee?.name,
+    assigneeAvatar: item.extra?.assignee_avatar,
     key: item.key,
     url: item.url ?? undefined,
     tags: item.labels?.length ? item.labels : undefined,
@@ -243,6 +245,12 @@ export function applyPull(
     for (const key of REMOTE_OPTIONAL) {
       if (remote[key] === undefined) delete next[key];
     }
+    // Con fecha propia en el proveedor se usa esa; sin ella, se anota que la de aquí es de relleno
+    if (!item.start_date) next.autoStart = task.autoStart ?? task.start;
+    else if (task.autoStart !== undefined) {
+      if (task.start === task.autoStart) next.start = item.start_date;
+      delete next.autoStart;
+    }
     const base: IssueLink = { ...link };
     let conflict = false;
 
@@ -256,6 +264,7 @@ export function applyPull(
       }
       if (task[field] === undefined) delete next[field];
       else next[field] = task[field];
+      if (field === 'assignee') delete next.assigneeAvatar;
       if (remote !== link[field]) conflict = true;
     }
 
@@ -311,6 +320,7 @@ export function applyPull(
       title,
       status,
       start: item.start_date || today,
+      ...(!item.start_date && { autoStart: today }),
       duration: 1,
       dependsOn: '-',
       progress: 0,
@@ -458,6 +468,22 @@ export function buildPushPlan(
     if (hasChanges(change)) plan.changes.push(change);
   }
   return plan;
+}
+
+/**
+ * Lo que de un plan puede enviarse solo, de las tareas `ids`. Lo que pisaría algo del proveedor (un
+ * conflicto, o formato que se puede perder en la descripción o en un comentario editado) queda en `held`:
+ * no se envía nada de esa tarea hasta que se revise.
+ */
+export function autoChanges(plan: PushPlan, ids: string[]): { send: PushChange[]; held: string[] } {
+  const send: PushChange[] = [];
+  const held: string[] = [];
+  for (const change of plan.changes) {
+    if (!ids.includes(change.taskId)) continue;
+    if (change.conflict || change.description?.lossy || change.edits?.length) held.push(change.taskId);
+    else send.push(change);
+  }
+  return { send, held };
 }
 
 /** Los campos de una tarea existente que se pueden escribir. */

@@ -263,6 +263,7 @@ export const en = {
     },
   },
   board: {
+    urgency: { settings: 'Urgency colors', legend: 'Started tasks get redder the longer they go without progress: no state change and no comment from their assignee.', from: 'Starts after (days)', to: 'Full red after (days)', purple: 'Overdue, or without a start or due date.', noStart: 'No start', stuck: 'No progress {days} d', overdue: 'Overdue {days} d', soon: 'Due in {days} d', today: 'Due today', none: 'No end' },
     newMenu: 'New board (.board.md)',
     newKind: 'Task board (Kanban, Gantt)',
     defaultName: 'Board',
@@ -302,7 +303,7 @@ export const en = {
     parent: 'Parent',
     children: 'Children',
     daysInState: '{days}d in current state',
-    quickFilters: {
+    quickFilters: { undated: 'Missing dates',
       unassigned: 'Unassigned',
       overdue: 'Overdue',
       recent: 'Recent',
@@ -466,6 +467,10 @@ export const en = {
     createHeading: 'Create as new issues ({type})',
     createComments: 'With {count} comments',
     confirm: 'Send ({count})',
+    auto: 'Send on save',
+    autoHint: 'Sends your edits of linked tasks to {provider}; on conflicts it asks first',
+    autoHeld: 'Not sent, because it would overwrite changes or formatting in {provider}: {tasks}.',
+    autoReview: 'Review',
     sent: 'Sent: {updated} updated, {created} created, {comments} comments.',
     outside: 'Outside the filter',
     outsideCount: 'Outside the filter: {tasks}.',

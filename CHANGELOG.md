@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Links to a heading of the same note (`[text](#my-heading)`, GitHub-style anchors) now go to that heading.
 - Markdown Live mode: lines below tables, callouts, diagrams and images no longer get out of sync with the cursor and line numbers.
 - Renaming a file from its title no longer closes its tab.
 - Markdown frontmatter: it is now folded by default and can be folded and unfolded from the gutter, in both Source and Live mode (Live mode used to hide it completely).

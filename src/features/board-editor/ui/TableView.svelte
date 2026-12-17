@@ -2,6 +2,8 @@
   import { flushSync, untrack } from 'svelte';
   import { MessageSquare, Trash2, Plus, ArrowUp, ArrowDown } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
+  import { typeIcon } from '../model/type-icon';
+  import { DEFAULT_AGING, urgencyOf, urgencyTags, urgencyTitle, type Aging } from '../model/urgency';
   import { sortTasks, type BoardColumn, type BoardTask, type TaskSort, type TaskSortKey } from '../model/board.svelte';
 
   interface Props {
@@ -11,6 +13,10 @@
     readOnly?: boolean;
     /** Ids de las tareas fuera del filtro. */
     outside: Set<string>;
+    /** El tablero guarda fechas de vencimiento. */
+    withDue?: boolean;
+    /** Los días desde los que se tiñe una tarea. */
+    aging?: Aging;
     /** Datos del proveedor que se ven: `key`, `type`, `assignee`. */
     fields: string[];
     sort: TaskSort | null;
@@ -21,7 +27,7 @@
     onSelectComments: (id: string) => void;
   }
 
-  let { tasks, columns, readOnly = false, outside, fields, sort, onSort, onUpdateTask, onDeleteTask, onAddTask, onSelectComments }: Props = $props();
+  let { tasks, columns, readOnly = false, withDue = false, aging = DEFAULT_AGING, outside, fields, sort, onSort, onUpdateTask, onDeleteTask, onAddTask, onSelectComments }: Props = $props();
 
   type TableColumn = { key: TaskSortKey | 'tags'; label: string; class?: string; sortable?: boolean };
   let headers = $derived<TableColumn[]>([
@@ -105,7 +111,12 @@
     <tbody>
       {#each shown as task (task.id)}
         <!-- Los campos editables conservan su doble clic (seleccionar texto) -->
+        {@const urgency = urgencyOf(task, withDue, aging)}
         <tr
+          class:aging={urgency?.age}
+          class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
+          style:--age={urgency?.age ? `${Math.round(urgency.age * 30)}%` : null}
+          title={urgencyTitle(urgency)}
           ondblclick={(e) =>
             !(e.target as HTMLElement).closest('input, select, button, a') && onSelectComments(task.id)}
         >
@@ -125,10 +136,12 @@
               {/if}
             {/if}
             {#if outside.has(task.id)}<small class="outside-badge">{t('issues.outside')}</small>{/if}
+            {#each urgencyTags(urgency) as tag (tag.label)}<span class="urgency-tag {tag.kind}">{tag.label}</span>{/each}
           </td>
           {#if fields.includes('type')}<td class="cell-type">{task.type ?? ''}</td>{/if}
           {#if fields.includes('priority')}<td class="col-num cell-meta">{task.priority ? `P${task.priority}` : ''}</td>{/if}
           <td>
+            {#if typeIcon(task.type)}<span class="type-icon" aria-hidden="true">{typeIcon(task.type)}</span>{/if}
             <input
               disabled={readOnly}
               type="text"
@@ -299,6 +312,33 @@
     color: var(--text-secondary);
   }
 
+  .urgency-tag {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .urgency-tag.overdue {
+    background: #7e22ce;
+  }
+
+  .urgency-tag.soon {
+    background: #b45309;
+  }
+
+  .urgency-tag.undated {
+    background: transparent;
+    border: 1px solid #a855f7;
+    color: #7e22ce;
+  }
+
+  .urgency-tag.stuck {
+    background: #b91c1c;
+  }
+
   .outside-badge {
     display: block;
     color: var(--warning, #d97706);
@@ -330,6 +370,27 @@
     position: sticky;
     top: 0;
     z-index: 1;
+  }
+
+  /* Cuanto más antigua y abierta, más roja; vencida o sin vencimiento, borde morado */
+  tr.aging {
+    background: color-mix(in srgb, #ef4444 var(--age), var(--bg-primary));
+  }
+
+  tr.due-alert td:first-child {
+    box-shadow: inset 4px 0 0 #a855f7;
+  }
+
+  .type-icon {
+    margin-right: 4px;
+  }
+
+  td:has(> .type-icon) {
+    white-space: nowrap;
+  }
+
+  td:has(> .type-icon) input {
+    width: calc(100% - 24px);
   }
 
   .col-id {

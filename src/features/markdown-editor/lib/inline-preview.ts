@@ -11,6 +11,8 @@ export interface Range {
   to: number;
   /** Separador (`---`, `***`): en su lugar se dibuja una línea. */
   rule?: boolean;
+  /** Línea de una cita: no oculta nada, la marca para dibujarle la barra. */
+  quote?: boolean;
 }
 
 const INLINE_MARKS: Record<string, string> = {
@@ -34,6 +36,27 @@ export function hiddenMarks(state: EditorState, visible: readonly Range[]): Rang
         if (node.name === 'HorizontalRule') {
           const line = state.doc.lineAt(node.from);
           if (!touches(line.from, line.to)) hidden.push({ from: node.from, to: node.to, rule: true });
+          return;
+        }
+        if (node.name === 'Blockquote') {
+          // Los callouts (`> [!tipo]`) tienen su propia extensión; las anidadas ya van en la de fuera
+          if (node.parent?.name === 'Blockquote' || /^\s*>\s*\[!/.test(state.doc.lineAt(node.from).text)) return;
+          const last = state.doc.lineAt(node.to).number;
+          for (let n = state.doc.lineAt(node.from).number; n <= last; n++) {
+            const at = state.doc.line(n).from;
+            hidden.push({ from: at, to: at, quote: true });
+          }
+          return;
+        }
+        if (node.name === 'QuoteMark') {
+          let quote = node.parent;
+          let outer = null;
+          for (; quote; quote = quote.parent) if (quote.name === 'Blockquote') outer = quote;
+          if (!outer || /^\s*>\s*\[!/.test(state.doc.lineAt(outer.from).text)) return;
+          // El cursor en cualquier línea de la cita muestra su original
+          if (touches(state.doc.lineAt(outer.from).from, state.doc.lineAt(outer.to).to)) return;
+          const space = state.doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0;
+          hidden.push({ from: node.from, to: node.to + space });
           return;
         }
         const mark = INLINE_MARKS[node.name];
@@ -80,6 +103,10 @@ class RuleWidget extends WidgetType {
 }
 
 const theme = EditorView.baseTheme({
+  '.cm-line.cm-md-quote': {
+    borderLeft: '3px solid var(--border-primary, #d0d7de)',
+    paddingLeft: '12px',
+  },
   '.cm-md-rule': {
     display: 'inline-block',
     width: '100%',
@@ -90,7 +117,11 @@ const theme = EditorView.baseTheme({
 
 function build(view: EditorView): DecorationSet {
   return Decoration.set(
-    hiddenMarks(view.state, view.visibleRanges).map((r) => Decoration.replace(r.rule ? { widget: new RuleWidget() } : {}).range(r.from, r.to)),
+    hiddenMarks(view.state, view.visibleRanges).map((r) =>
+      r.quote
+        ? Decoration.line({ class: 'cm-md-quote' }).range(r.from)
+        : Decoration.replace(r.rule ? { widget: new RuleWidget() } : {}).range(r.from, r.to),
+    ),
     true,
   );
 }

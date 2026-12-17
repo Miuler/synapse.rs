@@ -252,17 +252,19 @@ it('la opción de numeración en el TOC alterna la numeración en el índice y e
       document.querySelector('.tab-pane:not(.hidden) .markdown-body')?.classList.contains('heading-numbered') ?? false,
     ) as Promise<boolean>;
 
-  expect(await outlineNumbers()).toEqual([]);
-  expect(await isReadingNumbered()).toBe(false);
-
-  await s.browser.$('.heading-outline [aria-label^="Estilo de títulos:"]').click();
-  expect(await outlineNumbers()).toEqual(['1.', '1.1.', '1.1.1.', '2.', '2.1.']);
+  // La numeración viene activa
+  const numbers = ['1.', '1.1.', '1.1.1.', '2.', '2.1.'];
+  expect(await outlineNumbers()).toEqual(numbers);
   expect(await isReadingNumbered()).toBe(true);
 
   // Desactivar deja todo limpio
   await s.browser.$('.heading-outline [aria-label^="Estilo de títulos:"]').click();
   expect(await outlineNumbers()).toEqual([]);
   expect(await isReadingNumbered()).toBe(false);
+
+  await s.browser.$('.heading-outline [aria-label^="Estilo de títulos:"]').click();
+  expect(await outlineNumbers()).toEqual(numbers);
+  expect(await isReadingNumbered()).toBe(true);
 
   await s.browser.keys(['Escape']);
   await s.browser.waitUntil(async () => !(await s.browser.$('.heading-outline').isExisting()), { timeout: 5_000 });

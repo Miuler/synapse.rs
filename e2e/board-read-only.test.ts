@@ -80,7 +80,7 @@ it('el detalle se ve pero no se cambia', async () => {
   await s.browser.$(`${pane} .card[data-task="t1"] .card-title`).doubleClick();
   await s.browser.$('.task-dialog .comment-item').waitForExist({ timeout: 10_000 });
   expect(await count('.task-dialog .task-columns :is(input, select, textarea):not(:disabled)')).toBe(0);
-  expect([await count('.task-dialog .pencil'), await count('.task-dialog .comment-form')]).toEqual([0, 0]);
+  expect([await count('.task-dialog .pencil:not(.copy-block)'), await count('.task-dialog .comment-form')]).toEqual([0, 0]);
   await s.browser.$('.task-dialog .resizable-dialog-close').click();
   await s.browser.$('.task-dialog').waitForExist({ reverse: true, timeout: 5_000 });
 }, 60_000);

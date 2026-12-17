@@ -33,6 +33,9 @@
   import GanttView from './GanttView.svelte';
   import TaskDialog from './TaskDialog.svelte';
   import IssueSync from './IssueSync.svelte';
+  import { readFilters, writeFilters, type BoardFilters } from '../model/filters';
+  import AgingSettings from './AgingSettings.svelte';
+  import { isUndated, readAging, writeAging } from '../model/urgency';
 
   interface Props {
     content: string;
@@ -115,10 +118,18 @@
   let activeView = $state<BoardViewMode | 'raw' | null>(null);
   let currentView = $derived(activeView ?? doc.defaultView);
   // El orden de la tabla es solo para mirar: dura lo que la pestaña
+  let aging = $derived(readAging(doc.extraFrontmatter));
   let tableSort = $state<TaskSort | null>(null);
-  type QuickFilter = 'unassigned' | 'overdue' | 'recent';
-  let quickFilter = $state<QuickFilter | null>(null);
-  let assigneeFilter = $state('');
+  // Lo elegido aquí manda sobre lo guardado: en modo lectura se filtra sin escribir
+  let chosenFilters = $state<BoardFilters | null>(null);
+  let filters = $derived(chosenFilters ?? readFilters(doc.extraFrontmatter));
+  let quickFilter = $derived(filters.quick);
+  let assigneeFilter = $derived(filters.assignee);
+
+  function setFilters(patch: Partial<BoardFilters>) {
+    chosenFilters = { ...filters, ...patch };
+    write({ ...doc, extraFrontmatter: writeFilters(doc.extraFrontmatter, chosenFilters) });
+  }
   let resolvedMe = $state<string | null>(null);
   let checkedSourceKey = '';
   $effect(() => {
@@ -155,6 +166,7 @@
         }
       }
       if (!quickFilter) return true;
+      if (quickFilter === 'undated') return isUndated(task);
       if (quickFilter === 'unassigned') return !task.assignee?.trim();
       if (quickFilter === 'overdue') return Boolean(task.dueDate && task.status !== 'done' && task.dueDate < today);
       const iso = doc.source?.links?.[task.id]?.updated ?? task.stateChangedAt ?? task.createdAt;
@@ -162,6 +174,8 @@
       return !Number.isNaN(ms) && ms >= weekAgo;
     });
   });
+  // La cuenta va a la vista: es lo que hay que completar
+  let undated = $derived(folder ? doc.tasks.filter(isUndated).length : 0);
   let selectedTaskId = $state<string | null>(null);
   // Una nota puede pedir abrir el tablero en una de sus tareas
   let taskRequests = $state(0);
@@ -182,6 +196,8 @@
   }
 
   function updateTask(id: string, patch: Partial<BoardTask>) {
+    // El avatar era del asignado anterior
+    if ('assignee' in patch) patch = { ...patch, assigneeAvatar: undefined };
     const tasks = doc.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t));
     const task = doc.tasks.find((t) => t.id === id);
     const link = doc.source?.links?.[id];
@@ -203,12 +219,13 @@
   async function editFile(id: string, change: (file: TaskFile) => TaskFile) {
     assertEditable();
     await store!.edit(id, change);
+    issues?.edited([id]);
   }
 
   /** Guarda un comentario o una entrada del histórico con otro texto. */
   async function saveEntry(id: string, entry: EntryRef, text: string) {
     assertEditable();
-    if (folder) return store?.edit(id, (file) => editEntry(file, entry, text));
+    if (folder) return editFile(id, (file) => editEntry(file, entry, text));
     // En la tabla cada comentario es una línea
     const line = text.replace(/\s*\n\s*/g, ' ');
     const task = doc.tasks.find((t) => t.id === id);
@@ -231,8 +248,20 @@
 
   /** Un cambio hecho a mano: en modo lectura no hay ninguno. */
   function write(next: BoardDocument) {
-    if (!readOnly) save(next);
+    if (readOnly) return;
+    // Las que cambian son objetos nuevos: esas son las que se pueden enviar solas
+    const before = new Set(doc.tasks);
+    const changed = next.tasks.filter((task) => !before.has(task)).map((task) => task.id);
+    // Cambiar de columna es avanzar: desde ahora se cuentan sus días
+    const status = new Map(doc.tasks.map((task) => [task.id, task.status]));
+    const now = new Date().toISOString().slice(0, 19);
+    const tasks = next.tasks.map((task) =>
+      status.has(task.id) && status.get(task.id) !== task.status ? { ...task, stateChangedAt: now } : task,
+    );
+    save({ ...next, tasks });
+    issues?.edited(changed);
   }
+  let issues = $state<ReturnType<typeof IssueSync>>();
 
   /** Lo que se guarda también si se pasó a lectura: lo de una sincronización ya empezada. */
   function save(next: BoardDocument) {
@@ -373,19 +402,33 @@
             type="button"
             class="quick-filter"
             class:active={quickFilter === key}
-            onclick={() => (quickFilter = quickFilter === key ? null : key)}
+            onclick={() => setFilters({ quick: quickFilter === key ? null : key })}
           >
             {t(`board.quickFilters.${key}`)}
           </button>
         {/each}
+        {#if folder}
+          <button
+            type="button"
+            class="quick-filter"
+            class:active={quickFilter === 'undated'}
+            onclick={() => setFilters({ quick: quickFilter === 'undated' ? null : 'undated' })}
+          >
+            {t('board.quickFilters.undated')} ({undated})
+          </button>
+        {/if}
         <select
           class="quick-filter-select"
           class:active={assigneeFilter !== ''}
           aria-label={t('board.assignee')}
-          bind:value={assigneeFilter}
+          value={assigneeFilter}
+          onchange={(e) => setFilters({ assignee: e.currentTarget.value })}
         >
           <option value="">{t('board.assignee')}</option>
           <option value="@me">{t('board.quickFilters.me')}</option>
+          {#if assigneeFilter && assigneeFilter !== '@me' && !assignees.includes(assigneeFilter)}
+            <option value={assigneeFilter}>{assigneeFilter}</option>
+          {/if}
           {#each assignees as person (person)}
             <option value={person}>{person}</option>
           {/each}
@@ -394,7 +437,13 @@
     {/if}
 
     {#if readOnly}<span class="board-readonly">{t('board.readOnly')}</span>{/if}
-    <IssueSync read={() => doc} write={save} {isNew} {readOnly} readTask={folder && store ? (id) => store!.readTask(id) : undefined} />
+    <AgingSettings
+      {aging}
+      withDue={folder}
+      {readOnly}
+      onChange={(next) => write({ ...doc, extraFrontmatter: writeAging(doc.extraFrontmatter, next) })}
+    />
+    <IssueSync bind:this={issues} {path} read={() => doc} write={save} {isNew} {readOnly} readTask={folder && store ? (id) => store!.readTask(id) : undefined} />
   </header>
 
   {#if !folder && path && beforeConvert}
@@ -417,6 +466,8 @@
     <div class="board-main">
       {#if currentView === 'table'}
         <TableView
+          withDue={folder}
+          {aging}
           {readOnly}
           tasks={visibleTasks}
           fields={tableFields}
@@ -431,6 +482,9 @@
         />
       {:else if currentView === 'kanban'}
         <KanbanView
+          source={doc.source}
+          withDue={folder}
+          {aging}
           {readOnly}
           tasks={visibleTasks}
           fields={cardFields}

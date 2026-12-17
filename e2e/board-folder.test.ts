@@ -105,8 +105,11 @@ it('el detalle muestra descripción e histórico, y un comentario va al archivo 
   await s.browser.$(`${pane} .card[data-task="ado-1"] .card-title`).doubleClick();
   await s.browser.$('.task-dialog .description').waitForExist({ timeout: 10_000 });
   expect(await s.browser.$('.task-dialog .description').getText()).toBe('Texto largo\nen dos líneas');
+  // El histórico y los comentarios van en pestañas
+  await s.browser.$('.task-dialog .activity-tab:nth-child(2)').click();
   expect(await s.browser.$('.task-dialog .history').getText()).toContain('Estado: New → To Do');
   expect(await s.browser.$('.task-dialog .detail-assignee input').getValue()).toBe('Ana');
+  await s.browser.$('.task-dialog .activity-tab:nth-child(1)').click();
   await s.browser.$('.task-dialog .comment-form input').click();
   await s.browser.keys('hola');
   await s.browser.keys(['Enter']);
@@ -130,9 +133,9 @@ const set = (selector: string, value: string) =>
 const write = (selector: string, value: string) =>
   s.browser.execute(
     (selector, value) => {
-      const field = document.querySelector(`.task-dialog ${selector}`) as HTMLTextAreaElement;
-      field.value = value;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+      const content = document.querySelector(`.task-dialog ${selector}`) as any;
+      const view = content.cmView?.view ?? content.cmTile?.view;
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
     },
     selector,
     value,
@@ -174,8 +177,8 @@ it('desde la tabla y el Gantt se abre el mismo detalle, y todo lo editado va a l
 
   // La descripción: lo escrito no se pierde al cerrar sin guardar
   await s.browser.$('.task-dialog button[aria-label="Editar la descripción"]').click();
-  await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
-  await write('.editor textarea', 'Nueva descripción\n\ncon dos párrafos');
+  await s.browser.$('.task-dialog .editor .cm-content').waitForExist({ timeout: 5_000 });
+  await write('.editor .cm-content', 'Nueva descripción\n\ncon dos párrafos');
   await s.browser.$('.task-dialog .resizable-dialog-close').click();
   await s.browser.$('.confirm-dialog-btn.cancel').waitForExist({ timeout: 5_000 });
   await s.browser.$('.confirm-dialog-btn.cancel').click();
@@ -186,8 +189,8 @@ it('desde la tabla y el Gantt se abre el mismo detalle, y todo lo editado va a l
 
   // Un comentario propio se cambia sin más
   await s.browser.$('.task-dialog .comment-item button[aria-label="Editar el comentario"]').click();
-  await s.browser.$('.task-dialog .editor textarea').waitForExist({ timeout: 5_000 });
-  await write('.editor textarea', 'hola de nuevo');
+  await s.browser.$('.task-dialog .editor .cm-content').waitForExist({ timeout: 5_000 });
+  await write('.editor .cm-content', 'hola de nuevo');
   await s.browser.$('.task-dialog .editor-save').click();
   await until(() => / comment\n  hola de nuevo\n/.test(task()), 'no se guardó el comentario');
   await gone('.task-dialog .editor');
@@ -195,6 +198,7 @@ it('desde la tabla y el Gantt se abre el mismo detalle, y todo lo editado va a l
   // El histórico avisa antes; cancelar no abre nada
   const history = '.task-dialog .history button[aria-label="Editar la entrada del histórico"]';
   const before = task();
+  await s.browser.$('.task-dialog .activity-tab:nth-child(2)').click();
   await s.browser.$(history).click();
   await s.browser.$('.confirm-dialog').waitForExist({ timeout: 5_000 });
   await shot('carpeta-aviso-historico');
@@ -206,8 +210,8 @@ it('desde la tabla y el Gantt se abre el mismo detalle, y todo lo editado va a l
   await s.browser.$(history).click();
   await s.browser.$('.confirm-dialog-btn.confirm').waitForExist({ timeout: 5_000 });
   await s.browser.$('.confirm-dialog-btn.confirm').click();
-  await s.browser.$('.task-dialog .history .editor textarea').waitForExist({ timeout: 5_000 });
-  await write('.editor textarea', 'Estado: corregido');
+  await s.browser.$('.task-dialog .history .editor .cm-content').waitForExist({ timeout: 5_000 });
+  await write('.editor .cm-content', 'Estado: corregido');
   await s.browser.$('.task-dialog .editor-save').click();
   await until(() => /history · Luis · id:rev-1 · edited\n  Estado: corregido\n/.test(task()), 'no se marcó la entrada');
   await until(async () => (await s.browser.$('.task-dialog .history .edited').isExisting()), 'no se ve la marca');

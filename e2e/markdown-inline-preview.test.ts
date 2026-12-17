@@ -28,8 +28,7 @@ it('muestra el formato sin las marcas', async () => {
   await s.browser.waitUntil(async () => (await text()).includes('Una fuerte y fuera palabra'), { timeout: 5_000 });
   expect(await text()).not.toContain('##');
   await s.browser.$('.cm-md-rule').waitForExist({ timeout: 5_000 });
-  // Con la numeración activa, el título la muestra
-  await s.browser.execute(() => (document.querySelector('[aria-label*="Estilo de títulos"], [aria-label*="Heading style"]') as HTMLElement).click());
+  // La numeración viene activa y el título la muestra
   await s.browser.waitUntil(async () => (await text()).includes('1. Titulo'), { timeout: 5_000 });
   // Con el cursor sobre la negrita aparece su original, y solo el suyo
   await s.browser.execute(() => {
