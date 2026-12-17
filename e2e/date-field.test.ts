@@ -24,3 +24,17 @@ it('elegir un día en el calendario lo guarda', async () => {
   await s.browser.$('.date-popup [data-bits-day][data-value="2026-11-10"]').click();
   await s.browser.waitUntil(async () => readFileSync(join(s.vault, 'Equipo.board/t1.md'), 'utf8').includes('start: 2026-11-10'), { timeout: 10_000 });
 }, 60_000);
+
+it('el calendario queda por encima del detalle de la tarea', async () => {
+  await s.browser.$('.table-view .col-actions .icon-btn:not(.danger)').click();
+  // El segundo campo es «Inicio», con fecha: el calendario abre en su mes
+  await s.browser.$('.resizable-dialog .date-field button').waitForClickable({ timeout: 5_000 });
+  await s.browser.$$('.resizable-dialog .date-field button')[1].click();
+  const day = s.browser.$('.date-popup [data-bits-day][data-value="2026-11-12"]');
+  await day.waitForExist({ timeout: 5_000 });
+  if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/calendario-dialogo.png`);
+  // WebDriver rechaza el clic si otro elemento tapa el día
+  await day.click();
+  await s.browser.waitUntil(async () => /2026-11-12/.test(readFileSync(join(s.vault, 'Equipo.board/t1.md'), 'utf8')), { timeout: 10_000 });
+  expect(await s.browser.$('.resizable-dialog').isExisting()).toBe(true);
+}, 60_000);

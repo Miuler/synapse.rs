@@ -125,7 +125,8 @@
   }
 
   :global(.date-popup) {
-    z-index: 1000;
+    /* Por encima de los diálogos (10001–10002): el calendario se abre también desde ellos */
+    z-index: 10003;
     padding: 8px;
     border: 1px solid var(--border-primary);
     border-radius: 8px;

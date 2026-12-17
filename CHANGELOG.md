@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Gantt: bars reach the due date; dragging one moves start and due date together, saves once on release and no longer shifts the time axis.
 - Task dates: the calendar no longer uses the system widget, which looked dark and unreadable with light themes; it follows the app theme.
+- Task dates: in the task details, the calendar is no longer hidden behind the dialog.
 - Board table: the task title no longer gets squeezed out of view, and rows no longer show through the column headers.
 
 ### Added
