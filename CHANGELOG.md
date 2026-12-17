@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Folder index: “+ New…” opens the same menu as an empty tab, with icons and extensions.
+- Pressing Enter after ```` ```board ```` creates the minimal block and lists the boards.
+- Autocomplete inside `board` blocks: keys, views, board names, filters and the values found in the board.
+- Boards linked to Azure DevOps: start and due dates can be edited in the task, “Push” sends them and “Pull” brings them.
+- File explorer: a board’s task folder is no longer listed separately; expand the `.board.md` file to see its contents.
 - Task dialog: the linked task number opens the issue in the provider.
 - Boards remember the chosen quick filter and assignee in their frontmatter (`filters`); in read mode they apply without writing.
 - Boards: cards and table rows show 🪲 before the title of issues and 📋 before tasks (the title itself is not changed).
@@ -37,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `[[...]]` to a board task: autocomplete searches by number or title (`[[#…`) and keeps the board in the link; links written without the board show the title too, also in Live mode.
+- `[[...]]` autocomplete: accepting a note no longer duplicates the closing `]]`.
 - Azure DevOps “Push”: when a process rule rejects the new state (for example, an Issue going from “To Do” straight to “Done”), the task now goes through an in-progress state the server accepts, such as “Resolving”, and then to the requested one. Both changes show in the Azure DevOps history.
 - Links to a heading of the same note (`[text](#my-heading)`, GitHub-style anchors) now go to that heading.
 - Markdown Live mode: lines below tables, callouts, diagrams and images no longer get out of sync with the cursor and line numbers.

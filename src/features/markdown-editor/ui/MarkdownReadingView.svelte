@@ -1867,7 +1867,6 @@
     display: flex;
     margin: 0 0 12px;
   }
-  .markdown-body :global(.folder-index-actions select),
   .markdown-body :global(.folder-index-actions button) {
     padding: 3px 10px;
     border: 1px solid var(--border-primary);
@@ -1878,7 +1877,11 @@
     font-size: 13px;
     cursor: pointer;
   }
-  .markdown-body :global(.folder-index-actions select:hover),
+  .markdown-body :global(.folder-index-new) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
   .markdown-body :global(.folder-index-actions button:hover) {
     border-color: var(--accent);
   }

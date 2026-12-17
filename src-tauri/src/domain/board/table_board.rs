@@ -79,6 +79,8 @@ fn source(
                         other => read(&key, other)?,
                     };
                     let sync = TaskSync {
+                        start: None,
+                        due_date: None,
                         id,
                         rev: None,
                         title: link.title,

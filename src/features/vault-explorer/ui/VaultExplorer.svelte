@@ -16,6 +16,7 @@
   import { buildGitTree, buildDeletedTree, childrenAt, mergeDeleted, collectFolderPaths, foldersWithUnstaged, folderGitStatuses, sortSiblings, type GitTreeNode } from '../lib/git-tree';
   import { createCanonicalExcalidrawContent } from '@shared/obsidian-api';
   import { boardFolder } from '@shared/lib/board-protection';
+  import { nestBoardFolders } from '../lib/board-folders';
   import { t } from '@shared/lib/i18n';
   import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, EyeOff, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut } from 'lucide-svelte';
   import VaultDeleteDialog, { type ItemToDelete } from './VaultDeleteDialog.svelte';
@@ -142,6 +143,8 @@
     children: VaultTreeNode[];
     /** Borrado en disco pero aún en Git: se muestra tachado. */
     deleted?: boolean;
+    /** En un tablero, su carpeta de tareas: no se lista aparte, se despliega desde él. */
+    taskFolder?: VaultTreeNode;
   }
 
   // Estado de carpetas expandidas (por defecto TODAS colapsadas)
@@ -396,7 +399,7 @@
   // Helper para obtener los hijos en el render considerando el filtro
   function getDisplayChildren(node: VaultTreeNode): VaultTreeNode[] {
     const children = !isGitRepo || !filterOnlyModifiedGitFiles ? getChildren(node) : node.children;
-    return hideFolderIndex(children);
+    return nestBoardFolders(hideFolderIndex(children));
   }
 
   /** Con «clic en carpeta abre su índice», el index.md no se lista dentro: la carpeta ya lo abre
@@ -407,7 +410,7 @@
   }
 
   // Árbol activo: usa el cargado perezosamente desde Rust si está disponible, o el fallback, y aplica el filtro si está activo
-  let displayTreeNodes = $derived.by(() => {
+  let rootNodesShown = $derived.by(() => {
     // Con el backend conectado, el árbol sale de la carga perezosa: armar el árbol completo de la
     // lista plana mientras llega la raíz costaba un pintado de miles de nodos que se tiraba enseguida.
     const lazyRoot = folderChildren[''];
@@ -423,6 +426,7 @@
     }
     return gitTree;
   });
+  let displayTreeNodes = $derived(nestBoardFolders(rootNodesShown));
 
   // Expandir carpetas padres automáticamente SOLO cuando cambia la pestaña activa
   let prevAutoExpandedTab = $state<string | null>(null);
@@ -561,7 +565,8 @@
     const visit = (nodes: VaultTreeNode[], depth: number) => {
       for (const node of nodes) {
         rows.push({ node, depth });
-        if (node.isFolder && expandedFolders[node.relativePath]) visit(getDisplayChildren(node), depth + 1);
+        const folder = node.isFolder ? node : node.taskFolder;
+        if (folder && expandedFolders[folder.relativePath]) visit(getDisplayChildren(folder), depth + 1);
       }
     };
     visit(displayTreeNodes, 0);
@@ -615,8 +620,9 @@
     const visible: VaultTreeNode[] = [];
     for (const node of nodes) {
       visible.push(node);
-      if (node.isFolder && expandedFolders[node.relativePath]) {
-        visible.push(...getVisibleNodes(getDisplayChildren(node)));
+      const folder = node.isFolder ? node : node.taskFolder;
+      if (folder && expandedFolders[folder.relativePath]) {
+        visible.push(...getVisibleNodes(getDisplayChildren(folder)));
       }
     }
     return visible;
@@ -1033,12 +1039,13 @@
       if (lastFocusedPath) {
         const visible = getVisibleNodes(displayTreeNodes);
         const node = visible.find((n) => n.relativePath === lastFocusedPath);
-        if (node && node.isFolder) {
+        const folder = node?.isFolder ? node : node?.taskFolder;
+        if (folder) {
           e.preventDefault();
-          if (!expandedFolders[node.relativePath]) {
-            toggleFolder(node.relativePath);
+          if (!expandedFolders[folder.relativePath]) {
+            toggleFolder(folder.relativePath);
           } else {
-            const children = getChildren(node);
+            const children = getChildren(folder);
             if (children.length > 0) {
               const firstChild = children[0];
               selectedPaths = [firstChild.relativePath];
@@ -1053,15 +1060,16 @@
       if (lastFocusedPath) {
         const visible = getVisibleNodes(displayTreeNodes);
         const node = visible.find((n) => n.relativePath === lastFocusedPath);
-        if (node && node.isFolder && expandedFolders[node.relativePath]) {
+        const folder = node?.isFolder ? node : node?.taskFolder;
+        if (folder && expandedFolders[folder.relativePath]) {
           e.preventDefault();
-          expandedFolders[node.relativePath] = false;
+          expandedFolders[folder.relativePath] = false;
           persistExpandedFolders();
         } else if (node) {
           const slashIdx = node.relativePath.lastIndexOf('/');
           if (slashIdx !== -1) {
             const parentRelPath = node.relativePath.slice(0, slashIdx);
-            const parentNode = visible.find((n) => n.relativePath === parentRelPath);
+            const parentNode = visible.find((n) => n.relativePath === parentRelPath || n.taskFolder?.relativePath === parentRelPath);
             if (parentNode) {
               e.preventDefault();
               selectedPaths = [parentNode.relativePath];
@@ -3213,10 +3221,29 @@
       class:git-untracked={fileGitStatus?.worktree === '?'}
       class:git-deleted={node.deleted}
       class:git-stashed={fileGitStatus?.is_stashed && !fileGitStatus?.index && !fileGitStatus?.worktree}
-      style="padding-left: {26 + depth * 14}px;"
+      aria-expanded={node.taskFolder ? !!expandedFolders[node.taskFolder.relativePath] : undefined}
+      style="padding-left: {(node.taskFolder ? 12 : 26) + depth * 14}px;"
       onclick={(e) => handleFileClick(e, node)}
       oncontextmenu={(e) => handleItemContextMenu(e, node)}
     >
+      {#if node.taskFolder}
+        {@const folder = node.taskFolder}
+        <!-- Como en una carpeta: la flecha despliega sus tareas; el nombre abre el tablero -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <span
+          class="chevron-toggle board-toggle"
+          onclick={(e) => {
+            e.stopPropagation();
+            void toggleFolder(folder.relativePath, folder.deleted);
+          }}
+        >
+          {#if expandedFolders[folder.relativePath]}
+            <ChevronDown class="chevron-icon" size={12} />
+          {:else}
+            <ChevronRight class="chevron-icon" size={12} />
+          {/if}
+        </span>
+      {/if}
       <FileIcon
         path={node.relativePath}
         name={node.name}

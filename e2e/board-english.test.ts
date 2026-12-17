@@ -164,7 +164,7 @@ it('el motivo que escribe Rust sale en inglés', async () => {
 
 it('el rechazo del explorador a tocar un archivo del tablero sale en inglés', async () => {
   const task = '.file-tree-item[data-path="items.board/t1.md"]';
-  await s.browser.$('.file-tree-item[data-path="items.board"]').click();
+  await s.browser.$('.file-tree-item[data-path="items.board.md"] .board-toggle').click();
   await s.browser.$(task).waitForExist({ timeout: 10_000 });
   await s.browser.$(task).click({ button: 'right' });
   await s.browser.$('.context-menu-item').waitForExist({ timeout: 5_000 });

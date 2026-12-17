@@ -141,7 +141,8 @@
   let dateDetails = $derived(
     (
       [
-        ['dueDate', task.dueDate],
+        // En los tableros de carpeta se edita arriba
+        ['dueDate', folder ? undefined : task.dueDate],
         ['createdAt', formatDateTime(task.createdAt)],
         ['updatedAt', formatDateTime(link?.updated)],
         ['stateChangedAt', formatDateTime(task.stateChangedAt)],
@@ -732,6 +733,18 @@
         {#if task.changedBy}
           <dt>{t('board.changedBy')}</dt>
           <dd class="detail-remote">{task.changedBy}</dd>
+        {/if}
+        {#if folder}
+          <dt>{t('board.dueDate')}</dt>
+          <dd class="detail-due">
+            <input
+              type="date"
+              aria-label={t('board.dueDate')}
+              disabled={readOnly}
+              value={task.dueDate ?? ''}
+              onchange={(e) => onUpdate({ dueDate: e.currentTarget.value || undefined })}
+            />
+          </dd>
         {/if}
         <dt>{t('board.detail.start')}</dt>
         <dd class="detail-start">

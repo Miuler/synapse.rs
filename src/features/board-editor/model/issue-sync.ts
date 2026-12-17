@@ -27,6 +27,9 @@ export interface IssueLink {
   type?: string;
   /** Como `type`, para el asignado; vacío, no tenía. */
   assignee?: string;
+  /** Como `type`, para las fechas de inicio y de vencimiento. */
+  start?: string;
+  dueDate?: string;
 }
 
 export type Criterion = 'type' | 'state' | 'assignee' | 'iteration' | 'area' | 'tag';
@@ -246,23 +249,23 @@ export function applyPull(
       if (remote[key] === undefined) delete next[key];
     }
     // Con fecha propia en el proveedor se usa esa; sin ella, se anota que la de aquí es de relleno
-    if (!item.start_date) next.autoStart = task.autoStart ?? task.start;
-    else if (task.autoStart !== undefined) {
-      if (task.start === task.autoStart) next.start = item.start_date;
-      delete next.autoStart;
-    }
+    if (item.start_date) delete next.autoStart;
+    else if (link.start === undefined) next.autoStart = task.autoStart ?? task.start;
     const base: IssueLink = { ...link };
     let conflict = false;
 
     // Lo cambiado aquí, que tiene su valor anterior en el vínculo, no se pisa
-    for (const field of ['type', 'assignee'] as const) {
+    // La fecha de inicio del proveedor manda; sin ella, se queda la de aquí
+    if (item.start_date) next.start = item.start_date;
+    for (const field of ['type', 'assignee', 'dueDate', 'start'] as const) {
       if (link[field] === undefined) continue;
-      const [local, remote] = [task[field] ?? '', next[field] ?? ''];
+      const [local, remote] = [task[field] ?? '', (field === 'start' ? item.start_date : next[field]) ?? ''];
       if (local === remote || local === link[field]) {
         delete base[field];
         continue;
       }
-      if (task[field] === undefined) delete next[field];
+      if (field === 'start') next.start = task.start;
+      else if (task[field] === undefined) delete next[field];
       else next[field] = task[field];
       if (field === 'assignee') delete next.assigneeAvatar;
       if (remote !== link[field]) conflict = true;
@@ -343,6 +346,9 @@ export interface PushChange {
   type?: string;
   /** Vacío, quitar la asignación. */
   assignee?: string;
+  startDate?: string;
+  /** Vacío, quitar la fecha. */
+  dueDate?: string;
   /** `lossy`: al reescribirla se pierde formato del proveedor, así que solo se envía si se marca. */
   description?: { text: string; lossy: boolean };
   /** Comentarios del proveedor editados aquí; solo se envían si se marca. */
@@ -370,7 +376,7 @@ export interface PushPlan {
 
 /** Si un cambio lleva algo que enviar. */
 export const hasChanges = (c: PushChange) =>
-  [c.title, c.state, c.type, c.assignee, c.description].some((v) => v !== undefined) ||
+  [c.title, c.state, c.type, c.assignee, c.startDate, c.dueDate, c.description].some((v) => v !== undefined) ||
   c.comments.length > 0 ||
   !!c.edits?.length;
 
@@ -446,6 +452,14 @@ export function buildPushPlan(
         change.conflict ||= remote !== link.assignee;
       }
     }
+    for (const [field, previous, remote, local] of [
+      ['startDate', link.start, item.start_date ?? '', task.start],
+      ['dueDate', link.dueDate, item.due_date ?? '', task.dueDate ?? ''],
+    ] as const) {
+      if (previous === undefined || local === previous || local === remote || !can(field)) continue;
+      change[field] = local;
+      change.conflict ||= remote !== previous;
+    }
     const description = descriptions[task.id];
     if (link.description !== undefined && description !== undefined) {
       const [local, remote] = [fingerprint(description), fingerprint(item.description ?? '')];
@@ -492,6 +506,8 @@ export interface IssueFields {
   state?: string;
   type?: string;
   assignee?: string;
+  start_date?: string;
+  due_date?: string;
   /** Markdown. */
   description?: string;
 }
@@ -553,6 +569,8 @@ export async function runPush(
           state: change.state,
           type: change.type,
           assignee: change.assignee,
+          start_date: change.startDate,
+          due_date: change.dueDate,
           description: change.description?.text,
         }).filter(([, value]) => value !== undefined),
       );
@@ -566,6 +584,8 @@ export async function runPush(
         // Ya coinciden: no queda nada pendiente de ellos
         if (change.type !== undefined) delete link.type;
         if (change.assignee !== undefined) delete link.assignee;
+        if (change.startDate !== undefined) delete link.start;
+        if (change.dueDate !== undefined) delete link.dueDate;
         // Aquí queda como la guardó el proveedor: si no, parecería cambiada otra vez
         let kept: { text: string; over: string } | undefined;
         if (change.description) {

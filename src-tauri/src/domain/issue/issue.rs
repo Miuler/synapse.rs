@@ -144,6 +144,9 @@ pub struct IssueChanges {
     pub issue_type: Option<String>,
     /// Nombre o id de la persona; vacío, quitar la asignación.
     pub assignee: Option<String>,
+    /// `AAAA-MM-DD`; vacío, quitar la fecha.
+    pub start_date: Option<String>,
+    pub due_date: Option<String>,
     /// Markdown.
     pub description: Option<String>,
 }

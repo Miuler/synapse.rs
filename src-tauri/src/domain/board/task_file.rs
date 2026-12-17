@@ -47,6 +47,12 @@ pub struct TaskSync {
     /// Como `type`, para el asignado; vacío, no tenía.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assignee: Option<String>,
+    /// Como `type`, para la fecha de inicio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<String>,
+    /// Como `type`, para la de vencimiento.
+    #[serde(default, rename = "dueDate", skip_serializing_if = "Option::is_none")]
+    pub due_date: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -563,6 +569,8 @@ mod tests {
             depends_on: "t1".into(),
             progress: 40,
             sync: Some(TaskSync {
+                start: None,
+                due_date: None,
                 id: "123".into(),
                 rev: Some("4".into()),
                 title: "Con \"comillas\", {llaves} y\nsalto".into(),

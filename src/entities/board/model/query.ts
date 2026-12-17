@@ -7,7 +7,7 @@ export const FILTERS = ['state', 'type', 'assignee', 'key'] as const;
 export const GROUPS = ['state', 'type', 'assignee'] as const;
 export const FIELDS = ['key', 'title', 'state', 'type', 'assignee', 'progress', 'start', 'duration', 'updated'] as const;
 export const CATEGORIES = ['todo', 'doing', 'done', 'cancelled'] as const;
-const KEYS = ['board', 'view', 'filter', 'group_by', 'sort', 'limit', 'fields'] as const;
+export const KEYS = ['board', 'view', 'filter', 'group_by', 'sort', 'limit', 'fields'] as const;
 
 export type ReferenceView = (typeof VIEWS)[number];
 export type ReferenceField = (typeof FIELDS)[number];

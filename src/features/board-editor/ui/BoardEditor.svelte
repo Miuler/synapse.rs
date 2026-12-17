@@ -202,11 +202,14 @@
     const task = doc.tasks.find((t) => t.id === id);
     const link = doc.source?.links?.[id];
     // Al cambiar el tipo o el asignado de una vinculada se anota el anterior: traer no lo pisará
-    const edited = (['type', 'assignee'] as const).filter(
+    const edited = (['type', 'assignee', 'start', 'dueDate'] as const).filter(
       (field) => field in patch && link && link[field] === undefined && (task?.[field] ?? '') !== (patch[field] ?? ''),
     );
     if (!folder || !task || !link || edited.length === 0) return commit(tasks);
-    const base = Object.fromEntries(edited.map((field) => [field, task[field] ?? '']));
+    // Una fecha de inicio de relleno no es un valor anterior: el proveedor no tiene ninguna
+    const previous = (field: (typeof edited)[number]) =>
+      field === 'start' && task.start === task.autoStart ? '' : (task[field] ?? '');
+    const base = Object.fromEntries(edited.map((field) => [field, previous(field)]));
     write({ ...doc, tasks, source: { ...doc.source!, links: { ...doc.source!.links, [id]: { ...link, ...base } } } });
   }
 

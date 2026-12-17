@@ -249,7 +249,9 @@ async function renderTask(anchor: HTMLElement, loadBoard: Loader) {
   // Un texto propio (`[[…|así]]`) se respeta; `#` o `compact` muestran solo clave y estado
   const compact = written.trim() === '#' || written.trim().toLowerCase() === 'compact';
   const plain = taskReference(written);
-  const own = !compact && (!plain || plain.task.toLowerCase() !== reference.task.toLowerCase());
+  // Tampoco es texto propio el enlace escrito sin tablero (`[[ado-1]]`)
+  const named = plain?.task ?? written.trim().replace(/\.md$/i, '');
+  const own = !compact && named.toLowerCase() !== reference.task.toLowerCase();
   const parts = own
     ? [written]
     : compact

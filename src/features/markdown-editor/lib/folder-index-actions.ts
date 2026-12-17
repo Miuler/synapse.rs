@@ -6,6 +6,7 @@ import { FolderIcon } from '@shared/ui/icons';
 import { t } from '@shared/lib/i18n';
 import { FileIcon } from '@entities/file-type';
 import { parseGitStatusInfo, GitStatusBadge } from '@entities/git';
+import NewFileMenu from '../ui/NewFileMenu.svelte';
 import type { GitFileStatusKind } from '@shared/repositories';
 
 export type NewFileKind = 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'excalidraw' | 'obsidian-excalidraw' | 'board';
@@ -72,26 +73,21 @@ export function decorateFolderIndex(
   container.querySelectorAll('.folder-index-actions').forEach((e) => e.remove());
   const emit = (detail: FolderIndexAction) => window.dispatchEvent(new CustomEvent(FOLDER_INDEX_EVENT, { detail }));
 
-  const newSelect = () => {
-    const sel = document.createElement('select');
-    sel.className = 'folder-index-new';
-    sel.title = t('folderIndex.newFileTitle');
-    const first = document.createElement('option');
-    first.value = '';
-    first.textContent = t('folderIndex.newFilePlaceholder');
-    sel.appendChild(first);
-    for (const { kind, label } of NEW_FILE_KINDS) {
-      const o = document.createElement('option');
-      o.value = kind;
-      o.textContent = label;
-      sel.appendChild(o);
-    }
-    sel.addEventListener('change', () => {
-      const kind = sel.value as NewFileKind;
-      sel.value = '';
-      if (kind) emit({ folder, action: 'new-file', kind });
-    });
-    return sel;
+  const newMenu = () => {
+    const host = document.createElement('span');
+    mounted.push(
+      mount(NewFileMenu, {
+        target: host,
+        props: {
+          label: t('folderIndex.newFilePlaceholder'),
+          title: t('folderIndex.newFileTitle'),
+          triggerClass: 'folder-index-new',
+          plusIcon: false,
+          onSelect: (kind: NewFileKind) => emit({ folder, action: 'new-file', kind }),
+        },
+      }),
+    );
+    return host;
   };
   const folderButton = () => {
     const b = document.createElement('button');
@@ -114,9 +110,9 @@ export function decorateFolderIndex(
   const carpetas = find('Carpetas');
   const archivos = find('Archivos') ?? find('Conceptos');
   if (carpetas) carpetas.appendChild(wrap(folderButton()));
-  if (archivos) archivos.appendChild(wrap(newSelect()));
+  if (archivos) archivos.appendChild(wrap(newMenu()));
   const missing: HTMLElement[] = [];
-  if (!archivos) missing.push(newSelect());
+  if (!archivos) missing.push(newMenu());
   if (!carpetas) missing.push(folderButton());
   if (missing.length) {
     const bar = wrap(...missing);

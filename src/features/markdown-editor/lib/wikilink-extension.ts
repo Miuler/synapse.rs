@@ -81,11 +81,16 @@ class WikilinkWidget extends WidgetType {
     span.appendChild(anchor);
 
     // Un enlace a la tarea de un tablero muestra su referencia, título y estado
-    if (taskReference(this.token.target)) {
+    const paintTask = (path: string) => {
+      if (watched.has(span) || !taskReference(path)) return;
       anchor.classList.add('internal-link');
-      anchor.dataset.internalPath = this.token.target;
+      anchor.dataset.internalPath = path;
       watched.set(span, mountBoardReferences(span, this.basePath ?? null, vaultApi, () => view.requestMeasure()));
-    }
+    };
+    // `[[ado-1]]` no nombra el tablero: se sabe al resolverlo
+    const known = this.resolvedPath || resolvedLinkCache.get(cacheKey);
+    paintTask(this.token.target);
+    if (known && this.token.displayText === this.token.target) paintTask(known);
 
     // Precargar en caché si aún no está
     if (!resolvedLinkCache.has(cacheKey)) {
@@ -93,6 +98,7 @@ class WikilinkWidget extends WidgetType {
         if (resolved) {
           resolvedLinkCache.set(cacheKey, resolved);
           anchor.title = resolved;
+          if (this.token.displayText === this.token.target) paintTask(resolved);
         }
       });
     }

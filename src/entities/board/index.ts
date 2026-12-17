@@ -24,3 +24,4 @@ export {
 } from './model/query';
 export { mountBoardReferences, type BoardVault } from './ui/mount';
 export { onBoardTaskRequest, requestBoardTask, setBoardRefresher, takeBoardTask } from './model/actions';
+export { referencedBoards } from './api/board.api';

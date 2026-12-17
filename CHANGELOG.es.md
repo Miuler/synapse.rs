@@ -11,6 +11,11 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Índice de carpeta: «+ Nuevo…» abre el mismo menú que una pestaña en blanco, con iconos y extensiones.
+- Enter tras ```` ```board ```` crea el bloque mínimo y ofrece los tableros.
+- Autocompletado dentro de los bloques `board`: claves, vistas, tableros, filtros y los valores que hay en el tablero.
+- Tableros vinculados a Azure DevOps: las fechas de inicio y de vencimiento se editan en la tarea, «Enviar» las manda y «Traer» las trae.
+- Explorador: la carpeta de tareas de un tablero ya no se lista aparte; se despliega desde el archivo `.board.md`.
 - Diálogo de tarea: el número de la tarea vinculada abre el issue en el proveedor.
 - Los tableros recuerdan el filtro rápido y la persona elegida en su frontmatter (`filters`); en modo lectura se aplican sin escribir.
 - Tableros: las tarjetas y las filas muestran 🪲 delante del título de las issues y 📋 delante de las tareas (el título no cambia).
@@ -37,6 +42,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- `[[...]]` a una tarea: se autocompleta buscando por número o título (`[[#…`) y el enlace conserva el tablero; los escritos sin tablero también muestran el título, incluso en modo En vivo.
+- Autocompletado de `[[...]]`: al aceptar una nota ya no se duplican los `]]` del cierre.
 - «Enviar» a Azure DevOps: cuando una regla del proceso rechaza el estado nuevo (por ejemplo, una Issue que pasa de «To Do» directamente a «Done»), la tarea pasa antes por un estado en curso que el servidor acepte, como «Resolving», y después al pedido. Los dos cambios quedan en el historial de Azure DevOps.
 - Los enlaces a un título de la misma nota (`[texto](#mi-título)`, anclas al estilo de GitHub) ya llevan a ese título.
 - Modo En vivo de Markdown: las líneas bajo tablas, callouts, diagramas e imágenes ya no se desincronizan del cursor ni de la numeración.

@@ -851,6 +851,14 @@ fn work_item_id(id: &str) -> Result<u64, IssueError> {
         .map_err(|_| IssueError::new(Kind::NotFound, id))
 }
 
+/// A mediodía UTC: con la medianoche, otra zona horaria la movería de día.
+fn set_date(field: &str, date: &str) -> Value {
+    if date.is_empty() {
+        return set_field(field, "");
+    }
+    set_field(field, &format!("{date}T12:00:00Z"))
+}
+
 fn set_field(field: &str, value: &str) -> Value {
     json!({"op": "add", "path": format!("/fields/{field}"), "value": value})
 }
@@ -940,6 +948,29 @@ impl AzureDevOpsClient {
             IssueError::new(Kind::Rule, format!("{new_type}: type declares no states"))
         })?;
         Ok(set_field("System.State", &state.name))
+    }
+
+    /// El campo de vencimiento que usa el work item: el que ya tenga; si ninguno, el de su tipo.
+    async fn due_field(&self, project: &Project, id: u64) -> Result<&'static str, IssueError> {
+        const TARGET: &str = "Microsoft.VSTS.Scheduling.TargetDate";
+        const DUE: &str = "Microsoft.VSTS.Scheduling.DueDate";
+        let url = format!("{}/_apis/wit/workitemsbatch?{API}", project.collection);
+        let body = json!({
+            "ids": [id],
+            "fields": ["System.WorkItemType", TARGET, DUE],
+            "errorPolicy": "Omit",
+        });
+        let response = self
+            .send(Method::POST, &url, Some(("application/json", body)))
+            .await?;
+        let fields = &response["value"][0]["fields"];
+        Ok(if fields[TARGET].is_string() {
+            TARGET
+        } else if fields[DUE].is_string() || fields["System.WorkItemType"] == "Task" {
+            DUE
+        } else {
+            TARGET
+        })
     }
 
     async fn patch(&self, url: &str, operations: &[Value]) -> Result<Value, IssueError> {
@@ -1195,7 +1226,9 @@ impl IssueProvider for AzureDevOpsClient {
     }
 
     fn editable(&self, scope: &str) -> Vec<String> {
-        let mut fields = vec!["title", "state", "assignee", "description", "comment"];
+        let mut fields = vec![
+            "title", "state", "assignee", "startDate", "dueDate", "description", "comment",
+        ];
         // La referencia solo muestra el cambio de tipo en el servicio en la nube
         if Url::parse(scope.trim()).is_ok_and(|url| is_cloud(&url)) {
             fields.push("type");
@@ -1387,6 +1420,13 @@ impl IssueProvider for AzureDevOpsClient {
             // La referencia cambia el tipo junto con un estado que el tipo nuevo admita
             if let (Some(new_type), None) = (&changes.issue_type, &changes.state) {
                 patch.push(self.state_for_type(&project, id, new_type).await?);
+            }
+            if let Some(date) = &changes.start_date {
+                patch.push(set_date("Microsoft.VSTS.Scheduling.StartDate", date));
+            }
+            if let Some(date) = &changes.due_date {
+                let field = self.due_field(&project, id).await?;
+                patch.push(set_date(field, date));
             }
             if let Some(markdown) = &changes.description {
                 patch.push(self.description_patch(&project, id, markdown).await?);
@@ -1913,6 +1953,27 @@ mod tests {
             "https://dev.azure.com/Org/_apis/../../otra/_apis/x",
         ] {
             assert!(!within(base, url), "{url}");
+        }
+    }
+
+    #[tokio::test]
+    async fn envia_las_fechas_en_el_campo_que_use_la_tarea() {
+        let (origin, requests) = serve_json(vec![
+            r#"{"value":[{"fields":{"System.WorkItemType":"Task"}}]}"#,
+            r#"{"id":5,"rev":3,"fields":{}}"#,
+        ]);
+        let changes = IssueChanges {
+            start_date: Some("2026-12-01".into()),
+            due_date: Some("2026-12-09".into()),
+            ..Default::default()
+        };
+        client(Some(&origin))
+            .update(&format!("{origin}/org/Proyecto"), "5", Some("2"), &changes)
+            .await
+            .unwrap();
+        let requests = requests.join().unwrap();
+        for part in ["Scheduling.StartDate", "2026-12-01T12:00:00Z", "Scheduling.DueDate", "2026-12-09T12:00:00Z"] {
+            assert!(requests[1].contains(part), "{part}");
         }
     }
 

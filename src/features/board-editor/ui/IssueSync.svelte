@@ -392,6 +392,8 @@
                   {#if change.state !== undefined}<small>{t('issues.stateChange', { from: change.item.state.name, to: change.state })}</small>{/if}
                   {#if change.type !== undefined}<small>{t('issues.typeChange', { from: change.item.type, to: change.type })}</small>{/if}
                   {#if change.assignee !== undefined}<small>{t('issues.assigneeChange', { from: change.item.assignee?.name || '—', to: change.assignee || '—' })}</small>{/if}
+                  {#if change.startDate !== undefined}<small>{t('issues.startChange', { from: change.item.start_date || '—', to: change.startDate })}</small>{/if}
+                  {#if change.dueDate !== undefined}<small>{t('issues.dueChange', { from: change.item.due_date || '—', to: change.dueDate || '—' })}</small>{/if}
                   {#if change.description && !change.description.lossy}<small>{t('issues.descriptionChange', { text: change.description.text.slice(0, 200) })}</small>{/if}
                   {#each change.comments as comment (comment.timestamp)}<small>{t('issues.commentChange', { text: comment.text })}</small>{/each}
                   {#if change.conflict}<small class="warning">{t('issues.conflictChange', { provider: name })}</small>{/if}

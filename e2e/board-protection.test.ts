@@ -41,7 +41,9 @@ const shot = async (name: string) => {
 };
 
 it('un archivo de la carpeta se abre bloqueado y no se puede desbloquear', async () => {
-  await item('Equipo.board').click();
+  // La carpeta no se lista: se despliega desde el tablero
+  expect(await item('Equipo.board').isExisting()).toBe(false);
+  await s.browser.$('.file-tree-item[data-path="Equipo.board.md"] .board-toggle').click();
   await item('Equipo.board/t1.md').waitForExist({ timeout: 10_000 });
   await item('Equipo.board/t1.md').click();
   await s.browser.$('.tab-lock-badge').waitForExist({ timeout: 10_000 });

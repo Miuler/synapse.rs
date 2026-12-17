@@ -128,11 +128,14 @@ it('el índice de una carpeta tiene «+ Nuevo…» y «+ Carpeta» para crear de
   await s.browser.waitUntil(async () => (await active()) === 'proyecto/index.md', { timeout: 10_000 });
   await s.browser.$('.folder-index-new').waitForExist({ timeout: 10_000, timeoutMsg: 'no aparecen los botones del índice' });
   // Nueva nota dentro de la carpeta
-  await s.browser.execute(() => {
-    const sel = document.querySelector('.tab-pane:not(.hidden) .folder-index-new') as HTMLSelectElement;
-    sel.value = 'markdown';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  // El mismo menú que el de una pestaña en blanco
+  await s.browser.$('.tab-pane:not(.hidden) .folder-index-new').click();
+  await s.browser.$('.empty-new-item[data-kind="markdown"]').waitForExist({ timeout: 5_000 });
+  if (process.env.E2E_SHOTS) {
+    await s.browser.pause(300);
+    await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/indice-menu.png`);
+  }
+  await s.browser.$('.empty-new-item[data-kind="markdown"]').click();
   await s.browser.waitUntil(async () => /^proyecto\/Nuevo Archivo \d+\.md$/.test(await active()), {
     timeout: 10_000,
     timeoutMsg: 'no creó la nota dentro de la carpeta',

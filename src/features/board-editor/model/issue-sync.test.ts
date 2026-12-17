@@ -229,3 +229,26 @@ describe('autoChanges', () => {
     expect(held).toEqual(['choca', 'formato', 'comentario']);
   });
 });
+
+describe('fechas', () => {
+  const linked = (extra: Partial<BoardTask>, link: Partial<IssueLink>): BoardDocument => ({
+    ...parseBoardMarkdown(''),
+    columns: [{ id: 'todo', label: 'Por hacer', color: '' }],
+    tasks: [{ id: 'a', title: 'T', status: 'todo', start: '2026-03-01', duration: 1, dependsOn: '-', progress: 0, comments: [], ...extra }],
+    source: { provider: 'prueba', connection: '', scope: 's', links: { a: { id: '1', title: 'T', state: 'To Do', column: 'todo', ...link } } },
+  });
+
+  it('envía las cambiadas aquí', () => {
+    const doc = linked({ dueDate: '2026-03-09' }, { start: '', dueDate: '' });
+    const [change] = buildPushPlan(doc, provider, [item(1, 'T', 'To Do')]).changes;
+    expect(change).toMatchObject({ startDate: '2026-03-01', dueDate: '2026-03-09', conflict: false });
+  });
+
+  it('traer no pisa la pendiente y toma la del proveedor en las demás', () => {
+    const remote = { ...item(1, 'T', 'To Do'), start_date: '2026-02-02', due_date: '2026-02-20' };
+    const doc = linked({ dueDate: '2026-03-09' }, { dueDate: '' });
+    const pulled = applyPull(doc, provider, [remote], ['1'], '2026-03-01');
+    expect(pulled.doc.tasks[0]).toMatchObject({ start: '2026-02-02', dueDate: '2026-03-09' });
+    expect(pulled.conflicts).toEqual(['a']);
+  });
+});
