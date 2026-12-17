@@ -24,3 +24,11 @@ export function moveBar({ start, dueDate }: BoardTask, delta: number): Partial<B
   // La barra de una vencida antes de empezar es su vencimiento: el inicio no se toca
   return dueDate < start ? { dueDate: due } : { start: addDays(start, delta), dueDate: due };
 }
+
+/** Lo que cambia al alargar o acortar la barra `delta` días por su final; nunca queda en menos de uno. */
+export function resizeBar(task: BoardTask, delta: number): Partial<BoardTask> {
+  const bar = barOf(task);
+  const days = Math.max(1, bar.days + delta);
+  if (days === bar.days) return {};
+  return task.dueDate ? { dueDate: addDays(bar.start, days - 1) } : { duration: days };
+}

@@ -271,6 +271,7 @@ export const en = {
     noViews: 'The model has no views.',
   },
   board: {
+    gantt: { day: 'Days', week: 'Weeks', month: 'Months', today: 'Today', resize: 'Drag to change the duration' },
     search: 'Search tasks…',
     chooseColumns: 'Columns',
     reference: 'Reference',

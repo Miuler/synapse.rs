@@ -39,3 +39,22 @@ it('la barra ocupa hasta el vencimiento y al soltarla guarda las dos fechas', as
   await s.browser.waitUntil(async () => task().includes('start: 2026-03-04'), { timeout: 10_000 });
   expect(task()).toContain('due: 2026-03-08');
 }, 60_000);
+
+it('el borde derecho cambia el vencimiento, se amplía el periodo y el doble clic abre la tarea', async () => {
+  await s.browser.execute(() => {
+    const handle = document.querySelector('.resize-handle') as HTMLElement;
+    handle.setPointerCapture = () => {};
+    (document.querySelector('.gantt-bar') as HTMLElement).setPointerCapture = () => {};
+    for (const [type, x] of [['pointerdown', 500], ['pointermove', 572], ['pointerup', 572]] as const) {
+      handle.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX: x }));
+    }
+  });
+  await s.browser.waitUntil(async () => task().includes('due: 2026-03-10'), { timeout: 10_000 });
+  expect(task()).toContain('start: 2026-03-04');
+  if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/gantt-dias.png`);
+  await s.browser.$('.gantt-tools [data-zoom="month"]').click();
+  expect(await s.browser.execute(() => (document.querySelector('.gantt-bar') as HTMLElement).offsetWidth)).toBe(7 * 7);
+  if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/gantt-meses.png`);
+  await s.browser.$('.gantt-bar').doubleClick();
+  await s.browser.$('.task-dialog').waitForExist({ timeout: 10_000 });
+}, 60_000);

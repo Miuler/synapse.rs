@@ -565,6 +565,8 @@
       {:else}
         <GanttView
           {readOnly}
+          withDue={folder}
+          {aging}
           tasks={visibleTasks}
           onUpdateTask={updateTask}
           onSelectComments={(id) => (selectedTaskId = id)}

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Gantt: drag the right edge of a bar to change its duration or due date; today, weekends and months are marked, with day, week and month zoom and a “Today” button; bars are colored when overdue or stalled, and double-clicking one opens the task.
 - ArchiMate models (`.archimate`, from Archi): opening one draws its views with archimate-js, with a view picker, pan and zoom; the XML stays one click away.
 - Boards linked to an issue tracker: the source settings let you choose the tags and the sprint (including the current one) that new tasks are created with, with autocomplete from the board’s project. Sprint is available for Azure DevOps only.
 - Boards: a search box that looks in every field of the tasks (including comments and description), ignoring case and accents.

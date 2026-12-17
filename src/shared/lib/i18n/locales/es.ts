@@ -272,6 +272,7 @@ export const es: TranslationSchema = {
     noViews: 'El modelo no tiene vistas.',
   },
   board: {
+    gantt: { day: 'Días', week: 'Semanas', month: 'Meses', today: 'Hoy', resize: 'Arrastra para cambiar la duración' },
     search: 'Buscar en las tareas…',
     chooseColumns: 'Columnas',
     reference: 'Referencia',
