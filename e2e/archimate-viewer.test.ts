@@ -10,12 +10,13 @@ const model = `<?xml version="1.0" encoding="UTF-8"?>
   </folder>
   <folder name="Application" id="f2" type="application">
     <element xsi:type="archimate:ApplicationComponent" name="Pasarela" id="app"/>
-    <element xsi:type="archimate:DataObject" name="Pago" id="data"/>
+    <element xsi:type="archimate:DataObject" name="Pago" id="data"><property key="CODE" value="CUS-7"/></element>
   </folder>
   <folder name="Relations" id="f3" type="relations">
     <element xsi:type="archimate:ServingRelationship" id="r1" source="app" target="process"/>
     <element xsi:type="archimate:AccessRelationship" id="r2" source="app" target="data" accessType="1"/>
     <element xsi:type="archimate:AssignmentRelationship" id="r3" source="actor" target="process"/>
+    <element xsi:type="archimate:CompositionRelationship" id="r4" source="app" target="data"/>
   </folder>
   <folder name="Views" id="f4" type="diagrams">
     <element xsi:type="archimate:ArchimateDiagramModel" name="Principal" id="v1">
@@ -43,6 +44,14 @@ const model = `<?xml version="1.0" encoding="UTF-8"?>
         <bounds x="20" y="160" width="140" height="60"/>
         <content>Nota de prueba</content>
       </child>
+      <child xsi:type="archimate:DiagramObject" id="c5" archimateElement="app" fontColor="#ff0000">
+        <bounds x="20" y="300" width="260" height="90"/>
+        <sourceConnection xsi:type="archimate:Connection" id="k4" source="c5" target="c6" archimateRelationship="r4"/>
+        <child xsi:type="archimate:DiagramObject" id="c6" archimateElement="data">
+          <bounds x="10" y="30" width="140" height="45"/>
+          <feature name="labelExpression" value="\${property:CODE} - \${name}"/>
+        </child>
+      </child>
     </element>
   </folder>
 </archimate:model>`;
@@ -62,5 +71,18 @@ it('dibuja todas las figuras y relaciones de la vista', async () => {
   const ids = (await s.browser.execute(() =>
     [...document.querySelectorAll('.archimate-viewer .djs-element[data-element-id]')].map((e) => e.getAttribute('data-element-id')),
   )) as string[];
-  for (const id of ['c1', 'c2', 'c3', 'c4', 'g', 'n', 'k1', 'k2', 'k3']) expect(ids).toContain(id);
+  for (const id of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'g', 'n', 'k1', 'k2', 'k3']) expect(ids).toContain(`i-${id}`);
+  // Lo que el anidamiento ya dice no se dibuja además como línea
+  expect(ids).not.toContain('i-k4');
+  const text = (await s.browser.execute(() => document.querySelector('.archimate-viewer .djs-container')!.textContent)) as string;
+  expect(text).toContain('CUS-7 - Pago');
+  expect(text).toContain('Nota de prueba');
+  expect(text).toContain('Plataforma');
+}, 60_000);
+
+it('vuelve a dibujar al regresar del XML', async () => {
+  await s.browser.$('.archimate-viewer .source-toggle').click();
+  await s.browser.$('.archimate-viewer .cm-editor').waitForExist({ timeout: 10_000 });
+  await s.browser.$('.archimate-viewer .source-toggle').click();
+  await s.browser.$('.archimate-viewer .djs-element[data-element-id="i-c1"]').waitForExist({ timeout: 20_000 });
 }, 60_000);

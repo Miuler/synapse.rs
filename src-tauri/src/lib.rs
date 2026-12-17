@@ -5,7 +5,7 @@ pub mod version;
 
 use domain::vault::file_types::SupportedFileTypes;
 use infrastructure::entrypoint::tauri::commands::{
-    AppState, check_community_plugin_updates, check_vault_path_exists, clone_git_workspace,
+    AppState, archimate_to_exchange, check_community_plugin_updates, check_vault_path_exists, clone_git_workspace,
     copy_vault_items, is_drawio_image, import_external_items, copy_files_to_system_clipboard, read_system_clipboard_files, create_new_workspace, create_vault_folder, delete_vault_item,
     diff_git_revisions, diff_vault_files, docx_bytes, docx_diff, docx_image, fetch_community_plugins, fetch_plantuml_svg, render_dbml_svg, parse_dbml_schema, get_dbml_layout, save_dbml_layout,
     board_convert, board_read, board_task_delete, board_task_read, board_task_write, board_write,
@@ -88,6 +88,7 @@ pub fn run() {
     builder
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
+            archimate_to_exchange,
             check_for_update,
             get_log_config,
             save_log_config,

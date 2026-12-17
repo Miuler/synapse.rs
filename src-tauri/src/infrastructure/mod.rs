@@ -1,3 +1,4 @@
+pub mod archimate;
 pub mod config;
 pub mod docx;
 pub mod entrypoint;

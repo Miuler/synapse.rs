@@ -7,7 +7,7 @@
   import 'diagram-js/assets/diagram-js.css';
   import { t } from '@shared/lib/i18n';
   import { CodeEditor } from '@shared/ui/code-editor';
-  import { parseArchi, type ArchiView } from '../model/archi';
+  import { toExchange, type ExchangeModel } from '../api/archimate.api';
 
   interface Props {
     content: string;
@@ -24,30 +24,46 @@
   let error = $state('');
   let canvas = $state<HTMLDivElement>();
   let viewer: any = null;
+  /** El modelo que ya importó `viewer`; cambiar de vista no vuelve a importarlo. */
+  let imported: ExchangeModel | null = null;
+  let model = $state.raw<ExchangeModel | null>(null);
+  let invalid = $state('');
 
-  let model = $derived.by((): { views: ArchiView[]; error: string } => {
-    try {
-      return { views: parseArchi(content), error: '' };
-    } catch (cause) {
-      return { views: [], error: String(cause) };
-    }
+  // El backend traduce el `.archimate`; se repite solo cuando cambia el contenido
+  $effect(() => {
+    const xml = content;
+    let stale = false;
+    toExchange(xml)
+      .then((result) => !stale && ((model = result), (invalid = '')))
+      .catch((cause) => !stale && ((model = null), (invalid = String(cause))));
+    return () => (stale = true);
   });
-  let view = $derived(model.views.find((v) => v.id === chosen) ?? model.views.find((v) => v.nodes.length) ?? model.views[0]);
-  let folders = $derived([...new Set(model.views.map((v) => v.folder))]);
+
+  let views = $derived(model?.views ?? []);
+  let view = $derived(views.find((v) => v.id === chosen) ?? views.find((v) => v.nodes) ?? views[0]);
+  let folders = $derived([...new Set(views.map((v) => v.folder))]);
 
   // La librería se carga al abrir el primer modelo
   $effect(() => {
     const container = canvas;
     const shown = view;
-    if (!container || !shown || source || !isActive) return;
+    const current = model;
+    if (!container || !shown || !current || source || !isActive) return;
     let stale = false;
-    void Promise.all([import('archimate-js/lib/NavigatedViewer'), import('../model/render')])
-      .then(async ([{ default: Viewer }, { renderView, factories }]) => {
+    void import('archimate-js/lib/NavigatedViewer')
+      .then(async ({ default: Viewer }) => {
         if (stale) return;
-        viewer?.destroy();
-        viewer = new Viewer({ container, additionalModules: [factories] });
+        // Al volver del XML el lienzo es otro
+        if (!viewer || !container.firstChild || imported !== current) {
+          viewer?.destroy();
+          viewer = new Viewer({ container });
+          await viewer.importXML(current.xml, shown.id);
+          imported = current;
+        }
+        const drawn = viewer.getModel().views.diagrams.view.find((v: { identifier: string }) => v.identifier === shown.id);
+        await viewer.openView(drawn);
+        viewer.get('canvas').zoom('fit-viewport', 'auto');
         error = '';
-        await renderView(viewer, shown);
       })
       .catch((cause) => !stale && (error = String(cause)));
     return () => (stale = true);
@@ -57,11 +73,11 @@
 
 <div class="archimate-viewer">
   <header>
-    {#if !source && model.views.length}
+    {#if !source && views.length}
       <select aria-label={t('archimate.view')} value={view?.id} onchange={(e) => (chosen = e.currentTarget.value)}>
         {#each folders as folder (folder)}
           <optgroup label={folder}>
-            {#each model.views.filter((v) => v.folder === folder) as option (option.id)}
+            {#each views.filter((v) => v.folder === folder) as option (option.id)}
               <option value={option.id}>{option.name}</option>
             {/each}
           </optgroup>
@@ -79,8 +95,8 @@
   {#if source}
     <div class="body"><CodeEditor {content} {vimMode} {readOnly} {isActive} {onChange} /></div>
   {:else}
-    {#if model.error || error}<p class="problem" role="alert">{t('archimate.error', { detail: model.error || error })}</p>{/if}
-    {#if !model.error && !model.views.length}<p class="problem">{t('archimate.noViews')}</p>{/if}
+    {#if invalid || error}<p class="problem" role="alert">{t('archimate.error', { detail: invalid || error })}</p>{/if}
+    {#if model && !views.length}<p class="problem">{t('archimate.noViews')}</p>{/if}
     <!-- Los colores de ArchiMate se leen sobre fondo claro, con cualquier tema -->
     <div class="body canvas" bind:this={canvas}></div>
   {/if}

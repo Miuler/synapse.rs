@@ -1,4 +1,5 @@
 pub mod appearance;
+pub mod archimate;
 pub mod assets;
 pub mod docx;
 pub mod file_ops;
@@ -16,6 +17,7 @@ pub mod issues;
 pub mod workspace;
 
 pub use appearance::*;
+pub use archimate::*;
 pub use assets::*;
 pub use docx::*;
 pub use file_ops::*;
