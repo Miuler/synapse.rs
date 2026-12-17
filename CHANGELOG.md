@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Task dialog: the linked task number opens the issue in the provider.
+- Boards remember the chosen quick filter and assignee in their frontmatter (`filters`); in read mode they apply without writing.
+- Boards: cards and table rows show 🪲 before the title of issues and 📋 before tasks (the title itself is not changed).
+- Kanban cards show the assignee as an avatar next to the comments (initials when there is no picture). For Azure DevOps the picture is downloaded with the connection token, only from the same organization; run “Pull” once to get it.
+- Board cards and table rows: started tasks get redder the longer they go without progress (from 2 to 5 days since the last state change or assignee comment), show “Overdue”, “Due soon”, “No progress”, “No start” and “No end” tags (with a “Missing dates” quick filter and its count), and are marked in purple when overdue, without a due date or without a start date (folder boards). A toolbar control shows the legend and sets the days for each board, saved in its frontmatter (`aging`).
+- Boards linked to an issue tracker: a “Send on save” option (off by default, per board and per computer) sends your edits of linked tasks a few seconds after you save them. Changes that would overwrite something in the provider are not sent: you are warned and can review them. New tasks are still created only with “Push”.
+- Markdown Live mode: block quotes are shown rendered; their `>` marks appear only while the cursor is inside the quote.
+- Markdown notes: a Copy button to the right of the title copies the formatted note, with heading numbers when they are on and without properties (same as “Copy document”).
 - Markdown Live mode: `---` separators are drawn as a line, and headings are numbered when numbered headings are on.
 - Markdown Live mode: bold, italic, strikethrough, inline code, links and headings are shown rendered; the source of an element appears only while the cursor is on it.
 - Task dialog (`TaskDialog`, `CodeEditor`): added toggles for the editor gutter (line numbers, folding and markers) and for hierarchical heading numbering (`1.`, `1.1.`, …) in the description, acceptance criteria and comments; the rich copy includes the numbering when it is on.
@@ -21,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Numbered headings are now on by default.
 - Markdown Live mode: the frontmatter is now hidden and the cursor cannot enter it (edit it from Properties); the “Show YAML” button reveals it.
 - Markdown Live mode: tables now open in the visual editor by default; the source button switches a table back to text.
 - Markdown: Setext headings are disabled. A line of `=` or `-` under a paragraph no longer turns it into a heading; only `#` creates headings (editors, reading view, chat, diff, export and search).
@@ -28,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Azure DevOps “Push”: when a process rule rejects the new state (for example, an Issue going from “To Do” straight to “Done”), the task now goes through an in-progress state the server accepts, such as “Resolving”, and then to the requested one. Both changes show in the Azure DevOps history.
 - Links to a heading of the same note (`[text](#my-heading)`, GitHub-style anchors) now go to that heading.
 - Markdown Live mode: lines below tables, callouts, diagrams and images no longer get out of sync with the cursor and line numbers.
 - Renaming a file from its title no longer closes its tab.

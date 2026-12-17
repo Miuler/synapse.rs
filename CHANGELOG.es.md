@@ -11,6 +11,14 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Diálogo de tarea: el número de la tarea vinculada abre el issue en el proveedor.
+- Los tableros recuerdan el filtro rápido y la persona elegida en su frontmatter (`filters`); en modo lectura se aplican sin escribir.
+- Tableros: las tarjetas y las filas muestran 🪲 delante del título de las issues y 📋 delante de las tareas (el título no cambia).
+- Las tarjetas del Kanban muestran al asignado como avatar junto a los comentarios (sus iniciales si no hay imagen). En Azure DevOps la imagen se descarga con el token de la conexión, solo de la misma organización; hay que pulsar «Traer» una vez.
+- Tarjetas y filas de los tableros: las tareas empezadas se ven más rojas cuanto más llevan sin avanzar (de 2 a 5 días desde el último cambio de estado o comentario de su responsable), muestran las etiquetas «Vencida», «Vence», «Sin avance», «Sin inicio» y «Sin fin» (con un filtro «Sin fechas» y su cuenta), y se marcan en morado si están vencidas, sin fecha de vencimiento o sin fecha de inicio (tableros de carpeta). Un control en la barra muestra la leyenda y define los días de cada tablero, que quedan en su frontmatter (`aging`).
+- Tableros vinculados a un gestor de issues: opción «Enviar al guardar» (desactivada por defecto, por tablero y por equipo) que envía lo que edites en las tareas vinculadas a los pocos segundos de guardarlo. Lo que pisaría algo del proveedor no se envía: se avisa y se puede revisar. Las tareas nuevas se siguen creando solo con «Enviar».
+- Modo En vivo de Markdown: las citas se ven renderizadas; sus `>` aparecen solo mientras el cursor está en la cita.
+- Notas Markdown: un botón de copiar a la derecha del título copia la nota con formato, con la numeración de títulos si está activa y sin las propiedades (igual que «Copiar documento»).
 - Modo En vivo de Markdown: los separadores `---` se dibujan como línea y los títulos se numeran si está activa la numeración.
 - Modo En vivo de Markdown: negrita, cursiva, tachado, código en línea, enlaces y títulos se ven renderizados; el original de un elemento aparece solo mientras el cursor está en él.
 - Diálogo de tarea (`TaskDialog`, `CodeEditor`): añadidos botones para mostrar el margen del editor (números de línea, plegado y marcas) y para numerar jerárquicamente los títulos (`1.`, `1.1.`, …) en la descripción, los criterios de aceptación y los comentarios; el copiado enriquecido incluye la numeración si está activa.
@@ -21,6 +29,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- La numeración de títulos viene activada por defecto.
 - Modo En vivo de Markdown: el frontmatter queda oculto y el cursor no entra en él (se edita desde Propiedades); el botón «Ver YAML» lo muestra.
 - Modo En vivo de Markdown: las tablas se abren por defecto en el editor visual; el botón de código devuelve una tabla a texto.
 - Markdown: desactivados los títulos Setext. Una línea de `=` o `-` bajo un párrafo ya no lo convierte en título; solo `#` crea títulos (editores, vista de lectura, chat, diff, exportación y búsqueda).
@@ -28,6 +37,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- «Enviar» a Azure DevOps: cuando una regla del proceso rechaza el estado nuevo (por ejemplo, una Issue que pasa de «To Do» directamente a «Done»), la tarea pasa antes por un estado en curso que el servidor acepte, como «Resolving», y después al pedido. Los dos cambios quedan en el historial de Azure DevOps.
 - Los enlaces a un título de la misma nota (`[texto](#mi-título)`, anclas al estilo de GitHub) ya llevan a ese título.
 - Modo En vivo de Markdown: las líneas bajo tablas, callouts, diagramas e imágenes ya no se desincronizan del cursor ni de la numeración.
 - Renombrar un archivo desde su título ya no cierra la pestaña.
