@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '@shared/lib/i18n';
   import type { BoardTask } from '../model/board.svelte';
+  import { addDays, barOf, diffDays, moveBar } from '../model/gantt';
 
   interface Props {
     tasks: BoardTask[];
@@ -14,63 +15,41 @@
   const DAY_WIDTH = 36;
   const ROW_HEIGHT = 36;
 
-  function parseDate(iso: string): Date {
-    const [y, m, d] = iso.split('-').map(Number);
-    return new Date(y, (m || 1) - 1, d || 1);
-  }
+  // Mientras se arrastra, la barra se mueve solo a la vista: se guarda al soltar
+  let dragging = $state<{ id: string; startX: number; delta: number; from: string } | null>(null);
 
-  function formatDate(d: Date): string {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
+  let bars = $derived(new Map(tasks.map((task) => [task.id, barOf(task)])));
 
-  function addDays(iso: string, delta: number): string {
-    const d = parseDate(iso);
-    d.setDate(d.getDate() + delta);
-    return formatDate(d);
-  }
+  let earliest = $derived(
+    [...bars.values()].reduce((min, bar) => (bar.start < min ? bar.start : min), bars.values().next().value?.start ?? new Date().toLocaleDateString('sv-SE')),
+  );
+  // El eje no se desplaza bajo el puntero al mover la barra más antigua
+  let minDate = $derived(dragging?.from ?? earliest);
 
-  function diffDays(a: string, b: string): number {
-    const ms = parseDate(b).getTime() - parseDate(a).getTime();
-    return Math.round(ms / 86400000);
-  }
-
-  let minDate = $derived.by(() => {
-    if (tasks.length === 0) return formatDate(new Date());
-    return tasks.reduce((min, t) => (t.start < min ? t.start : min), tasks[0].start);
-  });
-
-  let totalDays = $derived.by(() => {
-    if (tasks.length === 0) return 14;
-    let maxEnd = 14;
-    for (const t of tasks) {
-      const endOffset = diffDays(minDate, t.start) + t.duration + 3;
-      if (endOffset > maxEnd) maxEnd = endOffset;
-    }
-    return maxEnd;
-  });
+  let totalDays = $derived(
+    [...bars.values()].reduce((max, bar) => Math.max(max, diffDays(minDate, bar.start) + bar.days + 3), 14),
+  );
 
   let days = $derived(Array.from({ length: totalDays }, (_, i) => addDays(minDate, i)));
 
-  let dragging = $state<{ id: string; startX: number; origStart: string } | null>(null);
+  /** Dónde va la barra, en días desde el primero, contando lo arrastrado. */
+  const offset = (id: string) => diffDays(minDate, bars.get(id)!.start) + (dragging?.id === id ? dragging.delta : 0);
 
   function onBarPointerDown(e: PointerEvent, task: BoardTask) {
-    if (readOnly) return;
+    if (readOnly || e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragging = { id: task.id, startX: e.clientX, origStart: task.start };
+    dragging = { id: task.id, startX: e.clientX, delta: 0, from: minDate };
   }
 
   function onBarPointerMove(e: PointerEvent) {
-    if (!dragging) return;
-    const deltaDays = Math.round((e.clientX - dragging.startX) / DAY_WIDTH);
-    const nextStart = addDays(dragging.origStart, deltaDays);
-    onUpdateTask(dragging.id, { start: nextStart });
+    if (dragging) dragging.delta = Math.round((e.clientX - dragging.startX) / DAY_WIDTH);
   }
 
   function onBarPointerUp() {
+    const dropped = dragging;
     dragging = null;
+    const task = tasks.find((t) => t.id === dropped?.id);
+    if (dropped?.delta && task) onUpdateTask(task.id, moveBar(task, dropped.delta));
   }
 </script>
 
@@ -104,9 +83,9 @@
             {@const depIdx = tasks.findIndex((t) => t.id === task.dependsOn)}
             {#if depIdx !== -1}
               {@const depTask = tasks[depIdx]}
-              {@const x1 = (diffDays(minDate, depTask.start) + depTask.duration) * DAY_WIDTH}
+              {@const x1 = (offset(depTask.id) + bars.get(depTask.id)!.days) * DAY_WIDTH}
               {@const y1 = depIdx * ROW_HEIGHT + ROW_HEIGHT / 2}
-              {@const x2 = diffDays(minDate, task.start) * DAY_WIDTH}
+              {@const x2 = offset(task.id) * DAY_WIDTH}
               {@const y2 = idx * ROW_HEIGHT + ROW_HEIGHT / 2}
               <path
                 d="M {x1} {y1} C {x1 + 16} {y1}, {x2 - 16} {y2}, {x2} {y2}"
@@ -120,8 +99,8 @@
       </svg>
 
       {#each tasks as task, idx (task.id)}
-        {@const left = diffDays(minDate, task.start) * DAY_WIDTH}
-        {@const width = Math.max(DAY_WIDTH, task.duration * DAY_WIDTH)}
+        {@const left = offset(task.id) * DAY_WIDTH}
+        {@const width = bars.get(task.id)!.days * DAY_WIDTH}
         <div
           class="gantt-bar"
           role="slider"
@@ -132,6 +111,7 @@
           onpointerdown={(e) => onBarPointerDown(e, task)}
           onpointermove={onBarPointerMove}
           onpointerup={onBarPointerUp}
+          onpointercancel={() => (dragging = null)}
         >
           <div class="gantt-bar-progress" style="width: {task.progress}%"></div>
           <span class="gantt-bar-label">{task.title}</span>

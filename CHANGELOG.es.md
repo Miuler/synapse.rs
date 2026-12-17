@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Gantt: las barras llegan hasta la fecha de vencimiento; al arrastrar una se mueven inicio y vencimiento juntos, se guarda una vez al soltar y el eje de fechas ya no se desplaza.
 - Fechas de las tareas: el calendario ya no es el del sistema, que se veía oscuro e ilegible con temas claros; sigue el tema de la aplicación.
 - Tabla del tablero: el título de la tarea ya no queda aplastado y las filas ya no se transparentan bajo las cabeceras.
 
