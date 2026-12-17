@@ -42,3 +42,6 @@ zennotes
 .cursor
 .gemini
 .vitest/
+
+# Material del video promocional: solo local, fuera del repositorio
+docs/video-promo/
