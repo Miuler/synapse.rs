@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Markdown Live mode: lines below tables, callouts, diagrams and images no longer get out of sync with the cursor and line numbers.
 - Renaming a file from its title no longer closes its tab.
 - Markdown frontmatter: it is now folded by default and can be folded and unfolded from the gutter, in both Source and Live mode (Live mode used to hide it completely).
 - Quick Open (`Ctrl+O`) and content search (`Ctrl+Shift+F`): `.d2` files were classified as Mermaid, so `kind:d2` returned no results and they showed a "MERMAID" badge. They now have their own `d2` kind (the search index is rebuilt once after updating).

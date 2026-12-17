@@ -725,7 +725,7 @@
     /* Miniatura de YouTube bajo la línea con el link */
     '.cm-youtube-widget-wrapper': {
       display: 'block',
-      margin: '4px 0 12px 0',
+      padding: '4px 0 12px 0',
     },
     '.cm-youtube-card': {
       display: 'inline-block',
@@ -755,7 +755,7 @@
     /* Estilos del widget de imagen interactivo en CodeMirror */
     '.cm-image-widget-wrapper': {
       display: 'block',
-      margin: '12px 0 16px 0',
+      padding: '12px 0 16px 0',
       textAlign: 'center',
     },
     '.cm-image-card': {
@@ -999,9 +999,13 @@
       color: 'var(--text-secondary, #656d76)',
     },
     /* Estilos del widget de tabla interactiva */
+    /* Los widgets de bloque no pueden llevar margen: CodeMirror no lo mide y las líneas de debajo
+       se desincronizan. `flow-root` deja dentro el margen de sus hijos */
+    '.cm-md-callout-widget, .cm-board-ref, .cm-mermaid-widget-block': {
+      display: 'flow-root',
+    },
     '.cm-table-widget-container': {
-      display: 'block',
-      margin: '12px 0 16px 0',
+      display: 'flow-root',
       maxWidth: '100%',
     },
     '.cm-table-source-banner': {

@@ -245,7 +245,11 @@ class MermaidWidget extends WidgetType {
     render();
 
     container.appendChild(body);
-    return container;
+    // La tarjeta lleva margen: va dentro de un bloque sin él, que es lo que mide CodeMirror
+    const block = document.createElement('div');
+    block.className = 'cm-mermaid-widget-block';
+    block.appendChild(container);
+    return block;
   }
 
   destroy(): void {

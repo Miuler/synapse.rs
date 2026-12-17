@@ -28,6 +28,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Modo En vivo de Markdown: las líneas bajo tablas, callouts, diagramas e imágenes ya no se desincronizan del cursor ni de la numeración.
 - Renombrar un archivo desde su título ya no cierra la pestaña.
 - Frontmatter en Markdown: queda plegado por defecto y se pliega y despliega desde el margen, tanto en Fuente como en En vivo (antes En vivo lo ocultaba del todo).
 - Quick Open (`Ctrl+O`) y búsqueda en contenido (`Ctrl+Shift+F`): los archivos `.d2` se clasificaban como Mermaid, así que `kind:d2` no devolvía resultados y salían con la insignia «MERMAID». Ahora tienen su propio tipo `d2` (el índice de búsqueda se reconstruye una vez tras actualizar).
