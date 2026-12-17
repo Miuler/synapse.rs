@@ -177,7 +177,7 @@
   let editorMode = $state<'live' | 'source'>('live');
   let editorVimMode = $state(appSettings.vimMode);
   let editorSoftWrap = $state(appSettings.softWrap);
-  let editorLineNumbers = $state(true);
+  let editorGutter = $state(true);
   let editorNumberedHeadings = $state(true);
   let draft = $state('');
   let tagDraft = $state('');
@@ -353,10 +353,10 @@
         <button
           type="button"
           class="editor-tool-btn editor-tool-icon"
-          class:active={editorLineNumbers}
-          aria-label={t('codeEditor.lineNumbers')}
-          title={t('codeEditor.lineNumbers')}
-          onclick={() => (editorLineNumbers = !editorLineNumbers)}
+          class:active={editorGutter}
+          aria-label={t('codeEditor.gutter')}
+          title={t('codeEditor.gutter')}
+          onclick={() => (editorGutter = !editorGutter)}
         >
           <Hash size={12} />
         </button>
@@ -377,7 +377,7 @@
           content={editing.text}
           mode="markdown"
           livePreview={editorMode === 'live'}
-          showLineNumbers={editorLineNumbers}
+          showGutter={editorGutter}
           numberedHeadings={editorNumberedHeadings}
           softWrap={editorSoftWrap}
           vimMode={editorVimMode}

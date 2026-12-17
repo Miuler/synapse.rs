@@ -11,7 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
-- Diálogo de tarea (`TaskDialog`, `CodeEditor`): añadidos botones para mostrar los números de línea en el editor y para numerar jerárquicamente los títulos (`1.`, `1.1.`, …) en la descripción, los criterios de aceptación y los comentarios; el copiado enriquecido incluye la numeración si está activa.
+- Diálogo de tarea (`TaskDialog`, `CodeEditor`): añadidos botones para mostrar el margen del editor (números de línea, plegado y marcas) y para numerar jerárquicamente los títulos (`1.`, `1.1.`, …) en la descripción, los criterios de aceptación y los comentarios; el copiado enriquecido incluye la numeración si está activa.
 - Búsqueda dentro de los diagramas (`DiagramSplitViewer`): `Ctrl+F` (o la lupa de los controles de zoom) busca en el texto dibujado de los diagramas Mermaid, Merman, D2 y PlantUML, con contador, navegación con `Enter`/`Shift+Enter`, resaltado, y centrado y acercamiento automáticos en cada coincidencia. Con el foco en el código del diagrama, `Ctrl+F` sigue buscando en el código.
 - Callouts de Obsidian (`@shared/lib/markdown-callouts`, `MarkdownReadingView`, `MarkdownViewer`): añadido soporte completo para bloques `> [!tipo] Título` (todos los tipos y alias oficiales, callouts plegables `+`/`-`, callouts anidados y estilos adaptados a tema claro/oscuro) tanto en Vista de lectura como en Live Preview.
 - Reordenar y redimensionar columnas en tablas Markdown (`InteractiveTable`): añadido reordenamiento de columnas por arrastrar y soltar desde la cabecera, redimensionamiento interactivo arrastrando el borde derecho (con doble clic para restablecer) y truncado con `...` y tooltip en celdas con ancho fijo.

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, untrack, tick } from 'svelte';
-  import { basicSetup } from 'codemirror';
-  import { EditorView, keymap, tooltips } from '@codemirror/view';
+  import { foldGutter } from '@codemirror/language';
+  import { editorSetup } from '../lib/editor-setup';
+  import { EditorView, highlightActiveLineGutter, keymap, lineNumbers, tooltips } from '@codemirror/view';
   import { EditorState, Compartment, Prec } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
   import { yaml } from '@codemirror/lang-yaml';
@@ -23,7 +24,7 @@
   import { lineKeymap } from '../lib/line-keymap';
   import { minimalChange } from '../lib/minimal-change';
   import { jsonRefLinks, jumpToPointer } from '../lib/json-ref';
-  import { gitDiffGutter, setGitBaseContent } from '../lib/git-diff-gutter';
+  import { gitDiffGutterColumn, gitDiffState, setGitBaseContent } from '../lib/git-diff-gutter';
   import { vimReadOnlyEditExtension, exitVimInsertIfActive } from '../lib/vim-read-only-edit';
   import { markdownLivePreviewExtension, markdownNumberedHeadingsExtension } from '../lib/markdown-live-preview';
 
@@ -58,8 +59,8 @@
     softWrap?: boolean;
     /** Activa estilos visuales en vivo cuando `mode === 'markdown'`. */
     livePreview?: boolean;
-    /** Muestra u oculta la numeración de líneas en el margen izquierdo. */
-    showLineNumbers?: boolean;
+    /** Muestra u oculta todo el margen izquierdo (números, plegado, diagnósticos y Git). */
+    showGutter?: boolean;
     /** Numera jerárquicamente los títulos Markdown (`1.`, `1.1.`, ...). */
     numberedHeadings?: boolean;
     /** Pestaña activa: al volver a ella, el editor recupera el foco (y su cursor). */
@@ -92,7 +93,7 @@
     vimMode = false,
     softWrap = true,
     livePreview = false,
-    showLineNumbers = true,
+    showGutter = true,
     numberedHeadings = false,
     isActive = false,
     onRun,
@@ -117,6 +118,9 @@
   const softWrapCompartment = new Compartment();
   const livePreviewCompartment = new Compartment();
   const numberedHeadingsCompartment = new Compartment();
+  const gutterCompartment = new Compartment();
+  const gitColumnCompartment = new Compartment();
+  const gutterExtension = () => [lineNumbers(), highlightActiveLineGutter(), foldGutter()];
   const lintCompartment = new Compartment();
   // Lectura/Edición cambia sin volver a crear el editor. En lectura se usa `readOnly` y no
   // `editable`: el editor sigue recibiendo el foco, con cursor, selección y Ctrl+F para buscar.
@@ -449,11 +453,13 @@
         numberedHeadingsCompartment.of(
           mode === 'markdown' && numberedHeadings ? markdownNumberedHeadingsExtension() : [],
         ),
-        lintCompartment.of([linterExtension, lintGutter()]),
+        lintCompartment.of([linterExtension, showGutter ? lintGutter() : []]),
         // En el body: dentro del editor los contenedores de la vista recortan o tapan los tooltips
         tooltips({ parent: document.body }),
-        basicSetup,
-        gitDiffGutter(gitBaseContent),
+        gutterCompartment.of(showGutter ? gutterExtension() : []),
+        editorSetup,
+        gitDiffState(gitBaseContent),
+        gitColumnCompartment.of(showGutter ? gitDiffGutterColumn() : []),
         undoRedoExtension(),
         commentExtension(),
         langExtension,
@@ -565,11 +571,22 @@
   });
 
   $effect(() => {
+    const show = showGutter;
+    editorView?.dispatch({
+      effects: [
+        gutterCompartment.reconfigure(show ? gutterExtension() : []),
+        gitColumnCompartment.reconfigure(show ? gitDiffGutterColumn() : []),
+      ],
+    });
+  });
+
+  $effect(() => {
     const diagList = diagnostics;
+    const show = showGutter;
     if (editorView) {
       const newLinter = linter((view) => buildDiagnostics(view, diagList));
       editorView.dispatch({
-        effects: lintCompartment.reconfigure([newLinter, lintGutter()]),
+        effects: lintCompartment.reconfigure([newLinter, show ? lintGutter() : []]),
       });
     }
   });
@@ -596,7 +613,7 @@
   });
 </script>
 
-<div class="codemirror-container" class:hide-line-numbers={!showLineNumbers} bind:this={containerRef}></div>
+<div class="codemirror-container" bind:this={containerRef}></div>
 
 <style>
   .codemirror-container {
@@ -605,8 +622,5 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-  }
-  .codemirror-container.hide-line-numbers :global(.cm-lineNumbers) {
-    display: none;
   }
 </style>

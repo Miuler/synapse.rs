@@ -651,31 +651,40 @@ const gitDiffGutterTheme = EditorView.baseTheme({
  * in a slim gutter next to line numbers.
  */
 export function gitDiffGutter(initialBase: string | null = null): Extension {
+  return [gitDiffState(initialBase), gitDiffGutterColumn()];
+}
+
+/** El estado y el tooltip del diff, sin la columna del margen (para poder ocultarla). */
+export function gitDiffState(initialBase: string | null = null): Extension {
   return [
     gitBaseField.init(() => initialBase),
     gitDiffMarkersField,
     hoverHunkField,
-    gutter({
-      class: 'cm-git-diff-gutter',
-      markers: (view) => view.state.field(gitDiffMarkersField).markers,
-      // Al pasar por una marca: tooltip con lo que había en Git (y qué letras cambiaron)
-      domEventHandlers: {
-        mousemove(view, line) {
-          clearTimeout(hideTimer);
-          const n = view.state.doc.lineAt(line.from).number;
-          const i = hunkAtLine(view.state.field(gitDiffMarkersField).hunks, n);
-          const cur = view.state.field(hoverHunkField);
-          const next = i === null ? null : { hunk: i, line: n };
-          if (cur?.hunk !== next?.hunk || cur?.line !== next?.line) view.dispatch({ effects: setHoverHunk.of(next) });
-          return false;
-        },
-        mouseleave(view) {
-          // Con retraso: así da tiempo a pasar al tooltip y usar sus botones
-          scheduleHide(view);
-          return false;
-        },
-      },
-    }),
     gitDiffGutterTheme,
   ];
+}
+
+/** La columna del margen con las marcas; necesita `gitDiffState()` en el estado. */
+export function gitDiffGutterColumn(): Extension {
+  return gutter({
+    class: 'cm-git-diff-gutter',
+    markers: (view) => view.state.field(gitDiffMarkersField).markers,
+    // Al pasar por una marca: tooltip con lo que había en Git (y qué letras cambiaron)
+    domEventHandlers: {
+      mousemove(view, line) {
+        clearTimeout(hideTimer);
+        const n = view.state.doc.lineAt(line.from).number;
+        const i = hunkAtLine(view.state.field(gitDiffMarkersField).hunks, n);
+        const cur = view.state.field(hoverHunkField);
+        const next = i === null ? null : { hunk: i, line: n };
+        if (cur?.hunk !== next?.hunk || cur?.line !== next?.line) view.dispatch({ effects: setHoverHunk.of(next) });
+        return false;
+      },
+      mouseleave(view) {
+        // Con retraso: así da tiempo a pasar al tooltip y usar sus botones
+        scheduleHide(view);
+        return false;
+      },
+    },
+  });
 }

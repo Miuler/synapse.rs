@@ -2513,7 +2513,7 @@ export const es: TranslationSchema = {
     unfoldLine: 'Desplegar',
     foldedCode: 'código plegado',
     unfold: 'desplegar',
-    lineNumbers: 'Números de línea',
+    gutter: 'Margen del editor',
     numberedHeadings: 'Títulos numerados',
   },
   readingView: {

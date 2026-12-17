@@ -2512,7 +2512,7 @@ export const en = {
     unfoldLine: 'Unfold',
     foldedCode: 'folded code',
     unfold: 'unfold',
-    lineNumbers: 'Line numbers',
+    gutter: 'Editor gutter',
     numberedHeadings: 'Numbered headings',
   },
   readingView: {

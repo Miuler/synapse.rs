@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Task dialog (`TaskDialog`, `CodeEditor`): added toggles for line numbers in the editor and for hierarchical heading numbering (`1.`, `1.1.`, …) in the description, acceptance criteria and comments; the rich copy includes the numbering when it is on.
+- Task dialog (`TaskDialog`, `CodeEditor`): added toggles for the editor gutter (line numbers, folding and markers) and for hierarchical heading numbering (`1.`, `1.1.`, …) in the description, acceptance criteria and comments; the rich copy includes the numbering when it is on.
 - Search inside diagrams (`DiagramSplitViewer`): `Ctrl+F` (or the magnifier in the zoom controls) now searches the rendered text of Mermaid, Merman, D2 and PlantUML diagrams, with a match counter, `Enter`/`Shift+Enter` navigation, highlighting, and automatic centering and zoom on each match. With the focus on the diagram's code, `Ctrl+F` still searches the code.
 - Obsidian Callouts (`@shared/lib/markdown-callouts`, `MarkdownReadingView`, `MarkdownViewer`): added full support for `> [!type] Title` callouts (all official types and aliases, collapsible `+`/`-` blocks, nested callouts, and theme-adaptive styling) in both Reading View and Live Preview.
 - Interactive Markdown Table Column Reorder & Resize (`InteractiveTable`): added drag-and-drop column reordering via header grip handles, interactive column width resizing by dragging the right header border (with double-click to reset), and ellipsis truncation with full-content tooltips on fixed-width cells.
