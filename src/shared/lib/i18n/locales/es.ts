@@ -270,6 +270,9 @@ export const es: TranslationSchema = {
     fit: 'Ajustar a la ventana',
     error: 'No se pudo dibujar el modelo: {detail}',
     noViews: 'El modelo no tiene vistas.',
+    documentation: 'Documentación',
+    properties: 'Propiedades',
+    close: 'Cerrar',
   },
   board: {
     gantt: { day: 'Días', week: 'Semanas', month: 'Meses', today: 'Hoy', resize: 'Arrastra para cambiar la duración' },

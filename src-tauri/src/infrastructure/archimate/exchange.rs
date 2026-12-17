@@ -20,10 +20,38 @@ pub struct ExchangeView {
     pub nodes: usize,
 }
 
+/// Lo que Archi muestra en sus pestañas de propiedades.
+#[derive(Debug, serde::Serialize, PartialEq)]
+pub struct Details {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub documentation: String,
+    pub properties: Vec<(String, String)>,
+}
+
+fn details(node: &Node, kind: &str) -> Details {
+    Details {
+        name: node.attr("name").to_string(),
+        kind: kind.to_string(),
+        documentation: node
+            .first("documentation")
+            .map_or(String::new(), |d| d.text.replace('\r', "")),
+        properties: node
+            .all("property")
+            .map(|p| (p.attr("key").to_string(), p.attr("value").to_string()))
+            .collect(),
+    }
+}
+
 #[derive(Debug, serde::Serialize)]
 pub struct ExchangeModel {
     pub views: Vec<ExchangeView>,
     pub xml: String,
+    /// Elementos, relaciones y grupos, por identificador.
+    pub concepts: HashMap<String, Details>,
+    /// Figura o conexión dibujada → concepto que representa.
+    pub drawn: HashMap<String, String>,
 }
 
 #[derive(Default)]
@@ -313,6 +341,8 @@ struct View<'a> {
     /// Figuras sin concepto que pueden tener otras dentro: se importan como `Grouping`.
     groups: Vec<(String, String)>,
     nodes: usize,
+    drawn: Vec<(String, String)>,
+    group_details: Vec<(String, Details)>,
 }
 
 impl<'a> View<'a> {
@@ -363,6 +393,8 @@ impl<'a> View<'a> {
             );
             if group {
                 let group_id = format!("g-{id}");
+                self.group_details
+                    .push((group_id.clone(), details(child, "Group")));
                 self.groups
                     .push((group_id.clone(), std::mem::take(&mut label)));
                 format!(r#"xsi:type="Element" elementRef="{group_id}""#)
@@ -370,6 +402,13 @@ impl<'a> View<'a> {
                 r#"xsi:type="Label""#.to_string()
             }
         };
+
+        if let Some(concept) = concept {
+            self.drawn
+                .push((format!("i-{id}"), format!("i-{}", concept.attr("id"))));
+        } else if group {
+            self.drawn.push((format!("i-{id}"), format!("g-{id}")));
+        }
 
         let horizontal = match child.attr("textAlignment") {
             "1" => "left",
@@ -419,7 +458,7 @@ impl<'a> View<'a> {
         out.push_str("</node>");
     }
 
-    fn connection(&self, connection: &'a Node, model: &Model<'a>, out: &mut String) {
+    fn connection(&mut self, connection: &'a Node, model: &Model<'a>, out: &mut String) {
         let (source_id, target_id) = (connection.attr("source"), connection.attr("target"));
         let relation = model
             .by_id
@@ -436,6 +475,10 @@ impl<'a> View<'a> {
             return;
         };
         let id = connection.attr("id");
+        if let Some(r) = relation {
+            self.drawn
+                .push((format!("i-{id}"), format!("i-{}", r.attr("id"))));
+        }
         let header = match relation {
             Some(r) => format!(
                 r#"xsi:type="Relationship" relationshipRef="i-{}""#,
@@ -497,6 +540,12 @@ pub fn to_exchange(xml: &str) -> Result<ExchangeModel, String> {
     let mut views = Vec::new();
     let mut diagrams = String::new();
     let mut elements = String::new();
+    let mut concepts = HashMap::new();
+    let mut drawn = HashMap::new();
+    for concept in model.elements.iter().chain(&model.relations) {
+        let kind = concept.kind().trim_end_matches("Relationship");
+        concepts.insert(format!("i-{}", concept.attr("id")), details(concept, kind));
+    }
     for (node, folder) in &model.views {
         let mut view = View::default();
         let id = node.attr("id");
@@ -508,7 +557,7 @@ pub fn to_exchange(xml: &str) -> Result<ExchangeModel, String> {
         for child in node.all("child") {
             view.node(child, (0.0, 0.0), &model, &mut diagrams);
         }
-        for connection in &view.connections {
+        for connection in std::mem::take(&mut view.connections) {
             view.connection(connection, &model, &mut diagrams);
         }
         diagrams.push_str("</view>");
@@ -521,6 +570,8 @@ pub fn to_exchange(xml: &str) -> Result<ExchangeModel, String> {
             folder: folder.clone(),
             nodes: view.nodes,
         });
+        drawn.extend(view.drawn);
+        concepts.extend(view.group_details);
     }
 
     for concept in &model.elements {
@@ -577,7 +628,12 @@ pub fn to_exchange(xml: &str) -> Result<ExchangeModel, String> {
         r#"<?xml version="1.0" encoding="UTF-8"?><model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:am="https://archimodel.net/xsd/1.0/" identifier="model"><name>{}</name><elements>{elements}</elements><relationships>{relations}</relationships><views><diagrams>{diagrams}</diagrams></views></model>"#,
         text(root.attr("name"))
     );
-    Ok(ExchangeModel { views, xml })
+    Ok(ExchangeModel {
+        views,
+        xml,
+        concepts,
+        drawn,
+    })
 }
 
 #[cfg(test)]
@@ -589,6 +645,8 @@ mod tests {
   <folder name="Application">
     <element xsi:type="archimate:ApplicationComponent" name="Pagos" id="a">
       <property key="CODE" value="CUS-1"/>
+      <documentation>Cobra&#xD;
+dos veces</documentation>
     </element>
     <element xsi:type="archimate:ApplicationInterface" name="API" id="b"/>
   </folder>
@@ -641,6 +699,15 @@ mod tests {
         assert!(!xml.contains(r#"identifier="i-c1""#));
         // Centros (560, 127.5) y (200, 150): el único codo pesa la mitad de cada extremo
         assert!(xml.contains(r#"<bendpoint x="530" y="239"/>"#), "{xml}");
+    }
+
+    #[test]
+    fn lleva_la_documentacion_y_las_propiedades_de_lo_dibujado() {
+        let model = to_exchange(MODEL).unwrap();
+        let concept = &model.concepts[&model.drawn["i-na"]];
+        assert_eq!(concept.kind, "ApplicationComponent");
+        assert_eq!(concept.documentation, "Cobra\ndos veces");
+        assert_eq!(concept.properties, [("CODE".into(), "CUS-1".into())]);
     }
 
     #[test]

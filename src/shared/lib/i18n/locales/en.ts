@@ -269,6 +269,9 @@ export const en = {
     fit: 'Fit to window',
     error: 'Could not draw the model: {detail}',
     noViews: 'The model has no views.',
+    documentation: 'Documentation',
+    properties: 'Properties',
+    close: 'Close',
   },
   board: {
     gantt: { day: 'Days', week: 'Weeks', month: 'Months', today: 'Today', resize: 'Drag to change the duration' },

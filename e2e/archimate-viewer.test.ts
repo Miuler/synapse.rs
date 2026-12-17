@@ -10,7 +10,7 @@ const model = `<?xml version="1.0" encoding="UTF-8"?>
   </folder>
   <folder name="Application" id="f2" type="application">
     <element xsi:type="archimate:ApplicationComponent" name="Pasarela" id="app"/>
-    <element xsi:type="archimate:DataObject" name="Pago" id="data"><property key="CODE" value="CUS-7"/></element>
+    <element xsi:type="archimate:DataObject" name="Pago" id="data"><property key="CODE" value="CUS-7"/><documentation>Registro del pago</documentation></element>
   </folder>
   <folder name="Relations" id="f3" type="relations">
     <element xsi:type="archimate:ServingRelationship" id="r1" source="app" target="process"/>
@@ -78,6 +78,17 @@ it('dibuja todas las figuras y relaciones de la vista', async () => {
   expect(text).toContain('CUS-7 - Pago');
   expect(text).toContain('Nota de prueba');
   expect(text).toContain('Plataforma');
+}, 60_000);
+
+it('muestra la documentación y las propiedades de la figura elegida', async () => {
+  await s.browser.$('.archimate-viewer .djs-element[data-element-id="i-c4"] .djs-hit').click();
+  const panel = s.browser.$('.archimate-viewer .details');
+  await panel.waitForExist({ timeout: 10_000 });
+  const text = await panel.getText();
+  for (const expected of ['Pago', 'DataObject', 'Registro del pago', 'CODE', 'CUS-7']) expect(text).toContain(expected);
+  if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/archimate-details.png`);
+  await panel.$('.close').click();
+  await panel.waitForExist({ reverse: true, timeout: 10_000 });
 }, 60_000);
 
 it('vuelve a dibujar al regresar del XML', async () => {

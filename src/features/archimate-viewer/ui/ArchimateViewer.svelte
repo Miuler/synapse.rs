@@ -3,7 +3,7 @@
   sigue a mano para leerlo o corregirlo.
 -->
 <script lang="ts">
-  import { Maximize, FileCode } from 'lucide-svelte';
+  import { Maximize, FileCode, X } from 'lucide-svelte';
   import 'diagram-js/assets/diagram-js.css';
   import { t } from '@shared/lib/i18n';
   import { CodeEditor } from '@shared/ui/code-editor';
@@ -27,6 +27,9 @@
   /** El modelo que ya importó `viewer`; cambiar de vista no vuelve a importarlo. */
   let imported: ExchangeModel | null = null;
   let model = $state.raw<ExchangeModel | null>(null);
+  /** Figura o conexión elegida, de la que se muestran las propiedades. */
+  let selected = $state('');
+  let details = $derived(model?.concepts[model.drawn[selected] ?? '']);
   let invalid = $state('');
 
   // El backend traduce el `.archimate`; se repite solo cuando cambia el contenido
@@ -57,10 +60,15 @@
         if (!viewer || !container.firstChild || imported !== current) {
           viewer?.destroy();
           viewer = new Viewer({ container });
+          viewer.on('selection.changed', ({ newSelection }: { newSelection: { id: string; labelTarget?: { id: string } }[] }) => {
+            const [element] = newSelection;
+            selected = element ? (element.labelTarget ?? element).id : '';
+          });
           await viewer.importXML(current.xml, shown.id);
           imported = current;
         }
         const drawn = viewer.getModel().views.diagrams.view.find((v: { identifier: string }) => v.identifier === shown.id);
+        selected = '';
         await viewer.openView(drawn);
         viewer.get('canvas').zoom('fit-viewport', 'auto');
         error = '';
@@ -98,7 +106,31 @@
     {#if invalid || error}<p class="problem" role="alert">{t('archimate.error', { detail: invalid || error })}</p>{/if}
     {#if model && !views.length}<p class="problem">{t('archimate.noViews')}</p>{/if}
     <!-- Los colores de ArchiMate se leen sobre fondo claro, con cualquier tema -->
-    <div class="body canvas" bind:this={canvas}></div>
+    <div class="content">
+      <div class="body canvas" bind:this={canvas}></div>
+      {#if details}
+        <aside class="details" aria-label={t('archimate.properties')}>
+          <button type="button" class="close" title={t('archimate.close')} aria-label={t('archimate.close')} onclick={() => viewer?.get('selection').select(null)}>
+            <X size={14} />
+          </button>
+          <h3>{details.name || details.type}</h3>
+          <p class="type">{details.type}</p>
+          <h4>{t('archimate.documentation')}</h4>
+          <p class="documentation">{details.documentation || '—'}</p>
+          <h4>{t('archimate.properties')}</h4>
+          {#if details.properties.length}
+            <dl>
+              {#each details.properties as [key, value], i (i)}
+                <dt>{key}</dt>
+                <dd>{value}</dd>
+              {/each}
+            </dl>
+          {:else}
+            <p>—</p>
+          {/if}
+        </aside>
+      {/if}
+    </div>
   {/if}
 </div>
 
@@ -142,8 +174,53 @@
     border-color: var(--accent);
   }
 
+  .content {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .details {
+    width: min(320px, 45%);
+    overflow: auto;
+    padding: 10px 12px;
+    border-left: 1px solid var(--border-primary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .details .close {
+    float: right;
+  }
+
+  h3,
+  h4 {
+    margin: 0 0 4px;
+  }
+
+  h4 {
+    margin-top: 12px;
+  }
+
+  .type,
+  dt {
+    margin: 0;
+    color: var(--text-secondary);
+  }
+
+  .documentation,
+  dd {
+    white-space: pre-wrap;
+  }
+
+  dd {
+    margin: 0 0 8px;
+  }
+
   .body {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
   }
