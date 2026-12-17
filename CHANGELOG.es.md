@@ -9,6 +9,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+## [1.0.0-beta.15] - 2026-12-17
+
 ### Añadido
 
 - Índice de carpeta: «+ Nuevo…» abre el mismo menú que una pestaña en blanco, con iconos y extensiones.
@@ -1384,6 +1386,7 @@ No requieren instalación de dependencias pesadas; simplemente descarga y ejecut
 > [!NOTE]
 > Esta es una versión **Alpha**. Si encuentras algún comportamiento inesperado o tienes sugerencias, eres bienvenido a abrir un issue en el repositorio.
 
+[1.0.0-beta.15]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.15
 [1.0.0-beta.14]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.14
 [1.0.0-beta.13]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.13
 [1.0.0-beta.12]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.12
