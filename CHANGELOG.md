@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Kanban: the column’s scrollbar no longer covers the cards.
 - `[[...]]` to a board task: autocomplete searches by number or title (`[[#…`) and keeps the board in the link; links written without the board show the title too, also in Live mode.
 - `[[...]]` autocomplete: accepting a note no longer duplicates the closing `]]`.
 - Azure DevOps “Push”: when a process rule rejects the new state (for example, an Issue going from “To Do” straight to “Done”), the task now goes through an in-progress state the server accepts, such as “Resolving”, and then to the requested one. Both changes show in the Azure DevOps history.

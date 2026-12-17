@@ -503,6 +503,9 @@
     /* Sitio para la marca de destino encima de la primera tarjeta, sin mover nada */
     padding-block: 6px;
     margin-block: -6px;
+    /* La barra de scroll va en el margen de la columna, no encima de las tarjetas */
+    padding-right: 10px;
+    margin-right: -10px;
   }
 
   .card.drop-before::before {

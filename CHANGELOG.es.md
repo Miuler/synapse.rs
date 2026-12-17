@@ -43,6 +43,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Kanban: la barra de scroll de la columna ya no tapa las tarjetas.
 - `[[...]]` a una tarea: se autocompleta buscando por número o título (`[[#…`) y el enlace conserva el tablero; los escritos sin tablero también muestran el título, incluso en modo En vivo.
 - Autocompletado de `[[...]]`: al aceptar una nota ya no se duplican los `]]` del cierre.
 - «Enviar» a Azure DevOps: cuando una regla del proceso rechaza el estado nuevo (por ejemplo, una Issue que pasa de «To Do» directamente a «Done»), la tarea pasa antes por un estado en curso que el servidor acepte, como «Resolving», y después al pedido. Los dos cambios quedan en el historial de Azure DevOps.
