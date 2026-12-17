@@ -350,7 +350,7 @@
         <!-- Un separador que se puede enfocar es un control (WAI-ARIA «window splitter») -->
         <ResizeHandle
           class="col-resizer"
-          style="right: -16px"
+          style="right: -15px; z-index: 1"
           active={resize?.id === col.id}
           aria-label={t('board.resizeColumn', { column: col.label })}
           aria-valuemin={COLUMN_WIDTH.min}

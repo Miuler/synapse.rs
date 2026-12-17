@@ -2542,6 +2542,7 @@
           <!-- Tirador para redimensionar el panel lateral -->
           <ResizeHandle
             style="right: -8px"
+            active={isResizingSidebar}
             onpointerdown={(e) => {
               e.preventDefault();
               e.stopPropagation();

@@ -44,9 +44,7 @@
   .resize-handle:hover::after,
   .resize-handle:active::after,
   .resize-handle:focus-visible::after,
-  .resize-handle.active::after,
-  :global(body.is-resizing-col .sidebar-panel) .resize-handle::after,
-  :global(.sidebar-panel.is-resizing) .resize-handle::after {
+  .resize-handle.active::after {
     background-color: var(--accent, #0969da);
   }
 </style>
