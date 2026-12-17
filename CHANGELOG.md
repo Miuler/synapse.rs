@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Boards: the line for resizing a Kanban column is thinner, the same one used by the file explorer and the agent panel.
+
 ### Fixed
 
 - Gantt: bars reach the due date; dragging one moves start and due date together, saves once on release and no longer shifts the time axis.

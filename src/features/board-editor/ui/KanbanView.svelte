@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ResizeHandle } from '@shared/ui/resize-handle';
   import { tick } from 'svelte';
   import { Calendar, MessageSquare, Plus } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
@@ -239,7 +240,7 @@
             class:dragging={drag?.moving && drag.id === task.id}
             class:drop-before={dropHere?.before === task.id}
             role="listitem"
-            tabindex="0"
+            tabindex={0}
             data-task={task.id}
             onpointerdown={(e) => startDrag(e, task)}
             onpointermove={moveDrag}
@@ -347,12 +348,10 @@
       {/if}
       {#if !readOnly}
         <!-- Un separador que se puede enfocar es un control (WAI-ARIA «window splitter») -->
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-        <div
+        <ResizeHandle
           class="col-resizer"
-          class:active={resize?.id === col.id}
-          role="separator"
-          aria-orientation="vertical"
+          style="right: -16px"
+          active={resize?.id === col.id}
           aria-label={t('board.resizeColumn', { column: col.label })}
           aria-valuemin={COLUMN_WIDTH.min}
           aria-valuemax={COLUMN_WIDTH.max}
@@ -365,7 +364,7 @@
           onpointercancel={() => (resize = null)}
           ondblclick={() => onResizeColumn(col.id, null)}
           onkeydown={(e) => onResizerKey(e, col.id)}
-        ></div>
+        />
       {/if}
     </div>
   {/each}
@@ -409,25 +408,6 @@
     width: var(--col-width);
     min-width: var(--col-width);
     max-width: var(--col-width);
-  }
-
-  /* En el hueco que sigue a la columna */
-  .col-resizer {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    right: -9px;
-    width: 8px;
-    border-radius: 4px;
-    cursor: col-resize;
-    touch-action: none;
-  }
-
-  .col-resizer:hover,
-  .col-resizer:focus-visible,
-  .col-resizer.active {
-    background: var(--accent);
-    outline: none;
   }
 
   .kanban-col.drag-over {

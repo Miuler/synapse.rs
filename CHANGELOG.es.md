@@ -9,6 +9,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Cambiado
+
+- Tableros: la línea para cambiar el ancho de una columna del Kanban es más delgada, la misma del explorador de archivos y del panel del agente.
+
 ### Corregido
 
 - Gantt: las barras llegan hasta la fecha de vencimiento; al arrastrar una se mueven inicio y vencimiento juntos, se guarda una vez al soltar y el eje de fechas ya no se desplaza.

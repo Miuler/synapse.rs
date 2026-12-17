@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ResizeHandle } from '@shared/ui/resize-handle';
   import { carriesFiles, endInternalDrag, internalDragPaths, NATIVE_DROP, startInternalDrag, type NativeDrop } from '@shared/lib/native-drop';
   import { flushPendingWrites } from '@shared/lib/pending-writes';
   import { tick, untrack } from 'svelte';
@@ -2539,13 +2540,8 @@
           </div>
 
           <!-- Tirador para redimensionar el panel lateral -->
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-          <div
-            class="sidebar-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            tabindex="-1"
+          <ResizeHandle
+            style="right: -8px"
             onpointerdown={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -2562,7 +2558,7 @@
               if (onCollapse) onCollapse();
             }}
             title={t('explorer.resizeHint')}
-          ></div>
+          />
         </aside>
       {/snippet}
     </ContextMenu.Trigger>
@@ -3719,35 +3715,6 @@
   :global(.vault-explorer-git-badges) {
     margin-left: auto;
     flex-shrink: 0;
-  }
-
-  .sidebar-resizer {
-    position: absolute;
-    top: 0;
-    right: -8px;
-    width: 16px;
-    height: 100%;
-    cursor: col-resize;
-    z-index: 50;
-    user-select: none;
-    touch-action: none;
-  }
-
-  .sidebar-resizer::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 7px;
-    width: 3px;
-    height: 100%;
-    background-color: transparent;
-    transition: background-color 0.15s ease;
-  }
-
-  .sidebar-resizer:hover::after,
-  :global(body.is-resizing-col) .sidebar-resizer::after,
-  :global(.sidebar-panel.is-resizing) .sidebar-resizer::after {
-    background-color: var(--accent, #0969da);
   }
 
   .file-tree-item.context-target {
