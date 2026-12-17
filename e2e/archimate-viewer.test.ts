@@ -82,12 +82,12 @@ it('dibuja todas las figuras y relaciones de la vista', async () => {
 
 it('muestra la documentación y las propiedades de la figura elegida', async () => {
   await s.browser.$('.archimate-viewer .djs-element[data-element-id="i-c4"] .djs-hit').click();
-  const panel = s.browser.$('.archimate-viewer .details');
+  const panel = s.browser.$('.archimate-details');
   await panel.waitForExist({ timeout: 10_000 });
   const text = await panel.getText();
   for (const expected of ['Pago', 'DataObject', 'Registro del pago', 'CODE', 'CUS-7']) expect(text).toContain(expected);
   if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/archimate-details.png`);
-  await panel.$('.close').click();
+  await panel.$('.resizable-dialog-close').click();
   await panel.waitForExist({ reverse: true, timeout: 10_000 });
 }, 60_000);
 

@@ -3,10 +3,11 @@
   sigue a mano para leerlo o corregirlo.
 -->
 <script lang="ts">
-  import { Maximize, FileCode, X } from 'lucide-svelte';
+  import { Maximize, FileCode, Info } from 'lucide-svelte';
   import 'diagram-js/assets/diagram-js.css';
   import { t } from '@shared/lib/i18n';
   import { CodeEditor } from '@shared/ui/code-editor';
+  import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { toExchange, type ExchangeModel } from '../api/archimate.api';
 
   interface Props {
@@ -106,33 +107,39 @@
     {#if invalid || error}<p class="problem" role="alert">{t('archimate.error', { detail: invalid || error })}</p>{/if}
     {#if model && !views.length}<p class="problem">{t('archimate.noViews')}</p>{/if}
     <!-- Los colores de ArchiMate se leen sobre fondo claro, con cualquier tema -->
-    <div class="content">
-      <div class="body canvas" bind:this={canvas}></div>
-      {#if details}
-        <aside class="details" aria-label={t('archimate.properties')}>
-          <button type="button" class="close" title={t('archimate.close')} aria-label={t('archimate.close')} onclick={() => viewer?.get('selection').select(null)}>
-            <X size={14} />
-          </button>
-          <h3>{details.name || details.type}</h3>
-          <p class="type">{details.type}</p>
-          <h4>{t('archimate.documentation')}</h4>
-          <p class="documentation">{details.documentation || '—'}</p>
-          <h4>{t('archimate.properties')}</h4>
-          {#if details.properties.length}
-            <dl>
-              {#each details.properties as [key, value], i (i)}
-                <dt>{key}</dt>
-                <dd>{value}</dd>
-              {/each}
-            </dl>
-          {:else}
-            <p>—</p>
-          {/if}
-        </aside>
+    <div class="body canvas" bind:this={canvas}></div>
+  {/if}
+</div>
+
+<ResizableDialog
+  open={!!details}
+  onClose={() => viewer?.get('selection').select(null)}
+  title={details?.name || details?.type || ''}
+  description={details?.type}
+  sizeKey="synapse.archimateDetailsDialog.size"
+  defaultSize={{ w: 560, h: 440 }}
+  minSize={{ w: 320, h: 240 }}
+  class="archimate-details"
+>
+  {#snippet icon()}<Info size={20} />{/snippet}
+  {#if details}
+    <div class="details">
+      <h4>{t('archimate.documentation')}</h4>
+      <p class="documentation">{details.documentation || '—'}</p>
+      <h4>{t('archimate.properties')}</h4>
+      {#if details.properties.length}
+        <dl>
+          {#each details.properties as [key, value], i (i)}
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          {/each}
+        </dl>
+      {:else}
+        <p>—</p>
       {/if}
     </div>
   {/if}
-</div>
+</ResizableDialog>
 
 <style>
   .archimate-viewer {
@@ -174,38 +181,22 @@
     border-color: var(--accent);
   }
 
-  .content {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-  }
-
   .details {
-    width: min(320px, 45%);
-    overflow: auto;
-    padding: 10px 12px;
-    border-left: 1px solid var(--border-primary);
-    font-size: 12px;
+    font-size: 13px;
     overflow-wrap: anywhere;
     user-select: text;
   }
 
-  .details .close {
-    float: right;
-  }
-
-  h3,
   h4 {
     margin: 0 0 4px;
   }
 
-  h4 {
-    margin-top: 12px;
+  dl + h4,
+  p + h4 {
+    margin-top: 14px;
   }
 
-  .type,
   dt {
-    margin: 0;
     color: var(--text-secondary);
   }
 
