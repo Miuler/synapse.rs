@@ -149,10 +149,10 @@ function sameSpacers(a: Map<number, number>, b: Map<number, number>): boolean {
 function measureSpacers(view: EditorView): Map<number, number> {
   const state = view.state;
   const previous = state.field(tableSpacersField, false) ?? new Map<number, number>();
-  const visual = state.field(tableRawField, false) ?? new Set<number>();
+  const raw = state.field(tableRawField, false) ?? new Set<number>();
   const out = new Map<number, number>();
   for (const block of findTableBlocks(state.doc)) {
-    if (visual.has(block.from)) continue;
+    if (!raw.has(block.from)) continue;
     const layout = tableLayout(state, block.from, block.to).lines;
     // Ancho natural de cada celda: del inicio de la celda al final de su texto (sin el relleno)
     const natural: { pipe: number; col: number; w: number | null }[] = [];
@@ -258,12 +258,12 @@ class TableVisualButtonWidget extends WidgetType {
 }
 
 /**
- * Efecto para conmutar una tabla entre las líneas decoradas (por defecto) y el editor visual de celdas.
+ * Efecto para conmutar una tabla entre el editor visual de celdas (por defecto) y sus líneas de texto.
  */
 export const toggleTableRawEffect = StateEffect.define<{ from: number }>();
 
 /**
- * StateField con las posiciones de las tablas abiertas en el editor visual de celdas.
+ * StateField con las posiciones de las tablas que se editan como texto.
  */
 export const tableRawField = StateField.define<Set<number>>({
   create() {
@@ -281,14 +281,20 @@ export const tableRawField = StateField.define<Set<number>>({
         }
       }
     }
-    if (tr.docChanged && next.size > 0) {
-      const mapped = new Set<number>();
-      for (const pos of next) {
-        mapped.add(tr.changes.mapPos(pos));
+    if (!tr.docChanged) return next;
+    const mapped = new Set<number>();
+    for (const pos of next) mapped.add(tr.changes.mapPos(pos));
+    // Una tabla que se está escribiendo sigue como texto: no se cambia por el widget bajo el cursor
+    if (tr.isUserEvent('input') || tr.isUserEvent('delete')) {
+      const head = tr.state.selection.main.head;
+      const block = findTableBlocks(tr.state.doc).find((b) => head >= b.from && head <= b.to);
+      if (block) {
+        const before = tr.changes.invertedDesc.mapPos(block.from);
+        const existed = findTableBlocks(tr.startState.doc).some((b) => b.from === before);
+        if (!existed) mapped.add(block.from);
       }
-      return mapped;
     }
-    return next;
+    return mapped;
   },
 });
 
@@ -415,10 +421,10 @@ function buildTableDecorations(state: EditorState, spacers: Map<number, number>)
   try {
     const decos: Range<Decoration>[] = [];
     const blocks = findTableBlocks(state.doc);
-    const visualSet = state.field(tableRawField, false) || new Set<number>();
+    const rawSet = state.field(tableRawField, false) || new Set<number>();
 
     for (const block of blocks) {
-      if (visualSet.has(block.from)) {
+      if (!rawSet.has(block.from)) {
         // Editor visual de celdas: reemplaza el bloque por el widget interactivo
         decos.push(
           Decoration.replace({
@@ -429,7 +435,7 @@ function buildTableDecorations(state: EditorState, spacers: Map<number, number>)
         continue;
       }
 
-      // Por defecto: las líneas siguen en el documento y solo se decoran
+      // Como texto: las líneas siguen en el documento y solo se decoran
       const first = state.doc.lineAt(block.from).number;
       const layout = tableLayout(state, block.from, block.to).lines;
       layout.forEach((line, i) => {

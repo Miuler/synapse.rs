@@ -22,6 +22,7 @@
         "@embedpdf/pdfium": "^2.15.1",
         "@embedpdf/svelte-pdf-viewer": "^2.15.1",
         "@excalidraw/excalidraw": "^0.18.1",
+        "@lezer/markdown": "^1.8.3",
         "@mermanjs/web": "^0.12.3",
         "@replit/codemirror-vim": "^6.4.0",
         "@scalar/api-reference": "^1.88.0",

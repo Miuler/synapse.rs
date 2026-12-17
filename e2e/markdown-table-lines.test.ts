@@ -25,6 +25,12 @@ afterAll(async () => {
 const activeLine = () =>
   s.browser.execute(() => document.querySelector('.cm-content .cm-activeLine')?.textContent ?? null) as Promise<string | null>;
 
+it('la tabla se abre en el editor visual y puede pasarse a texto', async () => {
+  await s.browser.$('.cm-table-widget-container .interactive-table').waitForExist({ timeout: 15_000 });
+  await s.browser.execute(() => (document.querySelector('.table-source-btn') as HTMLElement).click());
+  await s.browser.$('.cm-md-table-line').waitForExist({ timeout: 15_000 });
+});
+
 it('las líneas de la tabla siguen en el documento, decoradas como tabla', async () => {
   const info = (await s.browser.execute(() => ({
     table: [...document.querySelectorAll('.cm-content .cm-md-table-line')].map((l) => l.textContent),

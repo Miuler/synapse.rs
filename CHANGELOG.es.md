@@ -11,6 +11,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Modo En vivo de Markdown: los separadores `---` se dibujan como línea y los títulos se numeran si está activa la numeración.
+- Modo En vivo de Markdown: negrita, cursiva, tachado, código en línea, enlaces y títulos se ven renderizados; el original de un elemento aparece solo mientras el cursor está en él.
 - Diálogo de tarea (`TaskDialog`, `CodeEditor`): añadidos botones para mostrar el margen del editor (números de línea, plegado y marcas) y para numerar jerárquicamente los títulos (`1.`, `1.1.`, …) en la descripción, los criterios de aceptación y los comentarios; el copiado enriquecido incluye la numeración si está activa.
 - Búsqueda dentro de los diagramas (`DiagramSplitViewer`): `Ctrl+F` (o la lupa de los controles de zoom) busca en el texto dibujado de los diagramas Mermaid, Merman, D2 y PlantUML, con contador, navegación con `Enter`/`Shift+Enter`, resaltado, y centrado y acercamiento automáticos en cada coincidencia. Con el foco en el código del diagrama, `Ctrl+F` sigue buscando en el código.
 - Callouts de Obsidian (`@shared/lib/markdown-callouts`, `MarkdownReadingView`, `MarkdownViewer`): añadido soporte completo para bloques `> [!tipo] Título` (todos los tipos y alias oficiales, callouts plegables `+`/`-`, callouts anidados y estilos adaptados a tema claro/oscuro) tanto en Vista de lectura como en Live Preview.
@@ -19,11 +21,14 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- Modo En vivo de Markdown: el frontmatter queda oculto y el cursor no entra en él (se edita desde Propiedades); el botón «Ver YAML» lo muestra.
+- Modo En vivo de Markdown: las tablas se abren por defecto en el editor visual; el botón de código devuelve una tabla a texto.
 - Markdown: desactivados los títulos Setext. Una línea de `=` o `-` bajo un párrafo ya no lo convierte en título; solo `#` crea títulos (editores, vista de lectura, chat, diff, exportación y búsqueda).
 - Capturas de temas de la web y el README: se difuminaron el explorador de archivos y el título de una pestaña, que mostraban contenido de una bóveda personal.
 
 ### Corregido
 
+- Renombrar un archivo desde su título ya no cierra la pestaña.
 - Frontmatter en Markdown: queda plegado por defecto y se pliega y despliega desde el margen, tanto en Fuente como en En vivo (antes En vivo lo ocultaba del todo).
 - Quick Open (`Ctrl+O`) y búsqueda en contenido (`Ctrl+Shift+F`): los archivos `.d2` se clasificaban como Mermaid, así que `kind:d2` no devolvía resultados y salían con la insignia «MERMAID». Ahora tienen su propio tipo `d2` (el índice de búsqueda se reconstruye una vez tras actualizar).
 

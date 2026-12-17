@@ -2585,6 +2585,8 @@ export const en = {
     lockedFileTitle: 'Locked file (auto-save disabled)',
   },
   noteProperties: {
+    showYaml: 'Show YAML',
+    hideYaml: 'Hide YAML',
     title: 'Properties',
     show: 'Show',
     hide: 'Hide',

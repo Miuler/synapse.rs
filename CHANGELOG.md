@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Markdown Live mode: `---` separators are drawn as a line, and headings are numbered when numbered headings are on.
+- Markdown Live mode: bold, italic, strikethrough, inline code, links and headings are shown rendered; the source of an element appears only while the cursor is on it.
 - Task dialog (`TaskDialog`, `CodeEditor`): added toggles for the editor gutter (line numbers, folding and markers) and for hierarchical heading numbering (`1.`, `1.1.`, …) in the description, acceptance criteria and comments; the rich copy includes the numbering when it is on.
 - Search inside diagrams (`DiagramSplitViewer`): `Ctrl+F` (or the magnifier in the zoom controls) now searches the rendered text of Mermaid, Merman, D2 and PlantUML diagrams, with a match counter, `Enter`/`Shift+Enter` navigation, highlighting, and automatic centering and zoom on each match. With the focus on the diagram's code, `Ctrl+F` still searches the code.
 - Obsidian Callouts (`@shared/lib/markdown-callouts`, `MarkdownReadingView`, `MarkdownViewer`): added full support for `> [!type] Title` callouts (all official types and aliases, collapsible `+`/`-` blocks, nested callouts, and theme-adaptive styling) in both Reading View and Live Preview.
@@ -19,11 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Markdown Live mode: the frontmatter is now hidden and the cursor cannot enter it (edit it from Properties); the “Show YAML” button reveals it.
+- Markdown Live mode: tables now open in the visual editor by default; the source button switches a table back to text.
 - Markdown: Setext headings are disabled. A line of `=` or `-` under a paragraph no longer turns it into a heading; only `#` creates headings (editors, reading view, chat, diff, export and search).
 - Website and README theme screenshots: blurred the file explorer and a tab title that showed personal vault content.
 
 ### Fixed
 
+- Renaming a file from its title no longer closes its tab.
 - Markdown frontmatter: it is now folded by default and can be folded and unfolded from the gutter, in both Source and Live mode (Live mode used to hide it completely).
 - Quick Open (`Ctrl+O`) and content search (`Ctrl+Shift+F`): `.d2` files were classified as Mermaid, so `kind:d2` returned no results and they showed a "MERMAID" badge. They now have their own `d2` kind (the search index is rebuilt once after updating).
 

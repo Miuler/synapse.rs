@@ -65,8 +65,7 @@ it('el editor visual de tablas muestra los spans sin corromper || ni ^', async (
   if (!(await shown())) await s.browser.keys(['F2']);
   await s.browser.waitUntil(shown, { timeout: 15_000 });
 
-  // Abrir el editor visual de la tabla
-  await s.browser.execute(() => (document.querySelector('.cm-md-table-visual-btn') as HTMLElement).click());
+  // La tabla se abre en el editor visual
   await s.browser.$('.cm-table-widget-container .interactive-table').waitForExist({ timeout: 15_000 });
 
   const visualInfo = (await s.browser.execute(() => {

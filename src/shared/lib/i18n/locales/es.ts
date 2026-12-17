@@ -2586,6 +2586,8 @@ export const es: TranslationSchema = {
     lockedFileTitle: 'Archivo bloqueado (auto-guardado desactivado)',
   },
   noteProperties: {
+    showYaml: 'Ver YAML',
+    hideYaml: 'Ocultar YAML',
     title: 'Propiedades',
     show: 'Mostrar',
     hide: 'Ocultar',

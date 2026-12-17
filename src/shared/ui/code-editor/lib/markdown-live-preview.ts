@@ -28,7 +28,18 @@ function buildNumberedHeadingDecorations(view: EditorView): DecorationSet {
   let inFence = false;
   let minLevel = 6;
 
-  for (let i = 1; i <= doc.lines; i++) {
+  // El frontmatter no tiene títulos: sus `#` son comentarios de YAML
+  let first = 1;
+  if (doc.line(1).text.trim() === '---') {
+    for (let i = 2; i <= doc.lines; i++) {
+      if (['---', '...'].includes(doc.line(i).text.trim())) {
+        first = i + 1;
+        break;
+      }
+    }
+  }
+
+  for (let i = first; i <= doc.lines; i++) {
     const line = doc.line(i);
     if (FENCE_RE.test(line.text.trimStart())) {
       inFence = !inFence;

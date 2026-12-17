@@ -9,7 +9,7 @@
   import { yamlFrontmatter } from '@codemirror/lang-yaml';
   import { highlightLivePreviewPlugin } from '../lib/highlight-extension';
   import { mermaidLanguageDescription } from 'codemirror-lang-mermaid';
-  import { syntaxHighlighting, HighlightStyle, foldEffect, foldService } from '@codemirror/language';
+  import { syntaxHighlighting, HighlightStyle, foldEffect, unfoldEffect, foldService } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
   import { vim } from '@replit/codemirror-vim';
   import { undoRedoExtension, saveEditorHistory, restoreEditorState } from '@shared/lib/editor-history';
@@ -18,6 +18,10 @@
   import { mermaidLivePreviewField, activeFilePathFacet } from '../lib/mermaid-extension';
   import { imageLivePreviewField } from '../lib/image-extension';
   import { youtubeLivePreviewField } from '../lib/youtube-extension';
+  import { t } from '@shared/lib/i18n';
+  import { inlinePreviewPlugin } from '../lib/inline-preview';
+  import { frontmatterGuard, frontmatterWrite, hiddenFrontmatterEnd, showFrontmatterYaml } from '../lib/frontmatter-guard';
+  import { Strikethrough } from '@lezer/markdown';
   import { tableLivePreviewField, tableRawField } from '../lib/table-extension';
   import type { MarkdownViewMode } from '@entities/vault-item';
   import type { GitFileStatusKind } from '@shared/repositories';
@@ -34,7 +38,7 @@
   import { appSettings } from '@entities/settings';
   import { useWallpaper } from '@entities/settings';
   import { recordSpan } from '@shared/lib/perf-probe';
-  import { lineKeymap, minimalChange, foldAllLevels, registerVimFolding, unfoldAll, renameOccurrencesKeymap, gitDiffGutter, setGitBaseContent } from '@shared/ui/code-editor';
+  import { lineKeymap, minimalChange, foldAllLevels, registerVimFolding, unfoldAll, renameOccurrencesKeymap, markdownNumberedHeadingsExtension, gitDiffGutter, setGitBaseContent } from '@shared/ui/code-editor';
 
   registerVimFolding();
 
@@ -102,6 +106,7 @@
   const readOnlyCompartment = new Compartment();
   const vimCompartment = new Compartment();
   const softWrapCompartment = new Compartment();
+  const numberingCompartment = new Compartment();
   const viewModeCompartment = new Compartment();
   const filePathCompartment = new Compartment();
   const onNavigateCompartment = new Compartment();
@@ -569,6 +574,8 @@
 
   const livePreviewExtensions = [
     frontmatterFolding,
+    frontmatterGuard,
+    inlinePreviewPlugin,
     livePreviewTheme,
     syntaxHighlighting(livePreviewHighlightStyle),
     mermaidLivePreviewField,
@@ -1128,9 +1135,10 @@
         gitDiffGutter(gitBaseContent),
         undoRedoExtension(),
         commentExtension(),
-        yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer] }) }),
+        yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer, Strikethrough] }) }),
         highlightLivePreviewPlugin(),
         wikilinkAutocomplete,
+        numberingCompartment.of(numberedHeadings()),
         imagePasteExtension,
         softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
         keymap.of(searchKeymap as any),
@@ -1160,6 +1168,19 @@
   function foldInitialFrontmatter(view: EditorView) {
     const endPos = frontmatterEnd(view.state.doc);
     if (endPos === null) return;
+    if (viewMode !== 'source') {
+      // En vivo no se pliega: se oculta. Si no hay línea debajo, se añade para el cursor
+      if (endPos === view.state.doc.length) {
+        const wasInternal = isInternalUpdate;
+        isInternalUpdate = true;
+        view.dispatch({ changes: { from: endPos, insert: '\n' }, annotations: frontmatterWrite.of(true) });
+        isInternalUpdate = wasInternal;
+      }
+      if (hiddenFrontmatterEnd(view.state) !== null) {
+        view.dispatch({ selection: view.state.selection });
+        return;
+      }
+    }
     const moveSelection =
       view.state.selection.main.head <= endPos
         ? { anchor: Math.min(endPos + 1, view.state.doc.length) }
@@ -1237,6 +1258,17 @@
     }
   });
 
+  // La numeración de títulos solo se dibuja en el modo En vivo
+  const numberedHeadings = () =>
+    headingStyleMode === 'numbered' && viewMode === 'live' ? markdownNumberedHeadingsExtension() : [];
+
+  $effect(() => {
+    const extension = numberedHeadings();
+    if (editorView) {
+      editorView.dispatch({ effects: numberingCompartment.reconfigure(extension) });
+    }
+  });
+
   // Reaccionar a cambios en softWrap
   $effect(() => {
     const wrap = softWrap;
@@ -1308,9 +1340,10 @@
                 gitDiffGutter(gitBaseContent),
                 undoRedoExtension(),
           commentExtension(),
-                yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer] }) }),
+                yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer, Strikethrough] }) }),
           highlightLivePreviewPlugin(),
                 wikilinkAutocomplete,
+                numberingCompartment.of(numberedHeadings()),
                 softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
                 keymap.of(searchKeymap as any),
                 renameOccurrencesKeymap(),
@@ -1379,12 +1412,30 @@
 
   let frontmatterMetadata = $derived(isMarkdown ? extractFrontmatterAndBody(content).metadata : {});
 
+  let yamlShown = $state(false);
+  // Al cambiar de modo el bloque vuelve a ocultarse
+  $effect(() => {
+    viewMode;
+    yamlShown = false;
+  });
+
+  function toggleYaml() {
+    if (!editorView) return;
+    yamlShown = !yamlShown;
+    const end = frontmatterEnd(editorView.state.doc);
+    // Al mostrarlo se despliega, por si venía plegado del modo Fuente
+    const unfold = yamlShown && end !== null ? [unfoldEffect.of({ from: editorView.state.doc.line(1).to, to: end })] : [];
+    editorView.dispatch({ effects: [showFrontmatterYaml.of(yamlShown), ...unfold] });
+    if (!yamlShown) editorView.dispatch({ selection: editorView.state.selection });
+    editorView.focus();
+  }
+
   function handleFrontmatterChange(nextMetadata: Record<string, any>) {
     if (!editorView) return;
     const currentDoc = editorView.state.doc.toString();
     const nextDoc = replaceFrontmatter(currentDoc, nextMetadata);
     if (nextDoc !== currentDoc) {
-      editorView.dispatch({ changes: minimalChange(currentDoc, nextDoc) });
+      editorView.dispatch({ changes: minimalChange(currentDoc, nextDoc), annotations: frontmatterWrite.of(true) });
       foldInitialFrontmatter(editorView);
     }
   }
@@ -1404,7 +1455,7 @@
       if (c !== editorView.state.doc.toString()) {
         const wasEmpty = editorView.state.doc.length === 0;
         isInternalUpdate = true;
-        editorView.dispatch({ changes: minimalChange(editorView.state.doc.toString(), c) });
+        editorView.dispatch({ changes: minimalChange(editorView.state.doc.toString(), c), annotations: frontmatterWrite.of(true) });
         if (wasEmpty) foldInitialFrontmatter(editorView);
         isInternalUpdate = false;
         emitSelectionInfo(editorView.state);
@@ -1425,6 +1476,9 @@
   {/if}
   {#if isMarkdown && viewMode === 'live' && Object.keys(frontmatterMetadata).length > 0}
     <div class="editor-properties-bar">
+      <button type="button" class="yaml-toggle" aria-pressed={yamlShown} onclick={toggleYaml}>
+        {yamlShown ? t('noteProperties.hideYaml') : t('noteProperties.showYaml')}
+      </button>
       <NoteProperties
         metadata={frontmatterMetadata}
         defaultMode={appSettings.propertiesViewMode === 'hidden' ? 'hidden' : 'collapsed'}
@@ -1459,6 +1513,18 @@
   .editor-properties-bar {
     padding: 8px 24px 0;
     flex-shrink: 0;
+  }
+
+  .yaml-toggle {
+    float: right;
+    margin: 4px 0 0 8px;
+    padding: 2px 8px;
+    font-size: 11px;
+    border: 1px solid var(--border-primary, #d0d7de);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary, #656d76);
+    cursor: pointer;
   }
 
   .editor-properties-bar :global(.note-properties-card) {

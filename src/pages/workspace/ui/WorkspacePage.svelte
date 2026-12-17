@@ -2973,6 +2973,11 @@
 
   // Rutas que ya no existen tras un renombrado: evita que un guardado tardío las recree en disco
   const renamedAwayPaths = new Set<string>();
+  // Rutas que se están renombrando o moviendo: el vigilante las da por eliminadas antes de que la
+  // pestaña pase a la ruta nueva, y no hay que cerrarla
+  const relocatingPaths = new Set<string>();
+  const isRelocating = (path: string) =>
+    [...relocatingPaths].some((p) => path === p || path.startsWith(`${p}/`));
 
   /** Pide confirmación para tocar archivos protegidos (bloqueados): con cambios pendientes solo permite guardar y continuar, o cancelar. */
   async function confirmProtectedRelocation(paths: string[], action: 'rename' | 'move'): Promise<boolean> {
@@ -3074,11 +3079,14 @@
 
     // El buffer en memoria (p. ej. un Excalidraw abierto) debe estar en disco antes de mover el archivo
     await flushAllModifiedTabs([relativePath]);
-    const renamedPath = await vaultRepository.renameItem(relativePath, newName);
-    if (renamedPath === relativePath) return renamedPath;
-
-    await relocateOpenPaths(relativePath, renamedPath);
-    return renamedPath;
+    relocatingPaths.add(relativePath);
+    try {
+      const renamedPath = await vaultRepository.renameItem(relativePath, newName);
+      if (renamedPath !== relativePath) await relocateOpenPaths(relativePath, renamedPath);
+      return renamedPath;
+    } finally {
+      relocatingPaths.delete(relativePath);
+    }
   }
 
   /** Mueve elementos a otra carpeta conservando abiertas las pestañas afectadas. Devuelve los pares movidos. */
@@ -3087,12 +3095,17 @@
     if (!(await confirmProtectedRelocation(paths, 'move'))) return [];
 
     await flushAllModifiedTabs(paths);
-    const moved = await vaultApi.moveItems(paths, destDir);
-    // Mover una carpeta y un hijo suyo a la vez: la ruta del hijo ya se trasladó con la carpeta
-    for (const { from, to } of moved) {
-      await relocateOpenPaths(from, to);
+    for (const path of paths) relocatingPaths.add(path);
+    try {
+      const moved = await vaultApi.moveItems(paths, destDir);
+      // Mover una carpeta y un hijo suyo a la vez: la ruta del hijo ya se trasladó con la carpeta
+      for (const { from, to } of moved) {
+        await relocateOpenPaths(from, to);
+      }
+      return moved;
+    } finally {
+      for (const path of paths) relocatingPaths.delete(path);
     }
-    return moved;
   }
 
   let titleClickTimer: ReturnType<typeof setTimeout> | null = null;
@@ -3404,7 +3417,7 @@
           const affectedTabs = openTabPaths.filter((p) => p === delPath || p.startsWith(`${delPath}/`));
           for (const tabPath of affectedTabs) {
             const note = openedNotes[tabPath];
-            if (!note || note.content === note.savedContent) {
+            if (!isRelocating(tabPath) && (!note || note.content === note.savedContent)) {
               closeTab(tabPath);
             }
           }
