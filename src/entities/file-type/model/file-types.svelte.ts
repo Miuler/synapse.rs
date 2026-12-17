@@ -153,6 +153,11 @@ class FileTypesManager {
     return lower.endsWith('.dbml');
   }
 
+  /** Modelo de Archi: se ven sus vistas dibujadas. */
+  isArchimateFile(path: string | null | undefined): boolean {
+    return this.matchesExtension(path, ['archimate']);
+  }
+
   isDrawingFile(path: string | null | undefined): boolean {
     if (!path) return false;
     const lower = path.toLowerCase().split('?')[0].split('#')[0];
@@ -235,6 +240,7 @@ export const isPlantUmlFile = (path: string | null | undefined) => fileTypesMana
 export const isDbmlFile = (path: string | null | undefined) => fileTypesManager.isDbmlFile(path);
 export const isDrawingFile = (path: string | null | undefined) => fileTypesManager.isDrawingFile(path);
 export const isBoardFile = (path: string | null | undefined) => fileTypesManager.isBoardFile(path);
+export const isArchimateFile = (path: string | null | undefined) => fileTypesManager.isArchimateFile(path);
 export const isDrawioFile = (path: string | null | undefined) => fileTypesManager.isDrawioFile(path);
 export const isDrawioPngFile = (path: string | null | undefined) => fileTypesManager.isDrawioPngFile(path);
 export const isPdfFile = (path: string | null | undefined) => fileTypesManager.isPdfFile(path);

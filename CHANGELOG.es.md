@@ -16,6 +16,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Modelos ArchiMate (`.archimate`, de Archi): al abrir uno se dibujan sus vistas con archimate-js, con selector de vista, desplazamiento y zoom; el XML sigue a un clic.
 - Tableros vinculados a un gestor de issues: en la configuración del origen se eligen las etiquetas y el sprint (incluido el actual) con los que se crean las tareas nuevas, con autocompletado del proyecto del tablero. El sprint solo está disponible en Azure DevOps.
 - Tableros: un buscador que mira en todos los campos de las tareas (también comentarios y descripción), sin distinguir mayúsculas ni tildes.
 - Tableros en vista de tabla: un menú «Columnas» elige cuáles se ven; la elección se guarda en el frontmatter del tablero (`fields.table`).

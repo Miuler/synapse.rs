@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ArchiMate models (`.archimate`, from Archi): opening one draws its views with archimate-js, with a view picker, pan and zoom; the XML stays one click away.
 - Boards linked to an issue tracker: the source settings let you choose the tags and the sprint (including the current one) that new tasks are created with, with autocomplete from the board’s project. Sprint is available for Azure DevOps only.
 - Boards: a search box that looks in every field of the tasks (including comments and description), ignoring case and accents.
 - Boards in table view: a “Columns” menu chooses which columns are shown; the choice is saved in the board’s frontmatter (`fields.table`).

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArchimateViewer } from '@features/archimate-viewer';
   import { listenNativeDrop } from '@shared/lib/native-drop';
   import { openPrompt } from '@shared/ui/prompt-dialog';
   import {debug, info, warn, error} from '@tauri-apps/plugin-log';
@@ -72,6 +73,7 @@
     isD2File,
     isPlantUmlFile,
     isDbmlFile,
+    isArchimateFile,
     isDrawingFile,
     isDrawioFile,
     isDrawioPngFile,
@@ -5134,6 +5136,7 @@
               isImageFile(tabFile) ||
               isDrawing ||
               isDrawioFile(tabFile) ||
+              isArchimateFile(tabFile) ||
               isPdfFile(tabFile) ||
               isExcelFile(tabFile) ||
               isDocxFile(tabFile) ||
@@ -5164,7 +5167,20 @@
               </div>
             {:else}
               {#key note?.lastReloaded}
-                {#if isDrawioFile(tabFile)}
+                {#if isArchimateFile(tabFile)}
+                  <ArchimateViewer
+                    {content}
+                    isActive={tabPath === activePath}
+                    readOnly={!paneEditing}
+                    vimMode={isVimMode}
+                    onChange={(updatedContent) => {
+                      if (openedNotes[tabFile]) {
+                        openedNotes[tabFile].content = updatedContent;
+                      }
+                      debouncedPersistVaultItemToRust(vaultItem);
+                    }}
+                  />
+                {:else if isDrawioFile(tabFile)}
                   <DrawioViewer
                     filePath={tabFile}
                     format="xml"

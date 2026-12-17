@@ -265,6 +265,12 @@ export const es: TranslationSchema = {
       outline: 'muestra el índice de la nota',
     },
   },
+  archimate: {
+    view: 'Vista',
+    fit: 'Ajustar a la ventana',
+    error: 'No se pudo dibujar el modelo: {detail}',
+    noViews: 'El modelo no tiene vistas.',
+  },
   board: {
     search: 'Buscar en las tareas…',
     chooseColumns: 'Columnas',

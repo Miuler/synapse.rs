@@ -264,6 +264,12 @@ export const en = {
       outline: 'shows the outline of the note',
     },
   },
+  archimate: {
+    view: 'View',
+    fit: 'Fit to window',
+    error: 'Could not draw the model: {detail}',
+    noViews: 'The model has no views.',
+  },
   board: {
     search: 'Search tasks…',
     chooseColumns: 'Columns',
