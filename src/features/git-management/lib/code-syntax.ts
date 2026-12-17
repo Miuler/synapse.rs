@@ -6,6 +6,7 @@ import { yaml } from '@codemirror/lang-yaml';
 import { json } from '@codemirror/lang-json';
 import { sql } from '@codemirror/lang-sql';
 import { markdown } from '@codemirror/lang-markdown';
+import { noSetextLezer } from '@shared/lib/markdown-no-setext';
 
 const highlight = HighlightStyle.define([
   { tag: tags.heading, color: 'var(--accent, #0969da)', fontWeight: 'bold' },
@@ -21,7 +22,7 @@ function language(path: string): Extension[] {
   if (/\.ya?ml$/.test(lower)) return [yaml()];
   if (/\.jsonc?$/.test(lower)) return [json()];
   if (lower.endsWith('.sql')) return [sql()];
-  if (/\.(md|markdown)$/.test(lower)) return [markdown()];
+  if (/\.(md|markdown)$/.test(lower)) return [markdown({ extensions: [noSetextLezer] })];
   return [];
 }
 

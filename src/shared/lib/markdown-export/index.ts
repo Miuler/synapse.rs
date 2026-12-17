@@ -1,8 +1,10 @@
 import { Marked } from 'marked';
+import { noSetextMarked } from '@shared/lib/markdown-no-setext';
 import { writeRichClipboard } from '@shared/lib/rich-copy';
 import { tableSpanExtension } from '@shared/lib/markdown-tables';
 
 const exportMarked = new Marked({ gfm: true });
+exportMarked.use(noSetextMarked());
 exportMarked.use(tableSpanExtension());
 
 function stripFrontmatter(md: string): string {

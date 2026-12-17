@@ -22,6 +22,7 @@
   import { json } from '@codemirror/lang-json';
   import { sql } from '@codemirror/lang-sql';
   import { markdown } from '@codemirror/lang-markdown';
+  import { noSetextLezer } from '@shared/lib/markdown-no-setext';
   import { vim } from '@replit/codemirror-vim';
   import { undoRedoExtension } from '@shared/lib/editor-history';
   import { commentExtension } from '@shared/lib/editor-comment';
@@ -105,7 +106,7 @@
     if (lower.endsWith('.yaml') || lower.endsWith('.yml')) return [yaml()];
     if (lower.endsWith('.json') || lower.endsWith('.jsonc')) return [json()];
     if (lower.endsWith('.sql')) return [sql()];
-    if (lower.endsWith('.md') || lower.endsWith('.markdown')) return [markdown()];
+    if (lower.endsWith('.md') || lower.endsWith('.markdown')) return [markdown({ extensions: [noSetextLezer] })];
     return [];
   }
 

@@ -2,10 +2,12 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemir
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { Marked } from 'marked';
+import { noSetextMarked } from '@shared/lib/markdown-no-setext';
 import { calloutMarkedExtension, parseCalloutHeader } from '@shared/lib/markdown-callouts';
 import { tableSpanExtension } from '@shared/lib/markdown-tables';
 
 const calloutMarked = new Marked();
+calloutMarked.use(noSetextMarked());
 calloutMarked.use(tableSpanExtension());
 calloutMarked.use(calloutMarkedExtension());
 

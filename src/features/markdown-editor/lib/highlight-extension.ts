@@ -1,5 +1,5 @@
 import { startCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { RangeSetBuilder, StateField, type Text } from '@codemirror/state';
+import { RangeSetBuilder, type Text } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import {
   HIGHLIGHT_COLORS,
@@ -118,31 +118,3 @@ export function highlightLivePreviewPlugin() {
 
   return [livePreview, autoTrigger];
 }
-
-function buildHiddenFrontmatter(doc: Text): DecorationSet {
-  if (doc.lines < 2 || doc.line(1).text.trim() !== '---') return Decoration.none;
-  for (let ln = 2; ln <= Math.min(doc.lines, 100); ln++) {
-    const t = doc.line(ln).text.trim();
-    if (t === '---' || t === '...') {
-      const endPos = ln < doc.lines ? doc.line(ln + 1).from : doc.line(ln).to;
-      const builder = new RangeSetBuilder<Decoration>();
-      builder.add(0, endPos, Decoration.replace({ block: true }));
-      return builder.finish();
-    }
-  }
-  return Decoration.none;
-}
-
-/**
- * Oculta el bloque YAML frontmatter en CodeMirror cuando se está en modo Live Preview
- * (ya que se edita desde el panel visual de Propiedades).
- */
-export const hideFrontmatterInLivePreview = StateField.define<DecorationSet>({
-  create(state) {
-    return buildHiddenFrontmatter(state.doc);
-  },
-  update(value, tr) {
-    return tr.docChanged ? buildHiddenFrontmatter(tr.state.doc) : value;
-  },
-  provide: (f) => EditorView.decorations.from(f),
-});

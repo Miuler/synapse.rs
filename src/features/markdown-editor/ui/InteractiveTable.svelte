@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { Marked } from 'marked';
+  import { noSetextMarked } from '@shared/lib/markdown-no-setext';
   import DOMPurify from 'dompurify';
   import { highlightMarkedExtension } from '../lib/highlight-extension';
   import {
@@ -236,6 +237,7 @@
   }
 
   const inlineMarked = new Marked({ breaks: true, gfm: true });
+  inlineMarked.use(noSetextMarked());
   inlineMarked.use(highlightMarkedExtension());
   let editingCell = $state<{ row: number; col: number } | null>(null);
 

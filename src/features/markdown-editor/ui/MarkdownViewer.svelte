@@ -2,13 +2,14 @@
   import { lineOfTableRow, tableLineRanges, tableRowAtLine } from '../lib/table-anchor';
   import { onMount, onDestroy, untrack, tick } from 'svelte';
   import { basicSetup } from 'codemirror';
-  import { EditorView, keymap } from '@codemirror/view';
-  import { EditorState, Compartment } from '@codemirror/state';
+  import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
+  import { EditorState, Compartment, type Text } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
+  import { noSetextLezer } from '@shared/lib/markdown-no-setext';
   import { yamlFrontmatter } from '@codemirror/lang-yaml';
-  import { highlightLivePreviewPlugin, hideFrontmatterInLivePreview } from '../lib/highlight-extension';
+  import { highlightLivePreviewPlugin } from '../lib/highlight-extension';
   import { mermaidLanguageDescription } from 'codemirror-lang-mermaid';
-  import { syntaxHighlighting, HighlightStyle, foldEffect } from '@codemirror/language';
+  import { syntaxHighlighting, HighlightStyle, foldEffect, foldService } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
   import { vim } from '@replit/codemirror-vim';
   import { undoRedoExtension, saveEditorHistory, restoreEditorState } from '@shared/lib/editor-history';
@@ -515,6 +516,22 @@
     { tag: tags.content, color: 'var(--text-primary, #1f2328)' },
   ]);
 
+  /** Posición del final de la línea que cierra el frontmatter, o `null` si no hay bloque. */
+  function frontmatterEnd(doc: Text): number | null {
+    if (doc.lines < 2 || doc.line(1).text.trim() !== '---') return null;
+    for (let ln = 2; ln <= Math.min(doc.lines, 100); ln++) {
+      const t = doc.line(ln).text.trim();
+      if (t === '---' || t === '...') return doc.line(ln).to;
+    }
+    return null;
+  }
+
+  /** Da al margen la flecha para volver a plegar el frontmatter una vez desplegado. */
+  const frontmatterFolding = foldService.of((state, lineStart) => {
+    const end = lineStart === 0 ? frontmatterEnd(state.doc) : null;
+    return end === null ? null : { from: state.doc.line(1).to, to: end };
+  });
+
   const livePreviewTheme = EditorView.theme({
     '&': {
       fontFamily: 'var(--font-text, var(--main-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif)) !important',
@@ -551,6 +568,7 @@
   });
 
   const livePreviewExtensions = [
+    frontmatterFolding,
     livePreviewTheme,
     syntaxHighlighting(livePreviewHighlightStyle),
     mermaidLivePreviewField,
@@ -601,6 +619,7 @@
   });
 
   const sourceModeExtensions = [
+    frontmatterFolding,
     sourceModeTheme,
     syntaxHighlighting(sourceModeHighlightStyle),
   ];
@@ -1071,10 +1090,24 @@
         lastContent = newText;
         if (onChange) onChange(newText);
       }
+      refoldRestoredFrontmatter(update);
       if (update.selectionSet || update.docChanged) {
         emitSelectionInfo(update.state);
       }
     });
+  }
+
+  /** Si el bloque se rompió al editarlo y vuelve a cerrarse, se pliega cuando el cursor sale de él. */
+  let pendingRefold = false;
+  function refoldRestoredFrontmatter(update: ViewUpdate) {
+    const end = frontmatterEnd(update.state.doc);
+    if (update.docChanged && !isInternalUpdate && end !== null && frontmatterEnd(update.startState.doc) === null) {
+      pendingRefold = true;
+    }
+    if (!pendingRefold || end === null || update.state.selection.main.head <= end) return;
+    pendingRefold = false;
+    // No se puede despachar desde dentro de una actualización
+    queueMicrotask(() => foldInitialFrontmatter(update.view));
   }
 
   function initEditor() {
@@ -1095,9 +1128,8 @@
         gitDiffGutter(gitBaseContent),
         undoRedoExtension(),
         commentExtension(),
-        yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
+        yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer] }) }),
         highlightLivePreviewPlugin(),
-        ...(viewMode === 'live' ? [hideFrontmatterInLivePreview] : []),
         wikilinkAutocomplete,
         imagePasteExtension,
         softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
@@ -1126,25 +1158,16 @@
   }
 
   function foldInitialFrontmatter(view: EditorView) {
-    if (view.state.doc.lines < 2 || view.state.doc.line(1).text.trim() !== '---') return;
-    for (let ln = 2; ln <= Math.min(view.state.doc.lines, 100); ln++) {
-      const t = view.state.doc.line(ln).text.trim();
-      if (t === '---' || t === '...') {
-        const endPos = view.state.doc.line(ln).to;
-        const moveSelection =
-          view.state.selection.main.head <= endPos
-            ? { anchor: Math.min(endPos + 1, view.state.doc.length) }
-            : undefined;
-        view.dispatch({
-          effects: foldEffect.of({
-            from: view.state.doc.line(1).to,
-            to: endPos,
-          }),
-          ...(moveSelection ? { selection: moveSelection } : {}),
-        });
-        break;
-      }
-    }
+    const endPos = frontmatterEnd(view.state.doc);
+    if (endPos === null) return;
+    const moveSelection =
+      view.state.selection.main.head <= endPos
+        ? { anchor: Math.min(endPos + 1, view.state.doc.length) }
+        : undefined;
+    view.dispatch({
+      effects: foldEffect.of({ from: view.state.doc.line(1).to, to: endPos }),
+      ...(moveSelection ? { selection: moveSelection } : {}),
+    });
   }
 
   function focusEditorIfEditable() {
@@ -1285,9 +1308,8 @@
                 gitDiffGutter(gitBaseContent),
                 undoRedoExtension(),
           commentExtension(),
-                yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription] }) }),
+                yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer] }) }),
           highlightLivePreviewPlugin(),
-          ...(viewMode === 'live' ? [hideFrontmatterInLivePreview] : []),
                 wikilinkAutocomplete,
                 softWrapCompartment.of(softWrap ? EditorView.lineWrapping : []),
                 keymap.of(searchKeymap as any),
@@ -1321,6 +1343,7 @@
       editorView.dispatch({
         effects: viewModeCompartment.reconfigure(getActiveExtensions(mode)),
       });
+      if (mode !== 'reading' && previousMode !== null) untrack(() => foldInitialFrontmatter(editorView!));
       if (mode !== 'reading') {
         tick().then(() => {
           editorView?.requestMeasure();

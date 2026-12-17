@@ -1,4 +1,5 @@
 import { Marked, type MarkedExtension } from 'marked';
+import { noSetextMarked } from '@shared/lib/markdown-no-setext';
 import { calloutMarkedExtension } from '@shared/lib/markdown-callouts';
 import { tableSpanExtension } from '@shared/lib/markdown-tables';
 
@@ -60,6 +61,7 @@ export function highlightMarkedExtension(): MarkedExtension {
 }
 
 const sharedMarked = new Marked({ gfm: true, breaks: true });
+sharedMarked.use(noSetextMarked());
 sharedMarked.use(tableSpanExtension());
 sharedMarked.use(calloutMarkedExtension());
 sharedMarked.use(highlightMarkedExtension());

@@ -19,10 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Markdown: Setext headings are disabled. A line of `=` or `-` under a paragraph no longer turns it into a heading; only `#` creates headings (editors, reading view, chat, diff, export and search).
 - Website and README theme screenshots: blurred the file explorer and a tab title that showed personal vault content.
 
 ### Fixed
 
+- Markdown frontmatter: it is now folded by default and can be folded and unfolded from the gutter, in both Source and Live mode (Live mode used to hide it completely).
 - Quick Open (`Ctrl+O`) and content search (`Ctrl+Shift+F`): `.d2` files were classified as Mermaid, so `kind:d2` returned no results and they showed a "MERMAID" badge. They now have their own `d2` kind (the search index is rebuilt once after updating).
 
 ## [1.0.0-beta.14] - 2026-12-14

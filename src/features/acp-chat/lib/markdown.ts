@@ -1,10 +1,12 @@
 import { Marked } from 'marked';
+import { noSetextMarked } from '@shared/lib/markdown-no-setext';
 import DOMPurify from 'dompurify';
 import type { Mention } from '@entities/acp-agent';
 import { tableSpanExtension } from '@shared/lib/markdown-tables';
 import { splitMentions } from './mentions';
 
 const marked = new Marked({ gfm: true, breaks: true });
+marked.use(noSetextMarked());
 marked.use(tableSpanExtension());
 
 /** Enlaces permitidos: los de DOMPurify por defecto más `file:` */

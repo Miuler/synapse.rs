@@ -5,6 +5,7 @@
   import { EditorView, highlightActiveLineGutter, keymap, lineNumbers, tooltips } from '@codemirror/view';
   import { EditorState, Compartment, Prec } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
+  import { noSetextLezer } from '@shared/lib/markdown-no-setext';
   import { yaml } from '@codemirror/lang-yaml';
   import { json } from '@codemirror/lang-json';
   import { sql } from '@codemirror/lang-sql';
@@ -430,7 +431,7 @@
                   ? json()
                   : mode === 'sql'
                     ? sql()
-                    : markdown();
+                    : markdown({ extensions: [noSetextLezer] });
 
     const autocompleteExtension =
       mode === 'd2'

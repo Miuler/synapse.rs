@@ -490,10 +490,11 @@ pub fn extract_markdown_text_and_headings(content: &str) -> (String, String) {
     let mut headings = String::new();
     let mut in_heading = false;
 
-    for event in parser {
+    for (event, range) in parser.into_offset_iter() {
         match event {
             Event::Start(Tag::Heading { .. }) => {
-                in_heading = true;
+                // Los títulos Setext no cuentan como título en Synapse
+                in_heading = content[range].starts_with('#');
             }
             Event::End(TagEnd::Heading(_)) => {
                 in_heading = false;

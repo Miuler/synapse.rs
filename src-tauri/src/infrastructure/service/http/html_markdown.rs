@@ -2,7 +2,8 @@
 //! sin código, sin HTML y sin nada que se cargue solo de la red al mostrarlo.
 
 use dom_query::Document;
-use pulldown_cmark::{Event, Options, Parser, Tag, html};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd, html};
+use std::ops::Range;
 
 /// Elementos que no aportan texto.
 const SKIPPED: [&str; 7] = [
@@ -150,6 +151,36 @@ pub fn loses_format(html: &str) -> bool {
     })
 }
 
+/// Synapse no usa los títulos Setext: vuelven a ser párrafo, con su subrayado como texto
+/// (o como separador si son tres guiones o más).
+fn without_setext<'a>(source: &'a str, event: Event<'a>, range: Range<usize>) -> Vec<Event<'a>> {
+    let slice = &source[range];
+    if slice.starts_with('#') {
+        return vec![event];
+    }
+    match event {
+        Event::Start(Tag::Heading { .. }) => vec![Event::Start(Tag::Paragraph)],
+        Event::End(TagEnd::Heading(_)) => {
+            let underline = slice
+                .trim_end()
+                .rsplit('\n')
+                .next()
+                .unwrap_or_default()
+                .trim_start_matches([' ', '\t', '>']);
+            if underline.starts_with("---") {
+                vec![Event::End(TagEnd::Paragraph), Event::Rule]
+            } else {
+                vec![
+                    Event::SoftBreak,
+                    Event::Text(underline.into()),
+                    Event::End(TagEnd::Paragraph),
+                ]
+            }
+        }
+        other => vec![other],
+    }
+}
+
 /// El Markdown como HTML para el proveedor. El HTML que traiga escrito va como texto y los enlaces
 /// que ejecuten algo se quedan sin destino.
 pub fn to_html(markdown: &str) -> String {
@@ -157,6 +188,8 @@ pub fn to_html(markdown: &str) -> String {
         markdown,
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
     )
+    .into_offset_iter()
+    .flat_map(|(event, range)| without_setext(markdown, event, range))
     .map(|event| match event {
         Event::Html(raw) | Event::InlineHtml(raw) => Event::Text(raw),
         Event::Start(Tag::Link {
@@ -182,7 +215,7 @@ pub fn to_html(markdown: &str) -> String {
             title,
             id,
         }),
-        Event::End(pulldown_cmark::TagEnd::Image) => Event::End(pulldown_cmark::TagEnd::Link),
+        Event::End(TagEnd::Image) => Event::End(TagEnd::Link),
         other => other,
     });
     let mut out = String::new();
@@ -213,6 +246,15 @@ pub fn from_text(text: &str, format: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn los_titulos_setext_no_son_titulos() {
+        for source in ["Mi texto\n=", "Mi texto\n-", "Mi texto\n---"] {
+            assert!(!to_html(source).contains("<h1") && !to_html(source).contains("<h2"), "{source}: {}", to_html(source));
+        }
+        assert!(to_html("Mi texto\n---").contains("<hr"));
+        assert!(to_html("# Hola").contains("<h1>"));
+    }
 
     #[test]
     fn conserva_la_estructura() {
