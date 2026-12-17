@@ -1494,6 +1494,22 @@ impl IssueProvider for AzureDevOpsClient {
                     .as_deref()
                     .map(|a| set_field("System.AssignedTo", a)),
             );
+            if !new.tags.is_empty() {
+                patch.push(set_field("System.Tags", &new.tags.join("; ")));
+            }
+            if let Some(wanted) = new.iteration.as_deref().filter(|i| !i.is_empty()) {
+                let path = if wanted == CURRENT {
+                    let nodes = self.classification(&project, "Iterations").await?;
+                    // Con varias en curso (anidadas), la más específica
+                    current_iterations(&nodes, &new.today)
+                        .into_iter()
+                        .max_by_key(|path| path.matches('\\').count())
+                        .ok_or_else(|| IssueError::new(Kind::NoCurrentIteration, scope))?
+                } else {
+                    wanted.to_string()
+                };
+                patch.push(set_field("System.IterationPath", &path));
+            }
             if let Some(markdown) = new.description.as_deref().filter(|d| !d.trim().is_empty()) {
                 let field = if new.issue_type == "Bug" {
                     REPRO_STEPS

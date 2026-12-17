@@ -160,6 +160,14 @@ pub struct NewIssue {
     /// Markdown.
     #[serde(default)]
     pub description: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Ruta de la iteración; `@current`, la que esté en curso el día `today`.
+    #[serde(default)]
+    pub iteration: Option<String>,
+    /// `AAAA-MM-DD`.
+    #[serde(default)]
+    pub today: String,
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@
   antes, porque el proveedor conserva el original.
 -->
 <script lang="ts">
+  import { DateField } from '@shared/ui/date-field';
   import { ExternalLink, SquareCheckBig, Send, Pencil, Copy, Check, Hash, ListOrdered } from 'lucide-svelte';
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
@@ -737,26 +738,22 @@
         {#if folder}
           <dt>{t('board.dueDate')}</dt>
           <dd class="detail-due">
-            <input
-              type="date"
-              aria-label={t('board.dueDate')}
+            <DateField
+              label={t('board.dueDate')}
               disabled={readOnly}
+              clearable
               value={task.dueDate ?? ''}
-              onchange={(e) => onUpdate({ dueDate: e.currentTarget.value || undefined })}
+              onChange={(value) => onUpdate({ dueDate: value || undefined })}
             />
           </dd>
         {/if}
         <dt>{t('board.detail.start')}</dt>
         <dd class="detail-start">
-          <input
-            type="date"
-            aria-label={t('board.detail.start')}
+          <DateField
+            label={t('board.detail.start')}
             disabled={readOnly}
             value={task.start}
-            onchange={(e) => {
-              if (e.currentTarget.value) onUpdate({ start: e.currentTarget.value });
-              else e.currentTarget.value = task.start;
-            }}
+            onChange={(start) => onUpdate({ start })}
           />
         </dd>
         <dt>{t('board.detail.durationDays')}</dt>
@@ -1031,6 +1028,8 @@
   }
 
   input:not(.comment-form input),
+  .detail-due :global(.date-field input),
+  .detail-start :global(.date-field input),
   select,
   textarea {
     width: 100%;

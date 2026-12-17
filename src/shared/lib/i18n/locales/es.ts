@@ -2,6 +2,8 @@ import type { TranslationSchema } from './index';
 
 export const es: TranslationSchema = {
   common: {
+    datePlaceholder: 'dd/mm/aaaa',
+    openCalendar: 'Abrir calendario',
     save: 'Guardar',
     cancel: 'Cancelar',
     delete: 'Eliminar',
@@ -264,6 +266,9 @@ export const es: TranslationSchema = {
     },
   },
   board: {
+    search: 'Buscar en las tareas…',
+    chooseColumns: 'Columnas',
+    reference: 'Referencia',
     urgency: { settings: 'Colores de urgencia', legend: 'Las tareas empezadas se ven más rojas cuanto más llevan sin avanzar: sin cambiar de estado ni recibir un comentario de su responsable.', from: 'Empieza a los (días)', to: 'Rojo máximo a los (días)', purple: 'Vencida, o sin fecha de inicio o de vencimiento.', noStart: 'Sin inicio', stuck: 'Sin avance {days} d', overdue: 'Vencida hace {days} d', soon: 'Vence en {days} d', today: 'Vence hoy', none: 'Sin fin' },
     newMenu: 'Nuevo tablero (.board.md)',
     newKind: 'Tablero de tareas (Kanban, Gantt)',
@@ -494,6 +499,8 @@ export const es: TranslationSchema = {
       removeValue: 'Quitar {value}',
       loading: 'Cargando…',
       scopeFirst: 'Escribe primero la URL del proyecto.',
+      newTags: 'Etiquetas de las tareas nuevas (opcional)',
+      newIteration: 'Sprint de las tareas nuevas (opcional)',
       me: 'Yo',
       current: 'Iteración en curso',
       unlinkTitle: '¿Desvincular las tareas?',

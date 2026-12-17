@@ -9,6 +9,17 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Corregido
+
+- Fechas de las tareas: el calendario ya no es el del sistema, que se veía oscuro e ilegible con temas claros; sigue el tema de la aplicación.
+- Tabla del tablero: el título de la tarea ya no queda aplastado y las filas ya no se transparentan bajo las cabeceras.
+
+### Añadido
+
+- Tableros vinculados a un gestor de issues: en la configuración del origen se eligen las etiquetas y el sprint (incluido el actual) con los que se crean las tareas nuevas, con autocompletado del proyecto del tablero. El sprint solo está disponible en Azure DevOps.
+- Tableros: un buscador que mira en todos los campos de las tareas (también comentarios y descripción), sin distinguir mayúsculas ni tildes.
+- Tableros en vista de tabla: un menú «Columnas» elige cuáles se ven; la elección se guarda en el frontmatter del tablero (`fields.table`).
+
 ## [1.0.0-beta.15] - 2026-12-17
 
 ### Añadido

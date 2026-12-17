@@ -53,6 +53,10 @@ export interface IssueSource {
   issue_type?: string;
   /** A quién se asignan las que se crean; vacío, a nadie. */
   assignee?: string;
+  /** Etiquetas con las que nacen las tareas. */
+  new_tags?: string[];
+  /** Iteración (sprint) en la que nacen; `@current`, la que esté en curso al crearlas. */
+  new_iteration?: string;
   /** Estados de cada columna: el primero es el que se envía, todos valen al traer. */
   states?: Record<string, string[]>;
   links?: Record<string, IssueLink>;
@@ -515,7 +519,7 @@ export interface IssueFields {
 /** Escrituras en el proveedor. */
 export interface IssueWriter {
   update(id: string, revision: string | null, changes: IssueFields): Promise<Issue>;
-  create(type: string, title: string, extra?: { assignee?: string; description?: string }): Promise<Issue>;
+  create(type: string, title: string, extra?: { assignee?: string; description?: string; tags?: string[]; iteration?: string }): Promise<Issue>;
   /** Devuelve el id del comentario creado, si el proveedor lo dice. */
   comment(id: string, text: string): Promise<string | null | void>;
   editComment(id: string, comment: string, text: string): Promise<unknown>;
@@ -616,7 +620,13 @@ export async function runPush(
       let item = await writer.create(
         task.type || doc.source?.issue_type?.trim() || provider.default_issue_type,
         task.title,
-        { assignee: task.assignee, description },
+        {
+          assignee: task.assignee,
+          description,
+          // Lo que diga la tarea manda sobre lo configurado en el tablero
+          tags: task.tags ?? doc.source?.new_tags,
+          iteration: task.iteration ?? doc.source?.new_iteration,
+        },
       );
       // Nace en su estado inicial; la columna de la tarea se envía después
       const initial = columnOf(doc, provider, item.state) ?? doc.columns[0]?.id ?? 'todo';

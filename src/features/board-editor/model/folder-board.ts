@@ -179,6 +179,7 @@ export function boardFile(previous: BoardFile, doc: BoardDocument): BoardFile {
     defaultView: doc.defaultView,
     columns: doc.columns,
     columnWidths: doc.columnWidths ?? {},
+    fields: doc.fields ?? previous.fields,
     extraFrontmatter: doc.extraFrontmatter ?? '',
     source,
     order: doc.tasks.map((task) => task.id),

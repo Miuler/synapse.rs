@@ -40,6 +40,8 @@
   let mode = $state<QueryMode>(initial && usesFilter(initial) ? 'criteria' : initial?.query?.trim() ? 'custom' : 'mine');
   let query = $state(initial?.query ?? '');
   let filter = $state<IssueFilter>(structuredClone($state.snapshot(initial?.filter) ?? {}));
+  let newTags = $state<string[]>([...(initial?.new_tags ?? [])]);
+  let newIteration = $state(initial?.new_iteration ?? '');
   /** Los estados de cada columna, como se escriben: separados por comas. */
   let stateText = $state<Record<string, string>>(
     Object.fromEntries(untrack(() => columns).map(({ id }) => [id, initial?.states?.[id]?.join(', ') ?? ''])),
@@ -132,6 +134,16 @@
     }
   }
 
+  /** Para las tareas nuevas: lo del proyecto y lo que ya se ve en las tareas del tablero. */
+  async function loadNew(criterion: 'tag' | 'iteration') {
+    const values = await load(criterion);
+    if (criterion !== 'tag' || !draft.scope || draft.scope !== initial?.scope) return values;
+    const linked = Object.values(initial?.links ?? {}).map((link) => link.id);
+    if (!linked.length) return values;
+    const seen = await fetchIssues(draft, '', linked).then((found) => found.items, () => []);
+    return [...new Set([...values, ...seen.flatMap((issue) => issue.labels ?? [])])];
+  }
+
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (saving) return;
@@ -147,6 +159,11 @@
         if (optional[key]) next[key] = optional[key];
         else delete next[key];
       }
+      const tags = $state.snapshot(newTags);
+      if (tags.length) next.new_tags = tags;
+      else delete next.new_tags;
+      if (newIteration) next.new_iteration = newIteration;
+      else delete next.new_iteration;
       delete next.query;
       delete next.filter;
       delete next.filter_query;
@@ -271,6 +288,27 @@
       {t('issues.assignee')}
       <input name="assignee" bind:value={assignee} />
     </label>
+    {#key `${draft.scope} ${connection}`}
+      {#if provider.filter_criteria?.includes('tag')}
+        <FilterPicker
+          id="new-tags"
+          label={t('issues.source.newTags')}
+          selected={newTags}
+          load={() => loadNew('tag')}
+          onChange={(values) => (newTags = values)}
+        />
+      {/if}
+      {#if provider.filter_criteria?.includes('iteration')}
+        <FilterPicker
+          id="new-iteration"
+          label={t('issues.source.newIteration')}
+          selected={newIteration ? [newIteration] : []}
+          load={() => loadNew('iteration')}
+          {display}
+          onChange={(values) => (newIteration = values.at(-1) ?? '')}
+        />
+      {/if}
+    {/key}
 
     {#if error}<p class="note error" role="alert">{error}</p>{/if}
     <div class="actions">

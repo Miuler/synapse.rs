@@ -476,6 +476,9 @@ impl IssueProvider for GitHubClient {
             if let Some(assignee) = &issue.assignee {
                 payload["assignees"] = json!([assignee]);
             }
+            if !issue.tags.is_empty() {
+                payload["labels"] = json!(issue.tags);
+            }
             let path = format!("/repos/{owner}/{repo}/issues");
             let v = self.request(Method::POST, &path, Some(payload)).await?;
             issue_from_json(&v, scope)

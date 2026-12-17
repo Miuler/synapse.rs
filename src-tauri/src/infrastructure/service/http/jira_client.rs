@@ -471,6 +471,9 @@ impl IssueProvider for JiraClient {
             {
                 fields["description"] = json!(desc);
             }
+            if !item.tags.is_empty() {
+                fields["labels"] = json!(item.tags);
+            }
             let created = self
                 .request_json(
                     Method::POST,
@@ -671,6 +674,9 @@ mod tests {
                     issue_type: "Task".into(),
                     description: None,
                     assignee: None,
+                    tags: Vec::new(),
+                    iteration: None,
+                    today: String::new(),
                 },
             )
             .await

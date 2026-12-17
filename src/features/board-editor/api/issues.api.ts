@@ -61,7 +61,16 @@ export function issueWriter(source: IssueSource): IssueWriter {
     create: (type, title, extra) =>
       invokeTauri('issues_create', {
         ...to,
-        issue: { type, title, assignee: extra?.assignee || source.assignee || null, description: extra?.description ?? null },
+        issue: {
+          type,
+          title,
+          assignee: extra?.assignee || source.assignee || null,
+          description: extra?.description ?? null,
+          tags: extra?.tags ?? [],
+          iteration: extra?.iteration || null,
+          // Con esto se sabe cuál es la iteración en curso
+          today: new Date().toLocaleDateString('sv-SE'),
+        },
       }),
     comment: (id, text) => invokeTauri('issues_add_comment', { ...to, id, text }),
     editComment: (id, comment, text) => invokeTauri('issues_update_comment', { ...to, id, comment, text }),

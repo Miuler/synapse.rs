@@ -162,7 +162,7 @@ it('el doble clic abre el diálogo de la tarea sin moverla, y Escape lo cierra',
   expect(await text('.resizable-dialog-title')).toBe('Segunda');
   const value = (selector: string) => s.browser.$(`.task-dialog ${selector}`).getValue();
   expect(await value('.detail-status')).toBe('doing');
-  expect(await value('.detail-start input')).toBe('2026-01-01');
+  expect(await value('.detail-start input')).toBe('01/01/2026');
   expect(await value('.detail-duration input')).toBe('1');
   expect(await value('.detail-progress input')).toBe('0');
   // Una tabla no guarda tipo ni asignado

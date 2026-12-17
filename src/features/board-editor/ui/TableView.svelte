@@ -2,6 +2,7 @@
   import { flushSync, untrack } from 'svelte';
   import { MessageSquare, Trash2, Plus, ArrowUp, ArrowDown } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
+  import { DateField } from '@shared/ui/date-field';
   import { typeIcon } from '../model/type-icon';
   import { DEFAULT_AGING, urgencyOf, urgencyTags, urgencyTitle, type Aging } from '../model/urgency';
   import { sortTasks, type BoardColumn, type BoardTask, type TaskSort, type TaskSortKey } from '../model/board.svelte';
@@ -35,17 +36,17 @@
     ...(fields.includes('type') ? [{ key: 'type' as const, label: t('board.type'), sortable: true }] : []),
     ...(fields.includes('priority') ? [{ key: 'priority' as const, label: t('board.priority'), class: 'col-num', sortable: true }] : []),
     { key: 'title', label: t('board.columns.task'), sortable: true },
-    { key: 'status', label: t('board.columns.status'), sortable: true },
+    ...(fields.includes('status') ? [{ key: 'status' as const, label: t('board.columns.status'), sortable: true }] : []),
     ...(fields.includes('assignee') ? [{ key: 'assignee' as const, label: t('board.assignee'), sortable: true }] : []),
     ...(fields.includes('iteration') ? [{ key: 'iteration' as const, label: t('board.iteration'), sortable: true }] : []),
     ...(fields.includes('area') ? [{ key: 'area' as const, label: t('board.area'), sortable: true }] : []),
     ...(fields.includes('estimate') ? [{ key: 'estimate' as const, label: t('board.estimate'), class: 'col-num', sortable: true }] : []),
     ...(fields.includes('dueDate') ? [{ key: 'dueDate' as const, label: t('board.dueDate'), sortable: true }] : []),
     ...(fields.includes('tags') ? [{ key: 'tags' as const, label: t('board.tags'), sortable: false }] : []),
-    { key: 'start', label: t('board.columns.start'), sortable: true },
-    { key: 'duration', label: t('board.columns.duration'), class: 'col-num', sortable: true },
-    { key: 'dependsOn', label: t('board.columns.dependsOn'), sortable: true },
-    { key: 'progress', label: t('board.columns.progress'), class: 'col-num', sortable: true },
+    ...(fields.includes('start') ? [{ key: 'start' as const, label: t('board.columns.start'), sortable: true }] : []),
+    ...(fields.includes('duration') ? [{ key: 'duration' as const, label: t('board.columns.duration'), class: 'col-num', sortable: true }] : []),
+    ...(fields.includes('dependsOn') ? [{ key: 'dependsOn' as const, label: t('board.columns.dependsOn'), sortable: true }] : []),
+    ...(fields.includes('progress') ? [{ key: 'progress' as const, label: t('board.columns.progress'), class: 'col-num', sortable: true }] : []),
   ]);
 
   const leaf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
@@ -140,7 +141,7 @@
           </td>
           {#if fields.includes('type')}<td class="cell-type">{task.type ?? ''}</td>{/if}
           {#if fields.includes('priority')}<td class="col-num cell-meta">{task.priority ? `P${task.priority}` : ''}</td>{/if}
-          <td>
+          <td class="col-title">
             {#if typeIcon(task.type)}<span class="type-icon" aria-hidden="true">{typeIcon(task.type)}</span>{/if}
             <input
               disabled={readOnly}
@@ -149,17 +150,19 @@
               onchange={(e) => onUpdateTask(task.id, { title: e.currentTarget.value })}
             />
           </td>
-          <td>
-            <select
-              disabled={readOnly}
-              value={task.status}
-              onchange={(e) => onUpdateTask(task.id, { status: e.currentTarget.value })}
-            >
-              {#each columns as col (col.id)}
-                <option value={col.id}>{col.label}</option>
-              {/each}
-            </select>
-          </td>
+          {#if fields.includes('status')}
+            <td class="col-status">
+              <select
+                disabled={readOnly}
+                value={task.status}
+                onchange={(e) => onUpdateTask(task.id, { status: e.currentTarget.value })}
+              >
+                {#each columns as col (col.id)}
+                  <option value={col.id}>{col.label}</option>
+                {/each}
+              </select>
+            </td>
+          {/if}
           {#if fields.includes('assignee')}<td class="cell-assignee">{task.assignee ?? ''}</td>{/if}
           {#if fields.includes('iteration')}<td class="cell-meta" title={task.iteration}>{task.iteration ? leaf(task.iteration) : ''}</td>{/if}
           {#if fields.includes('area')}<td class="cell-meta" title={task.area}>{task.area ? leaf(task.area) : ''}</td>{/if}
@@ -174,56 +177,64 @@
               {/if}
             </td>
           {/if}
-          <td>
-            <input
-              disabled={readOnly}
-              type="date"
-              value={task.start}
-              onchange={(e) => onUpdateTask(task.id, { start: e.currentTarget.value })}
-            />
-          </td>
-          <td class="col-num">
-            <input
-              disabled={readOnly}
-              type="number"
-              min="1"
-              value={task.duration}
-              onchange={(e) =>
-                onUpdateTask(task.id, { duration: Math.max(1, parseInt(e.currentTarget.value || '1', 10)) })}
-            />
-          </td>
-          <td>
-            <select
-              disabled={readOnly}
-              class="depends"
-              value={task.dependsOn}
-              onfocus={() => choose(task.id)}
-              onpointerdown={() => choose(task.id)}
-              onchange={(e) => onUpdateTask(task.id, { dependsOn: e.currentTarget.value })}
-            >
-              <option value="-">-</option>
-              {#if choosing === task.id}
-                {#each tasks as other (other.id)}
-                  {#if other.id !== task.id}<option value={other.id}>{other.id}</option>{/if}
-                {/each}
-              {:else if task.dependsOn !== '-'}
-                <option value={task.dependsOn}>{task.dependsOn}</option>
-              {/if}
-            </select>
-          </td>
-          <td class="col-num">
-            <input
-              disabled={readOnly}
-              type="number"
-              min="0"
-              max="100"
-              value={task.progress}
-              onchange={(e) =>
-                onUpdateTask(task.id, {
-                  progress: Math.min(100, Math.max(0, parseInt(e.currentTarget.value || '0', 10))),
-                })}
-            />
-          </td>
+          {#if fields.includes('start')}
+            <td>
+              <DateField
+                label={t('board.columns.start')}
+                disabled={readOnly}
+                value={task.start}
+                onChange={(start) => onUpdateTask(task.id, { start })}
+              />
+            </td>
+          {/if}
+          {#if fields.includes('duration')}
+            <td class="col-num">
+              <input
+                disabled={readOnly}
+                type="number"
+                min="1"
+                value={task.duration}
+                onchange={(e) =>
+                  onUpdateTask(task.id, { duration: Math.max(1, parseInt(e.currentTarget.value || '1', 10)) })}
+              />
+            </td>
+          {/if}
+          {#if fields.includes('dependsOn')}
+            <td>
+              <select
+                disabled={readOnly}
+                class="depends"
+                value={task.dependsOn}
+                onfocus={() => choose(task.id)}
+                onpointerdown={() => choose(task.id)}
+                onchange={(e) => onUpdateTask(task.id, { dependsOn: e.currentTarget.value })}
+              >
+                <option value="-">-</option>
+                {#if choosing === task.id}
+                  {#each tasks as other (other.id)}
+                    {#if other.id !== task.id}<option value={other.id}>{other.id}</option>{/if}
+                  {/each}
+                {:else if task.dependsOn !== '-'}
+                  <option value={task.dependsOn}>{task.dependsOn}</option>
+                {/if}
+              </select>
+            </td>
+          {/if}
+          {#if fields.includes('progress')}
+            <td class="col-num">
+              <input
+                disabled={readOnly}
+                type="number"
+                min="0"
+                max="100"
+                value={task.progress}
+                onchange={(e) =>
+                  onUpdateTask(task.id, {
+                    progress: Math.min(100, Math.max(0, parseInt(e.currentTarget.value || '0', 10))),
+                  })}
+              />
+            </td>
+          {/if}
           <td class="col-actions">
             <button
               type="button"
@@ -370,6 +381,8 @@
     position: sticky;
     top: 0;
     z-index: 1;
+    /* Los temas translúcidos dejaban leer las filas por debajo */
+    backdrop-filter: blur(12px);
   }
 
   /* Cuanto más antigua y abierta, más roja; vencida o sin vencimiento, borde morado */
@@ -402,12 +415,22 @@
     width: 96px;
   }
 
+  /* Sin un mínimo, las columnas de texto fijo dejan el título sin sitio */
+  .col-title input {
+    min-width: 280px;
+  }
+
+  .col-status select {
+    min-width: 120px;
+  }
+
   .col-actions {
     width: 76px;
     white-space: nowrap;
   }
 
   input,
+  .table-view :global(.date-field input),
   select {
     width: 100%;
     background: transparent;

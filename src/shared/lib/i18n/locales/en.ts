@@ -1,6 +1,8 @@
 /** Idioma base: un texto nuevo se añade primero aquí. */
 export const en = {
   common: {
+    datePlaceholder: 'dd/mm/yyyy',
+    openCalendar: 'Open calendar',
     save: 'Save',
     cancel: 'Cancel',
     delete: 'Delete',
@@ -263,6 +265,9 @@ export const en = {
     },
   },
   board: {
+    search: 'Search tasks…',
+    chooseColumns: 'Columns',
+    reference: 'Reference',
     urgency: { settings: 'Urgency colors', legend: 'Started tasks get redder the longer they go without progress: no state change and no comment from their assignee.', from: 'Starts after (days)', to: 'Full red after (days)', purple: 'Overdue, or without a start or due date.', noStart: 'No start', stuck: 'No progress {days} d', overdue: 'Overdue {days} d', soon: 'Due in {days} d', today: 'Due today', none: 'No end' },
     newMenu: 'New board (.board.md)',
     newKind: 'Task board (Kanban, Gantt)',
@@ -493,6 +498,8 @@ export const en = {
       removeValue: 'Remove {value}',
       loading: 'Loading…',
       scopeFirst: 'Enter the project URL first.',
+      newTags: 'Tags for new issues (optional)',
+      newIteration: 'Sprint for new issues (optional)',
       me: 'Me',
       current: 'Current iteration',
       unlinkTitle: 'Unlink the tasks?',

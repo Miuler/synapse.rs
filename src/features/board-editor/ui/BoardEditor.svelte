@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Table, Kanban, GanttChartSquare, FileCode } from 'lucide-svelte';
+  import { Table, Kanban, GanttChartSquare, FileCode, Search, Columns3 } from 'lucide-svelte';
   import { untrack } from 'svelte';
   import { reasonText, t } from '@shared/lib/i18n';
   import { CodeEditor } from '@shared/ui/code-editor';
@@ -34,6 +34,8 @@
   import TaskDialog from './TaskDialog.svelte';
   import IssueSync from './IssueSync.svelte';
   import { readFilters, writeFilters, type BoardFilters } from '../model/filters';
+  import { matchesSearch } from '../model/search';
+  import { TABLE_COLUMNS, tableColumns, toggleColumn, type TableColumnKey } from '../model/table-columns';
   import AgingSettings from './AgingSettings.svelte';
   import { isUndated, readAging, writeAging } from '../model/urgency';
 
@@ -151,6 +153,28 @@
     [...new Set(doc.tasks.map((task) => task.assignee?.trim()).filter((a): a is string => Boolean(a && a !== '@me')))]
       .sort((a, b) => a.localeCompare(b)),
   );
+  // La búsqueda no se guarda: es solo para mirar
+  let search = $state('');
+  let searching = $derived(search.trim() !== '');
+  /** La descripción de cada tarea de un tablero de carpeta solo está en su archivo: se lee al buscar. */
+  let descriptions = $state.raw<Record<string, string[]>>({});
+  $effect(() => {
+    const opened = store;
+    const tasks = doc.tasks;
+    if (!searching || !opened) return;
+    let stale = false;
+    void Promise.all(
+      tasks.map(({ id }) =>
+        opened.readTask(id).then(
+          ({ task }) => [id, [task.description, task.acceptanceCriteria]] as const,
+          () => [id, []] as const,
+        ),
+      ),
+    ).then((found) => {
+      if (!stale) descriptions = Object.fromEntries(found);
+    });
+    return () => (stale = true);
+  });
   let visibleTasks = $derived.by(() => {
     const today = quickFilter === 'overdue' ? new Date().toISOString().slice(0, 10) : '';
     const weekAgo = quickFilter === 'recent' ? Date.now() - 7 * 86_400_000 : 0;
@@ -165,6 +189,8 @@
           return false;
         }
       }
+      const status = doc.columns.find((column) => column.id === task.status)?.label ?? '';
+      if (!matchesSearch(task, search, [status, ...(descriptions[task.id] ?? [])])) return false;
       if (!quickFilter) return true;
       if (quickFilter === 'undated') return isUndated(task);
       if (quickFilter === 'unassigned') return !task.assignee?.trim();
@@ -296,6 +322,12 @@
       progress: 0,
       comments: [],
     };
+    const { new_tags, new_iteration } = doc.source ?? {};
+    if (new_tags?.length) newTask.tags = [...new_tags];
+    // La iteración en curso se decide al crearla en el proveedor
+    if (new_iteration && new_iteration !== '@current') newTask.iteration = new_iteration;
+    // Que la nueva no quede oculta por lo buscado
+    search = '';
     commit([...doc.tasks, newTask]);
   }
 
@@ -330,28 +362,21 @@
     'dueDate',
     'parent',
   ] as const;
-  const TABLE_FIELDS = [
-    'key',
-    'type',
-    'priority',
-    'assignee',
-    'iteration',
-    'area',
-    'estimate',
-    'dueDate',
-    'tags',
-  ] as const;
   let cardFields = $derived(doc.fields?.card?.length ? doc.fields.card : [...DEFAULT_CARD_FIELDS]);
-  let tableFields = $derived(
-    doc.fields?.table?.length
-      ? doc.fields.table
-      : TABLE_FIELDS.filter((field) =>
-          doc.tasks.some((task) => {
-            const value = task[field];
-            return Array.isArray(value) ? value.length > 0 : Boolean(value);
-          }),
-        ),
-  );
+  let tableFields = $derived(tableColumns(doc.fields?.table, doc.tasks));
+
+  function toggleTableColumn(key: TableColumnKey) {
+    write({ ...doc, fields: { ...doc.fields, table: toggleColumn(tableFields, key) } });
+  }
+
+  const columnLabel = (key: TableColumnKey) =>
+    key === 'key'
+      ? t('board.reference')
+      : key === 'title'
+        ? t('board.columns.task')
+        : key === 'status' || key === 'start' || key === 'duration' || key === 'dependsOn' || key === 'progress'
+          ? t(`board.columns.${key}`)
+          : t(`board.${key}`);
 
   function addComment(taskId: string, text: string) {
     const timestamp = new Date().toISOString().slice(0, 19);
@@ -399,6 +424,16 @@
     </div>
 
     {#if currentView !== 'raw'}
+      <label class="board-search">
+        <Search size={13} />
+        <input
+          type="search"
+          placeholder={t('board.search')}
+          aria-label={t('board.search')}
+          bind:value={search}
+          onkeydown={(e) => e.key === 'Escape' && (search = '')}
+        />
+      </label>
       <div class="quick-filters">
         {#each (['unassigned', 'overdue', 'recent'] as const) as key (key)}
           <button
@@ -439,6 +474,29 @@
       </div>
     {/if}
 
+    {#if currentView === 'table' && folder}
+      <details
+        class="column-picker"
+        onfocusout={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.open = false;
+        }}
+      >
+        <summary><Columns3 size={13} /> {t('board.chooseColumns')}</summary>
+        <div class="column-list">
+          {#each TABLE_COLUMNS.filter((key) => key !== 'title') as key (key)}
+            <label>
+              <input
+                type="checkbox"
+                disabled={readOnly}
+                checked={tableFields.includes(key)}
+                onchange={() => toggleTableColumn(key)}
+              />
+              {columnLabel(key)}
+            </label>
+          {/each}
+        </div>
+      </details>
+    {/if}
     {#if readOnly}<span class="board-readonly">{t('board.readOnly')}</span>{/if}
     <AgingSettings
       {aging}
@@ -643,6 +701,68 @@
   .view-switcher button.active {
     background: var(--accent);
     color: white;
+  }
+
+  .board-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--border-primary);
+    border-radius: 999px;
+    color: var(--text-secondary);
+  }
+
+  .board-search:focus-within {
+    border-color: var(--accent);
+  }
+
+  .board-search input {
+    width: 160px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12px;
+  }
+
+  .column-picker {
+    position: relative;
+    font-size: 12px;
+  }
+
+  .column-picker summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .column-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 170px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    background: var(--bg-primary);
+    backdrop-filter: blur(12px);
+  }
+
+  .column-list label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
   }
 
   .quick-filters {

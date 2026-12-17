@@ -1,0 +1,48 @@
+// Las columnas de la tabla, guardadas en `fields.table` del frontmatter
+
+/** `key` es la referencia del proveedor, que se ve junto al id. */
+export const TABLE_COLUMNS = [
+  'key',
+  'type',
+  'priority',
+  'title',
+  'status',
+  'assignee',
+  'iteration',
+  'area',
+  'estimate',
+  'dueDate',
+  'tags',
+  'start',
+  'duration',
+  'dependsOn',
+  'progress',
+] as const;
+export type TableColumnKey = (typeof TABLE_COLUMNS)[number];
+
+/** Las que se ven sin elegir nada, tengan datos o no. */
+const ALWAYS: TableColumnKey[] = ['title', 'status', 'start', 'duration', 'dependsOn', 'progress'];
+
+/**
+ * Las columnas que se ven. Una lista con `title` es la elección completa; sin ella (o vacía) solo
+ * habla de los datos del proveedor y las demás se ven siempre.
+ */
+export function tableColumns(saved: string[] | undefined, tasks: object[]): string[] {
+  if (saved?.includes('title')) return saved;
+  const provider = saved?.length
+    ? saved
+    : TABLE_COLUMNS.filter(
+        (key) =>
+          !ALWAYS.includes(key) &&
+          tasks.some((task) => {
+            const value = (task as Record<string, unknown>)[key];
+            return Array.isArray(value) ? value.length > 0 : Boolean(value);
+          }),
+      );
+  return [...provider, ...ALWAYS];
+}
+
+/** La elección tras mostrar u ocultar `key`, en el orden de la tabla. */
+export function toggleColumn(visible: string[], key: TableColumnKey): string[] {
+  return TABLE_COLUMNS.filter((column) => column === 'title' || (column === key) !== visible.includes(column));
+}
