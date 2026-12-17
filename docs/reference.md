@@ -2,7 +2,7 @@
 
 The inputs and outputs of the application: command line, files, configuration, and the local MCP server.
 For network connections and their privacy implications, see the
-[README](../README.md#-qué-sale-de-tu-equipo).
+[README](../README.md#-what-leaves-your-machine).
 
 ## Command line
 

@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- README: `README.md` is now in English and the Spanish version moved to `README.es.md`; both list the system requirements (WebKitGTK 4.1 and glibc 2.39 on Linux, WebView2 on Windows).
 - Numbered headings are now on by default.
 - Markdown Live mode: the frontmatter is now hidden and the cursor cannot enter it (edit it from Properties); the “Show YAML” button reveals it.
 - Markdown Live mode: tables now open in the visual editor by default; the source button switches a table back to text.

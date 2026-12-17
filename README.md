@@ -6,304 +6,312 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Miuler/synapse.rs/badge)](https://scorecard.dev/viewer/?uri=github.com/Miuler/synapse.rs)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17082/badge)](https://www.bestpractices.dev/projects/17082)
 
-> **Espacio de trabajo local-first con baterías incluidas para pensar, documentar arquitecturas y colaborar con agentes de IA.**  
-> Desarrollado en **Rust (Tauri v2)** y **Svelte 5**.  
-> *Estándares abiertos (ACP · MCP · OKF), cero telemetría y rendimiento nativo.*
+**English** · [Español](README.es.md)
+
+> **A local-first, batteries-included workspace for thinking, documenting architecture and collaborating with AI agents.**  
+> Built with **Rust (Tauri v2)** and **Svelte 5**.  
+> *Open standards (ACP · MCP · OKF), zero telemetry and native performance.*
 
 ---
 
-![Synapse.rs Interfaz](docs/synapsers.png)
+![Synapse.rs interface](docs/synapsers.png)
 
 ---
 
-## 💡 ¿Qué es Synapse?
+## 💡 What is Synapse?
 
-Synapse es un espacio de trabajo **todo en uno (baterías incluidas)** para pensar, escribir notas, leer documentos técnicos y modelar arquitecturas de software sin intermediarios ni dependencias en la nube. Está pensado especialmente para **desarrolladores, arquitectos y equipos técnicos**: la arquitectura se escribe como código (D2, Mermaid, PlantUML, Excalidraw, draw.io, BPMN, ArchiMate, OpenAPI y ADR en Markdown), vive en Git junto al proyecto y **tus agentes de IA la entienden, la recorren y la editan contigo**.
+Synapse is an **all-in-one (batteries-included)** workspace for thinking, taking notes, reading technical documents and modelling software architecture, with no middlemen and no dependence on the cloud. It is aimed at **developers, architects and technical teams**: architecture is written as code (D2, Mermaid, PlantUML, Excalidraw, draw.io, BPMN, ArchiMate, OpenAPI and ADRs in Markdown), lives in Git next to the project, and **your AI agents understand it, navigate it and edit it with you**.
 
-La mayoría de herramientas modernas sufren del mismo problema: consumen cientos de megabytes de RAM por usar Electron, dependen de docenas de plugins frágiles o encierran tus datos tras formatos propietarios y suscripciones en la nube. Synapse parte de una premisa simple: **tus archivos son tuyos, todo viene integrado de serie y la herramienta debe ser inmediata.**
+Most modern tools share the same problem: they use hundreds of megabytes of RAM because of Electron, depend on dozens of fragile plugins, or lock your data into proprietary formats and cloud subscriptions. Synapse starts from a simple premise: **your files are yours, everything comes built in, and the tool must feel instant.**
 
-Combina un backend en **Rust** (con Arquitectura Cebolla) y una interfaz en **Svelte 5** (Feature-Sliced Design). Arranca en milisegundos, consume una fracción mínima de memoria y está preparado desde el núcleo para el ecosistema de agentes mediante **ACP**, **MCP** y **OKF (Open Knowledge Format)**.
+It combines a **Rust** backend (Onion Architecture) with a **Svelte 5** interface (Feature-Sliced Design). It starts in milliseconds, uses a small fraction of the memory and is built from the core for the agent ecosystem through **ACP**, **MCP** and **OKF (Open Knowledge Format)**.
 
 ---
 
-## 🚀 Primeros pasos
+## 🚀 Getting started
 
-1. **Descarga** el paquete de tu sistema de la [última release](https://github.com/Miuler/synapse.rs/releases/latest): Linux (x86_64), Windows (x86_64) o macOS (Apple Silicon).
-2. **Verifica** la descarga, como explica [SECURITY.md](SECURITY.md).
-3. **Descomprime** y ejecuta `synapsers` (`synapsers.exe` en Windows). En macOS, abre la aplicación.
-4. **Abre una bóveda:** en la pantalla de bienvenida, elige la carpeta donde están o estarán tus notas. Synapse pide confirmación y crea en ella una carpeta `.synapse/`; tus archivos siguen siendo archivos normales.
-5. **Crea una nota** desde la paleta de comandos (`Ctrl+P` → «Crear nuevo archivo Markdown») y busca con `Ctrl+O`. Con `F1` ves todos los atajos.
+1. **Download** the package for your system from the [latest release](https://github.com/Miuler/synapse.rs/releases/latest): Linux (x86_64), Windows (x86_64) or macOS (Apple Silicon).
+2. **Verify** the download, as explained in [SECURITY.md](SECURITY.md) (in Spanish).
+3. **Unpack** it (on Linux, check the [system requirements](#-distribution)) and run `synapsers` (`synapsers.exe` on Windows). On macOS, open the app.
+4. **Open a vault:** on the welcome screen, choose the folder where your notes are or will be. Synapse asks for confirmation and creates a `.synapse/` folder inside it; your files stay ordinary files.
+5. **Create a note** from the command palette (`Ctrl+P` → “Create new Markdown file”) and search with `Ctrl+O`. `F1` shows all shortcuts.
 
-Línea de comandos, formatos, configuración y servidor MCP: [referencia de la interfaz](docs/reference.md) (en inglés).
+Command line, formats, configuration and MCP server: [interface reference](docs/reference.md).
 
-### 🔐 Verificación manual de firma (`minisign`)
+### 🔐 Manual signature verification (`minisign`)
 
-Clave pública del proyecto:
+Project public key:
 
 ```text
 RWQeDPNOAk7T8jjbacJhPsEyhwduR5/JtD0E8FhlmuHeL0M7MKj+1DzJ
 ```
 
-Para verificar un paquete descargado junto a su archivo `.sig`:
+To verify a downloaded package together with its `.sig` file:
 
 ```bash
 base64 -d synapsers-linux-x86_64.tar.gz.sig > synapsers.minisig
 minisign -Vm synapsers-linux-x86_64.tar.gz -x synapsers.minisig -P RWQeDPNOAk7T8jjbacJhPsEyhwduR5/JtD0E8FhlmuHeL0M7MKj+1DzJ
 ```
 
-Más opciones de verificación (`sha256sum`, `gh attestation verify`) en [SECURITY.md](SECURITY.md).
+More verification options (`sha256sum`, `gh attestation verify`) are in [SECURITY.md](SECURITY.md).
 
 ---
 
-## ⚡ Capacidades Principales
+## ⚡ Main features
 
-### 1. 🏎️ Arquitectura Ligera y Rendimiento
-- **Arranque optimizado:** Montaje de pestañas bajo demanda, árbol del explorador virtualizado y comandos de lectura asíncronos fuera del hilo principal de interfaz.
-- **Gestión eficiente de memoria:** Basado en Tauri v2 en vez de empaquetar un navegador Chromium completo por ventana. Tras abrir y recorrer vaults grandes, el backend libera la memoria del heap devuelta al sistema operativo (`malloc_trim`).
-- **Indexación nativa en paralelo:** Indexa decenas de miles de archivos usando hilos nativos (`rayon` + `jwalk`) sin congelar la interfaz ni bloquear el editor.
+### 1. 🏎️ Lightweight architecture and performance
+- **Optimised startup:** tabs are mounted on demand, the explorer tree is virtualised and read commands run asynchronously off the UI thread.
+- **Efficient memory use:** built on Tauri v2 instead of bundling a full Chromium browser per window. After opening and browsing large vaults, the backend returns freed heap memory to the operating system (`malloc_trim`).
+- **Native parallel indexing:** indexes tens of thousands of files with native threads (`rayon` + `jwalk`) without freezing the interface or blocking the editor.
 
-### 2. 🛡️ Soberanía de Datos (Local-first)
-- **Tus archivos se quedan en tu disco:** Las notas son archivos estándar (`.md`, `.excalidraw.md`, `.d2`, `.puml`, `.mmd`). Sin bases de datos opacas ni sincronizaciones obligatorias.
-- **Funciona offline:** Notas, Markdown, Mermaid, D2, Excalidraw, ArchiMate, búsqueda, Git y el servidor MCP no necesitan internet ni cuentas de terceros.
-- **Cero telemetría:** Synapse no envía estadísticas de uso ni tiene cuentas propias.
-- **Lo que sí usa la red, y cuándo:** unas pocas funciones dependen de servicios externos, siempre porque tú las usas. Están en [Qué sale de tu equipo](#-qué-sale-de-tu-equipo).
+### 2. 🛡️ Data sovereignty (local-first)
+- **Your files stay on your disk:** notes are standard files (`.md`, `.excalidraw.md`, `.d2`, `.puml`, `.mmd`). No opaque databases, no mandatory sync.
+- **Works offline:** notes, Markdown, Mermaid, D2, Excalidraw, ArchiMate, search, Git and the MCP server need neither internet nor third-party accounts.
+- **Zero telemetry:** Synapse sends no usage statistics and has no accounts of its own.
+- **What does use the network, and when:** a few features depend on external services, always because you use them. See [What leaves your machine](#-what-leaves-your-machine).
 
-### 3. 🔍 Búsqueda Rápida e Indexación Profunda
-- **Quick Open (`Ctrl+O`):** Búsqueda difusa en memoria mediante Nucleo Matcher (< 2 ms de respuesta).
-- **Filtros por categoría (`kind:`):** Acota búsquedas por tipo de recurso: `kind:pdf`, `kind:markdown`, `kind:d2`, `kind:mermaid`, `kind:excalidraw`, `kind:bpmn`, `kind:word`, `kind:excel` o `kind:code`.
-- **Filtro de encabezados (`hs:` / `headings:`):** Busca secciones y subtítulos directamente desde `Ctrl+O` o la búsqueda global (`Ctrl+Shift+F`), mostrando el título indexado y el texto inmediato.
-- **Búsqueda Full-Text (Tantivy):** Motor de texto completo en Rust estilo Lucene que entiende identificadores (`camelCase`, `snake_case`, `kebab-case`) y busca dentro de `.pdf`, Word (`.docx`), hojas de cálculo (por hojas y filas), XML/BPMN/ArchiMate (sin ruido de coordenadas) y rutas de claves YAML/JSON.
+### 3. 🔍 Fast search and deep indexing
+- **Quick Open (`Ctrl+O`):** in-memory fuzzy search with Nucleo Matcher (< 2 ms response).
+- **Category filters (`kind:`):** narrow searches by resource type: `kind:pdf`, `kind:markdown`, `kind:d2`, `kind:mermaid`, `kind:excalidraw`, `kind:bpmn`, `kind:word`, `kind:excel` or `kind:code`.
+- **Heading filter (`hs:` / `headings:`):** find sections and subheadings straight from `Ctrl+O` or global search (`Ctrl+Shift+F`), showing the indexed heading and the text right after it.
+- **Full-text search (Tantivy):** a Lucene-style full-text engine in Rust that understands identifiers (`camelCase`, `snake_case`, `kebab-case`) and searches inside `.pdf`, Word (`.docx`), spreadsheets (by sheet and row), XML/BPMN/ArchiMate (without coordinate noise) and YAML/JSON key paths.
 
-### 4. 🔋 Baterías Incluidas: Notas, Tablas, Documentos y Diagramas
-Todo viene integrado de serie, sin instalar plugins para trabajar con documentación técnica real:
-- **Markdown fluido y tablas mejoradas:** Editor híbrido (CodeMirror 6), alternancia rápida lectura/edición (`F2` o `Alt+E`), **callouts** (`> [!NOTE]`, `> [!WARNING]`, etc.), enlaces a encabezados (`[[nota#Título]]`) y transclusión (`![[nota#Título]]`). Las **tablas en modo En vivo** se mantienen como texto real del documento con columnas alineadas al ancho real del texto, navegación fila por fila (`↑`/`↓`) sin desfasar líneas, soporte de **celdas unidas** (`||` horizontal y `^` vertical) y editor visual bajo demanda. Además, atajo `Ctrl+Enter` para tareas y copia de listas como `☐` / `✅` para correo o Teams.
-- **Todos los diagramas de arquitectura integrados:**
-  - **D2 Lang** (motores ELK/TALA), **Mermaid & Merman** (con puntero láser), **PlantUML** (`.puml`, `.plantuml`) y **DBML** (`.dbml` y bloques `dbml`).
-  - **Excalidraw** (`.excalidraw.md`) y **draw.io** (`.drawio`, `.drawio.png`, `.drawio.svg`).
-  - **BPMN** (`.bpmn`, indexado por pasos y anotaciones) y modelos **ArchiMate** (`.archimate`).
-  - Exportación de diagramas a **PNG** o **SVG** y render optimizado con monitor en la barra de estado.
-- **Visor OpenAPI / Swagger (Scalar) + Editor YAML/JSON:** Los archivos `openapi` / `swagger` se abren en Lectura como documentación interactiva embebida (sin CDN, sin «Ask AI» ni telemetría), siguen `$ref` entre archivos de la bóveda (también en historial Git) y adoptan el tema activo. En Edición incluyen resaltado YAML/JSON, navegación de `$ref` e índice de claves (`Ctrl+F12`).
-- **Lectores rápidos de Word y Excel / Hojas de cálculo:**
-  - **Word (`.docx`, `.docm`, `.dotx`):** Visor nativo de solo lectura con páginas, tablas, imágenes, encabezados y zoom proporcional de página completa (`50 %–300 %`) con «Ajustar al ancho».
-  - **Hojas de cálculo (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xls`, `.xlsb`, `.ods`):** Visor virtualizado ultrarrápido que pinta solo las filas/columnas visibles y carga libros grandes por tramos, con estilos, celdas combinadas, barra de fórmulas, vista de fórmulas (`Ctrl+\``), pestañas de hojas y zoom proporcional.
+### 4. 🔋 Batteries included: notes, tables, documents and diagrams
+Everything comes built in, with no plugins needed to work with real technical documentation:
+- **Fluid Markdown and better tables:** hybrid editor (CodeMirror 6), quick reading/editing toggle (`F2` or `Alt+E`), **callouts** (`> [!NOTE]`, `> [!WARNING]`, etc.), links to headings (`[[note#Heading]]`) and transclusion (`![[note#Heading]]`). **Tables in Live mode** remain real document text, with columns aligned to the actual text width, row-by-row navigation (`↑`/`↓`) without misaligned lines, **merged cells** (`||` horizontal and `^` vertical) and a visual editor on demand. Also `Ctrl+Enter` for tasks, and copying lists as `☐` / `✅` for email or Teams.
+- **All architecture diagrams built in:**
+  - **D2 Lang** (ELK/TALA engines), **Mermaid & Merman** (with laser pointer), **PlantUML** (`.puml`, `.plantuml`) and **DBML** (`.dbml` files and `dbml` blocks).
+  - **Excalidraw** (`.excalidraw.md`) and **draw.io** (`.drawio`, `.drawio.png`, `.drawio.svg`).
+  - **BPMN** (`.bpmn`, indexed by steps and annotations) and **ArchiMate** models (`.archimate`).
+  - Diagram export to **PNG** or **SVG**, and optimised rendering with a status bar monitor.
+- **OpenAPI / Swagger viewer (Scalar) + YAML/JSON editor:** `openapi` / `swagger` files open in Reading mode as embedded interactive documentation (no CDN, no “Ask AI”, no telemetry), follow `$ref` across vault files (also in Git history) and adopt the active theme. Editing mode adds YAML/JSON highlighting, `$ref` navigation and a key index (`Ctrl+F12`).
+- **Fast Word and Excel / spreadsheet readers:**
+  - **Word (`.docx`, `.docm`, `.dotx`):** native read-only viewer with pages, tables, images, headers and proportional full-page zoom (`50 %–300 %`) with “Fit to width”.
+  - **Spreadsheets (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xls`, `.xlsb`, `.ods`):** very fast virtualised viewer that paints only visible rows/columns and loads large workbooks in chunks, with styles, merged cells, formula bar, formula view (`` Ctrl+` ``), sheet tabs and proportional zoom.
 
-![Markdown con callouts y tablas con celdas unidas en Synapse.rs](docs/docs_markdown_tablas_y_callouts.png)
+![Markdown with callouts and tables with merged cells in Synapse.rs](docs/docs_markdown_tablas_y_callouts.png)
 
-![Diagrama DBML interactivo en Synapse.rs](docs/docs_dbml_esquema.png)
+![Interactive DBML diagram in Synapse.rs](docs/docs_dbml_esquema.png)
 
-![Visor nativo de Word en Synapse.rs](docs/docs_word_visor.png)
+![Native Word viewer in Synapse.rs](docs/docs_word_visor.png)
 
-![Visor virtualizado de hojas de cálculo Excel/ODS en Synapse.rs](docs/docs_excel_visor.png)
+![Virtualised Excel/ODS spreadsheet viewer in Synapse.rs](docs/docs_excel_visor.png)
 
-![Visor nativo de PDF en Synapse.rs](docs/docs_pdf_visor.png)
+![Native PDF viewer in Synapse.rs](docs/docs_pdf_visor.png)
 
-![Visor interactivo de OpenAPI/Swagger con Scalar en Synapse.rs](docs/docs_openapi_visor.png)
+![Interactive OpenAPI/Swagger viewer with Scalar in Synapse.rs](docs/docs_openapi_visor.png)
 
-### 5. 🐙 Control de Versiones Git y Comparación Visual (Diff Multi-Modal)
-- **Git multi-repositorio + Git Log estilo JetBrains:** Varios repositorios Git en la misma bóveda, diálogo de **Git Log de todas las ramas** con grafo en colores, tags, checkout, **fast-forward** (`↓N / ↑N`) sin commits extra, vista en árbol en commits y push con `Ctrl+Shift+K`.
-- **Comparación entre archivos arbitrarios:** Selecciona dos archivos cualesquiera en el explorador y compáralos al instante (incluso entre tipos distintos, como Mermaid vs Excalidraw o `.drawio` vs `.drawio`).
-- **Diff de imágenes binarias:**
-  - *2 Paneles:* Vista lado a lado (antes a la izquierda, después a la derecha) con zoom independiente.
-  - *Píxel a Píxel:* Resaltado visual en magenta de cada píxel alterado con porcentaje y conteo exacto de diferencias.
-- **Diff multi-modo para diagramas (Excalidraw, D2, Mermaid, PlantUML, draw.io):**
-  - *Como Diagrama:* Visualiza ambos estados en paralelo con edición local sobre la marcha.
-  - *Píxel a Píxel:* Renderiza ambas versiones a imagen para localizar de inmediato cualquier trazo, caja o texto modificado.
-  - *Como Texto:* Inspecciona diferencias línea por línea en el código fuente o estructura JSON/XML (colapsado a los cambios por defecto).
+### 5. 🐙 Git version control and visual comparison (multi-modal diff)
+- **Multi-repository Git + JetBrains-style Git Log:** several Git repositories in one vault, a **Git Log dialog for all branches** with a coloured graph, tags, checkout, **fast-forward** (`↓N / ↑N`) without extra commits, tree view of commit files and push with `Ctrl+Shift+K`.
+- **Compare any two files:** select two files in the explorer and compare them instantly (even across types, such as Mermaid vs Excalidraw, or `.drawio` vs `.drawio`).
+- **Binary image diff:**
+  - *2 panes:* side-by-side view (before on the left, after on the right) with independent zoom.
+  - *Pixel by pixel:* every changed pixel highlighted in magenta, with the percentage and exact count of differences.
+- **Multi-mode diff for diagrams (Excalidraw, D2, Mermaid, PlantUML, draw.io):**
+  - *As diagram:* both states side by side, with local editing on the fly.
+  - *Pixel by pixel:* renders both versions to images to spot any changed stroke, box or text.
+  - *As text:* line-by-line differences in the source or JSON/XML structure (collapsed to changes by default).
 
-### 6. 🤖 Preparado para Agentes: Estándares Abiertos (OKF + MCP)
-Synapse está diseñado desde la base para que los agentes de IA trabajen con tu conocimiento usando estándares abiertos:
-- **Índice OKF (Open Knowledge Format v0.3):** Synapse mantiene automáticamente un `index.md` en cada carpeta con subcarpetas, conceptos (`type` + `description`) y demás archivos (con `okf_version: "0.3"` en la raíz). Pensado para commitearse en Git y para que **cualquier agente recorra la bóveda desde el disco sin perderse ni quemar tokens**.
-- **Servidor MCP integrado (Model Context Protocol):** Conecta Claude Code, Google Antigravity, Cursor, Windsurf o Roo Code a tu vault local. `read_note` devuelve el `index.md` de la raíz y de la carpeta de la nota.
-- **Herramientas especializadas de arquitectura:** `render_diagram` (el agente ve tus diagramas e imágenes renderizadas), `extract_note_diagrams` (estructura de contenedores y conexiones en draw.io), `inspect_archimate_element` (consultas en ~0,3 ms con caché), historial Git y resolución de enlaces ambiguos.
-- **Concurrencia Optimista (OCC) y ahorro de tokens:** Escrituras seguras mediante `expected_hash`, búsqueda jerárquica por tags (`#linux/cachyos`), esquema de títulos (`outline_only: true`) y lectura quirúrgica por secciones (`section`).
+### 6. 🤖 Ready for agents: open standards (OKF + MCP)
+Synapse is designed from the ground up so AI agents can work with your knowledge using open standards:
+- **OKF index (Open Knowledge Format v0.3):** Synapse automatically maintains an `index.md` in each folder with its subfolders, concepts (`type` + `description`) and other files (with `okf_version: "0.3"` at the root). Meant to be committed to Git so that **any agent can walk the vault from disk without getting lost or burning tokens**.
+- **Built-in MCP server (Model Context Protocol):** connect Claude Code, Google Antigravity, Cursor, Windsurf or Roo Code to your local vault. `read_note` returns the `index.md` of the root and of the note's folder.
+- **Specialised architecture tools:** `render_diagram` (the agent sees your diagrams and images rendered), `extract_note_diagrams` (containers and connections in draw.io), `inspect_archimate_element` (queries in ~0.3 ms with caching), Git history and resolution of ambiguous links.
+- **Optimistic concurrency (OCC) and token savings:** safe writes with `expected_hash`, hierarchical tag search (`#linux/cachyos`), heading outline (`outline_only: true`) and surgical reading by section (`section`).
 
-### 7. ⌨️ Flujo de Trabajo y Teclado
-- **Modo Vim:** Activación instantánea con soporte de comandos, búsqueda (`/`), rehacer (`Ctrl+R`) y plegado por niveles (`zc`, `zo`, `za`, `zM`, `zR`).
-- **Autocompletado del documento:** Sugerencias automáticas basadas en palabras ya escritas en la nota o diagrama activo.
-- **Zoom de texto:** Ajuste rápido de tamaño con `Ctrl+Rueda`, `Ctrl++`, `Ctrl+-` y `Ctrl+0`.
-- **Atajos configurables:** Personalización de combinaciones mediante `shortcuts.jsonc` (conservando comentarios).
-- **Modo Archivo Único:** Abre y edita archivos individuales `.md`, `.d2` o `.excalidraw` sin necesidad de crear un workspace.
-- **Plugins de Obsidian:** Compatibilidad con extensiones comunitarias verificadas a través de una fachada de su API.
+### 7. ⌨️ Workflow and keyboard
+- **Vim mode:** instant toggle with commands, search (`/`), redo (`Ctrl+R`) and folding by level (`zc`, `zo`, `za`, `zM`, `zR`).
+- **In-document autocomplete:** suggestions based on words already written in the active note or diagram.
+- **Text zoom:** `Ctrl+Wheel`, `Ctrl++`, `Ctrl+-` and `Ctrl+0`.
+- **Configurable shortcuts:** customise key bindings in `shortcuts.jsonc` (comments are preserved).
+- **Single-file mode:** open and edit individual `.md`, `.d2` or `.excalidraw` files without creating a workspace.
+- **Obsidian plugins:** compatibility with verified community extensions through a facade of its API.
 
-### 8. 🎨 Temas por Defecto
-Synapse incluye temas integrados listos para usar con variantes clara y oscura. Con `` Ctrl+` `` eliges uno de la lista sin entrar a Configuración:
+### 8. 🎨 Default themes
+Synapse ships with built-in themes in light and dark variants. With `` Ctrl+` `` you pick one from a list without opening Settings:
 
-#### Neón
-Inspiración cyberpunk con acentos luminosos sobre fondo oscuro:
+#### Neon
+Cyberpunk inspiration with glowing accents on a dark background:
 
-![Tema Neón](docs/synapsers_neon.png)
+![Neon theme](docs/synapsers_neon.png)
 
-#### Neón Islas
-Variante con paneles flotantes y esquinas redondeadas:
+#### Neon Islands
+A variant with floating panels and rounded corners:
 
-![Tema Neón Islas](docs/synapsers_neon_island.png)
+![Neon Islands theme](docs/synapsers_neon_island.png)
 
-#### Rosa
-Tonos frambuesa en modo claro y ciruela suave en modo oscuro:
+#### Rose
+Raspberry tones in light mode and soft plum in dark mode:
 
-![Tema Rosa Oscuro](docs/synapsers_rosa_dark.png)
+![Rose Dark theme](docs/synapsers_rosa_dark.png)
 
-![Tema Rosa Claro](docs/synapsers_rosa_light.png)
+![Rose Light theme](docs/synapsers_rosa_light.png)
 
-### 9. 🏗️ Arquitectura como Código (para desarrolladores)
-La documentación de arquitectura son archivos de texto versionables, no imágenes pegadas que nadie actualiza:
+### 9. 🏗️ Architecture as code (for developers)
+Architecture documentation is versionable text files, not pasted images that nobody updates:
 
-- **Diagramas declarativos con vista previa en vivo:** edita el código D2 (motores ELK/TALA), Mermaid o PlantUML a la izquierda y mira el diagrama a la derecha, con zoom, puntero láser y exportación a PNG/SVG.
-- **Decisiones (ADR) como notas:** Markdown con propiedades (`estado`, `tags` jerárquicos como `#arquitectura/adr`), enlaces a secciones exactas (`[[adr-0001#Decisión]]`) y transclusión (`![[adr-0001#Decisión]]`) para reutilizar una decisión en otra.
-- **Todo en el repositorio:** diagramas, ADR y código viven juntos; con el Git integrado, el historial y el diff visual ves **cómo evolucionó la arquitectura** commit a commit.
-- **Buscable:** `kind:d2`, `kind:mermaid` y `hs:` encuentran un contenedor, una decisión o un encabezado entre miles de archivos.
+- **Declarative diagrams with live preview:** edit D2 (ELK/TALA engines), Mermaid or PlantUML code on the left and watch the diagram on the right, with zoom, laser pointer and PNG/SVG export.
+- **Decisions (ADRs) as notes:** Markdown with properties (`estado`, hierarchical `tags` such as `#arquitectura/adr`), links to exact sections (`[[adr-0001#Decision]]`) and transclusion (`![[adr-0001#Decision]]`) to reuse one decision inside another.
+- **Everything in the repository:** diagrams, ADRs and code live together; with the built-in Git, history and visual diff show **how the architecture evolved** commit by commit.
+- **Searchable:** `kind:d2`, `kind:mermaid` and `hs:` find a container, a decision or a heading among thousands of files.
 
-![Código D2 a la izquierda y el diagrama de contenedores renderizado a la derecha](docs/docs_d2_editor_y_diagrama.png)
+![D2 code on the left and the rendered container diagram on the right](docs/docs_d2_editor_y_diagrama.png)
 
-Diagramas de secuencia con Mermaid, como parte de la misma bóveda:
+Mermaid sequence diagrams, as part of the same vault:
 
-![Diagrama de secuencia Mermaid](docs/docs_mermaid_secuencia.png)
+![Mermaid sequence diagram](docs/docs_mermaid_secuencia.png)
 
-Los ADR enlazan con los diagramas y reutilizan secciones de otras decisiones por transclusión:
+ADRs link to diagrams and reuse sections of other decisions through transclusion:
 
-![ADR con propiedades, enlaces y transclusión](docs/docs_adr_enlaces_y_transclusion.png)
+![ADR with properties, links and transclusion](docs/docs_adr_enlaces_y_transclusion.png)
 
-### 10. 🧠 Agentes de IA integrados (ACP)
-Un panel lateral (`Alt+2`, fijable o flotante sobre el editor) para conversar con agentes de IA **sobre tu bóveda**, sin salir de Synapse:
+### 10. 🧠 Built-in AI agents (ACP)
+A side panel (`Alt+2`, pinned or floating over the editor) to chat with AI agents **about your vault**, without leaving Synapse:
 
-- **Agentes compatibles con ACP (Agent Client Protocol):** Claude (descarga verificada con sha256 desde el registro público de ACP), Google Antigravity y **GitHub Copilot** (`copilot --acp`); además puedes registrar cualquier agente propio (comando, argumentos y variables de entorno) en *Ajustes → Agentes de IA*.
-- **Trabajan con tus archivos mediante MCP + OKF:** cada sesión recibe la bóveda abierta como `synapse_instance`. El agente recorre los índices OKF, busca, lee por secciones, edita con control optimista (`expected_hash`) y puede **ver los diagramas dibujados** (`render_diagram`), inspeccionar modelos ArchiMate o leer el historial Git.
-- **Conversación rica y cola de mensajes:** respuestas en streaming y Markdown (con casillas de tarea copiables como `☐` / `✅`), cola automática de mensajes mientras el agente trabaja, caja de texto autoajustable, zoom propio, imágenes en pestaña dedicada con «Guardar en la bóveda» y **peticiones de permiso** con un clic.
-- **Contexto a tu medida:** adjunta notas con `@`, la nota abierta con `@this`, la selección del editor con `Ctrl+Alt+A`, imágenes pegadas con `Ctrl+V` y comandos del agente con `/` (`/compact`, `/usage`…). Con `/btw` preguntas algo aparte sin interrumpir al agente y con `/fork` abres otra conversación con el mismo contexto.
-- **Varias conversaciones a la vez** en acordeón, con historial guardado en la bóveda (`.synapse/agent-sessions/`), que se retoma con el agente y el contexto originales.
-- **Los agentes se hablan entre sí 🐙:** entre conversaciones (`#2`) y **entre bóvedas abiertas en otras ventanas** (`@Bóveda#`). Un agente puede consultar la documentación de otra bóveda (solo lectura, con tu permiso) — por ejemplo, validar tus diagramas contra la arquitectura de otro sistema.
-- **Control total:** lecturas permitidas, escrituras con confirmación y aviso de atención cuando el agente espera tu respuesta.
+- **ACP (Agent Client Protocol) compatible agents:** Claude (sha256-verified download from the public ACP registry), Google Antigravity and **GitHub Copilot** (`copilot --acp`); you can also register any agent of your own (command, arguments and environment variables) in *Settings → AI Agents*.
+- **They work with your files through MCP + OKF:** each session receives the open vault as `synapse_instance`. The agent walks the OKF indexes, searches, reads by section, edits with optimistic control (`expected_hash`) and can **see the diagrams drawn** (`render_diagram`), inspect ArchiMate models or read Git history.
+- **Rich conversation and message queue:** streaming Markdown responses (with copyable task boxes as `☐` / `✅`), automatic message queue while the agent works, auto-growing input box, own zoom, images in a dedicated tab with “Save to vault” and one-click **permission requests**.
+- **Context your way:** attach notes with `@`, the open note with `@this`, the editor selection with `Ctrl+Alt+A`, pasted images with `Ctrl+V` and agent commands with `/` (`/compact`, `/usage`…). `/btw` asks a side question without interrupting the agent, and `/fork` opens another conversation with the same context.
+- **Several conversations at once** in an accordion, with history saved in the vault (`.synapse/agent-sessions/`), resumable with the original agent and context.
+- **Agents talk to each other 🐙:** across conversations (`#2`) and **across vaults open in other windows** (`@Vault#`). An agent can consult another vault's documentation (read-only, with your permission), for example to validate your diagrams against another system's architecture.
+- **Full control:** reads are allowed, writes need confirmation, and you get an attention notice when the agent is waiting for your answer.
 
-![Panel del agente editando un diagrama D2 con el MCP de Synapse](docs/docs_agente_conversacion.png)
+![Agent panel editing a D2 diagram with the Synapse MCP](docs/docs_agente_conversacion.png)
 
-> *Ejemplo real de la interfaz: el agente lee el diagrama, lo comprueba dibujado, lo edita con `patch_note` y deja la decisión en el ADR.*
+> *A real example of the interface: the agent reads the diagram, checks it rendered, edits it with `patch_note` and records the decision in the ADR.*
 
 ---
 
-## 📊 Comparativa
+## 📊 Comparison
 
-| Aspecto | **Synapse.rs** 🧠 | **Obsidian** 💎 | **Notion** ☁️ | **VS Code** 💻 |
+| Aspect | **Synapse.rs** 🧠 | **Obsidian** 💎 | **Notion** ☁️ | **VS Code** 💻 |
 | :--- | :---: | :---: | :---: | :---: |
-| **Arquitectura de ejecución** | **Rust + Tauri v2 (Webview nativo)** | Electron (Chromium empaquetado) | Web / Electron | Electron (Chromium empaquetado) |
-| **Soberanía de archivos** | **100% Local / Formatos abiertos** | 100% Local | En la nube (Propietario) | 100% Local |
-| **Búsqueda en PDFs / DOCX / Excel / XML** | **Nativa en Rust (Tantivy)** | Requiere Plugins | En la nube | Requiere extensiones |
-| **Visores nativos (Word, Excel, OpenAPI)** | **Integrados de serie (Scalar + virtualización)** | Plugins / App externa | En la nube / Básico | Extensiones |
-| **Filtros (`kind:`, `hs:`)** | **Nativos en Quick Open y FTS** | Plugins de terceros | No | Extensiones |
-| **Diagramas D2, Mermaid, PlantUML, BPMN, ArchiMate** | **Nativos + draw.io y exportación PNG/SVG** | Plugins de terceros | Básico | Extensiones |
-| **Lienzo Excalidraw** | **Nativo (.excalidraw.md)** | Vía plugin | No | Extensiones |
-| **Control de versiones Git** | **Multi-repo + Git Log visual (`gix` + Git)** | Requiere Git CLI | No | Requiere Git CLI |
-| **Diff visual de diagramas e imágenes** | **Nativo (Lado a lado, Píxel a píxel)** | No | No | Extensiones |
-| **Estándares para IA (MCP + OKF)** | **MCP nativo (OCC, diagramas, ArchiMate) + índices OKF** | Plugins de terceros | No | Extensiones |
-| **Agentes de IA (ACP) en la app** | **Panel integrado (Claude, Antigravity, Copilot), cola y permisos** | Plugins de terceros | Asistente propietario en la nube | Extensiones |
-| **Arquitectura como código** | **D2 + Mermaid + PlantUML + ADR, con vista previa y Git** | Plugins | No | Extensiones |
-| **Portabilidad** | **Binario único sin instalación** | Instalador / AppImage | Instalador | Instalador |
+| **Runtime architecture** | **Rust + Tauri v2 (native webview)** | Electron (bundled Chromium) | Web / Electron | Electron (bundled Chromium) |
+| **File sovereignty** | **100% local / open formats** | 100% local | Cloud (proprietary) | 100% local |
+| **Search in PDF / DOCX / Excel / XML** | **Native in Rust (Tantivy)** | Needs plugins | In the cloud | Needs extensions |
+| **Native viewers (Word, Excel, OpenAPI)** | **Built in (Scalar + virtualisation)** | Plugins / external app | Cloud / basic | Extensions |
+| **Filters (`kind:`, `hs:`)** | **Native in Quick Open and FTS** | Third-party plugins | No | Extensions |
+| **D2, Mermaid, PlantUML, BPMN, ArchiMate diagrams** | **Native + draw.io and PNG/SVG export** | Third-party plugins | Basic | Extensions |
+| **Excalidraw canvas** | **Native (.excalidraw.md)** | Via plugin | No | Extensions |
+| **Git version control** | **Multi-repo + visual Git Log (`gix` + Git)** | Requires Git CLI | No | Requires Git CLI |
+| **Visual diff of diagrams and images** | **Native (side by side, pixel by pixel)** | No | No | Extensions |
+| **AI standards (MCP + OKF)** | **Native MCP (OCC, diagrams, ArchiMate) + OKF indexes** | Third-party plugins | No | Extensions |
+| **AI agents (ACP) in the app** | **Built-in panel (Claude, Antigravity, Copilot), queue and permissions** | Third-party plugins | Proprietary cloud assistant | Extensions |
+| **Architecture as code** | **D2 + Mermaid + PlantUML + ADR, with preview and Git** | Plugins | No | Extensions |
+| **Portability** | **Single binary, no installation** | Installer / AppImage | Installer | Installer |
 
 ---
 
-## 🔍 Comparación Visual en Acción
+## 🔍 Visual comparison in action
 
-### Diff de Imágenes (Lado a Lado vs. Píxel a Píxel)
+### Image diff (side by side vs. pixel by pixel)
 
-Panel a panel con controles de encuadre y zoom:
+Pane by pane, with framing and zoom controls:
 
-![Diff Binario de Imagen en 2 Paneles](docs/arquitectura_diff__binario_2_paneles.png)
+![Two-pane binary image diff](docs/arquitectura_diff__binario_2_paneles.png)
 
-Detección automática de cambios resaltando los píxeles modificados en magenta:
+Automatic change detection, highlighting modified pixels in magenta:
 
-![Diff Binario Píxel a Píxel](docs/arquitectura_diff__binario_pixel_x_pixel.png)
-
----
-
-### Diff de Diagramas (Como Diagrama vs. Píxel a Píxel vs. Como Texto)
-
-Comparación visual interactiva en dos paneles con modo de edición local:
-
-![Diff de Excalidraw como Diagrama](docs/arquitectura_diff__excalidraw_as_diagram.png)
-
-Renderizado temporal a imagen binaria para ubicar fácilmente cualquier cambio gráfico mediante resaltado píxel a píxel:
-
-![Diff de Excalidraw Píxel a Píxel](docs/arquitectura_diff__excalidraw_pixel_x_pixel.png)
-
-Vista de código para auditar cambios a nivel de texto o estructura JSON:
-
-![Diff de Excalidraw como Texto](docs/arquitectura_diff__excalidraw_as_text.png)
+![Pixel-by-pixel binary diff](docs/arquitectura_diff__binario_pixel_x_pixel.png)
 
 ---
 
-## 🏛️ Arquitectura Técnica
+### Diagram diff (as diagram vs. pixel by pixel vs. as text)
 
-Synapse sigue una estricta separación de responsabilidades para garantizar mantenibilidad, velocidad y estabilidad a largo plazo:
+Interactive two-pane visual comparison with local editing mode:
 
-- **Frontend (Svelte 5 + Bun):** Diseñado con **Feature-Sliced Design (FSD)** en capas unidireccionales (`app` ➔ `pages` ➔ `widgets` ➔ `features` ➔ `entities` ➔ `shared`).
-- **Backend (Rust + Tauri v2):** Construido con **Arquitectura Cebolla**. El núcleo (`domain/`) no contiene frameworks ni I/O; la capa de orquestación (`application/`) contiene 48 casos de uso atómicos, y los adaptadores técnicos (`infrastructure/`) implementan los contratos (persistencia en disco, Tantivy, Nucleo, Gix, servidor MCP).
+![Excalidraw diff as diagram](docs/arquitectura_diff__excalidraw_as_diagram.png)
 
-![Mapa de Arquitectura Global de Synapse.rs](docs/arquitectura.png)
+Temporary render to a bitmap to easily locate any graphic change with pixel-by-pixel highlighting:
+
+![Pixel-by-pixel Excalidraw diff](docs/arquitectura_diff__excalidraw_pixel_x_pixel.png)
+
+Code view to audit changes at text or JSON structure level:
+
+![Excalidraw diff as text](docs/arquitectura_diff__excalidraw_as_text.png)
 
 ---
 
-## 🔌 Qué sale de tu equipo
+## 🏛️ Technical architecture
 
-Synapse es local-first, no «100 % local»: unas pocas funciones necesitan un servicio externo. Todas dependen de que uses esa función, salvo la búsqueda de actualizaciones al iniciar, que se puede desactivar.
+Synapse follows a strict separation of responsibilities to keep it maintainable, fast and stable in the long term:
 
-| Función | Con qué se conecta | Qué viaja |
+- **Frontend (Svelte 5 + Bun):** designed with **Feature-Sliced Design (FSD)** in one-way layers (`app` ➔ `pages` ➔ `widgets` ➔ `features` ➔ `entities` ➔ `shared`).
+- **Backend (Rust + Tauri v2):** built with **Onion Architecture**. The core (`domain/`) has no frameworks or I/O; the orchestration layer (`application/`) holds 48 atomic use cases, and the technical adapters (`infrastructure/`) implement the contracts (disk persistence, Tantivy, Nucleo, Gix, MCP server).
+
+![Global architecture map of Synapse.rs](docs/arquitectura.png)
+
+---
+
+## 🔌 What leaves your machine
+
+Synapse is local-first, not “100% local”: a few features need an external service. All of them depend on you using that feature, except the update check at startup, which can be turned off.
+
+| Feature | Connects to | What is sent |
 |---|---|---|
-| **Editor de draw.io** | `embed.diagrams.net` (configurable: puedes usar tu propio draw.io) | El editor se descarga de esa web y corre dentro de Synapse. El diagrama se le pasa dentro de la app, pero es código de un tercero el que lo maneja. Sin conexión no se puede editar (los `.drawio.png`/`.svg` sí se ven). |
-| **Vista previa de PlantUML** | `www.plantuml.com` (configurable: puedes usar un servidor propio, p. ej. en Docker) | **El texto del diagrama se envía** a ese servidor para dibujarlo. |
-| **Agentes de IA (ACP)**: Claude, GitHub Copilot, Antigravity… | El proveedor de cada agente, con tu propia cuenta | **Tus mensajes y lo que el agente lea de la bóveda** van a ese proveedor, según sus condiciones. Synapse solo los lanza y les da acceso a la bóveda. La lista de agentes verificados se consulta en `cdn.agentclientprotocol.com` y el agente se descarga de su sitio oficial al instalarlo. |
-| **Plugins de la comunidad** | GitHub (catálogo de Obsidian y el repositorio de cada plugin) | Solo al abrir el catálogo o instalar o actualizar un plugin. |
-| **Git** (`push`, `clone`) | El remoto que tú configures | Tu repositorio, cuando tú lo envías o clonas. |
-| **Actualizaciones** | GitHub (`latest.json` de la última release) | Al iniciar (desactivable en *Ajustes → Actualizaciones*) o con «Buscar actualizaciones»: solo la petición, sin datos de tus notas. Si aceptas actualizar, se descarga el paquete y se verifica su firma antes de instalarlo. |
-| **Servidor MCP** | Solo `localhost` | Nada sale del equipo: es para tus agentes locales. |
+| **draw.io editor** | `embed.diagrams.net` (configurable: you can use your own draw.io) | The editor is downloaded from that site and runs inside Synapse. The diagram is passed to it inside the app, but third-party code handles it. It cannot be edited offline (`.drawio.png`/`.svg` files can still be viewed). |
+| **PlantUML preview** | `www.plantuml.com` (configurable: you can use your own server, e.g. in Docker) | **The diagram text is sent** to that server to draw it. |
+| **AI agents (ACP)**: Claude, GitHub Copilot, Antigravity… | Each agent's provider, with your own account | **Your messages and whatever the agent reads from the vault** go to that provider, under its terms. Synapse only launches them and gives them access to the vault. The list of verified agents is fetched from `cdn.agentclientprotocol.com`, and the agent is downloaded from its official site when you install it. |
+| **Community plugins** | GitHub (Obsidian catalogue and each plugin's repository) | Only when you open the catalogue or install or update a plugin. |
+| **Git** (`push`, `clone`) | The remote you configure | Your repository, when you push or clone it. |
+| **Updates** | GitHub (`latest.json` of the latest release) | At startup (can be turned off in *Settings → Updates*) or with “Check for updates”: only the request, no data from your notes. If you accept an update, the package is downloaded and its signature verified before installing. |
+| **MCP server** | `localhost` only | Nothing leaves the machine: it is for your local agents. |
 
-Si trabajas con información sensible, configura un draw.io y un servidor PlantUML propios, y elige los agentes de IA teniendo en cuenta a qué proveedor envían los datos.
-
----
-
-## 🔒 Seguridad y privacidad
-
-Lo que la tabla anterior no cuenta y conviene saber (revisado en el código de `src/` y `src-tauri/src/`; las librerías de terceros incluidas no se han auditado una a una):
-
-- **Servidor MCP:** escucha solo en `127.0.0.1`, pero el endpoint `/mcp` no pide autenticación y responde con `Access-Control-Allow-Origin: *`. Mientras esté encendido, cualquier proceso local —o una página web abierta en tu navegador— puede enviarle peticiones. Apágalo si no lo usas.
-- **Plugins de la comunidad:** `manifest.json`, `main.js` y `styles.css` se descargan de la rama por defecto del repositorio del plugin **sin verificar ningún hash**, y `main.js` se ejecuta dentro de la app. Instala solo plugins que hayas revisado.
-- **Agentes ACP:** los binarios se comprueban contra el `sha256` del registro cuando este lo incluye.
-- **YouTube:** si una nota enlaza un vídeo, se pide su miniatura a `img.youtube.com`.
-- **Recursos remotos:** el CSP del WebView está desactivado (`csp: null`), así que Synapse no bloquea que una nota cargue contenido de la red.
-- **Acceso a archivos:** la interfaz solo lee y escribe en la bóveda abierta y en los archivos que eliges. Un archivo suelto muestra además las imágenes de su carpeta y subcarpetas.
-- **Actualizaciones:** al iniciar, Synapse consulta el `latest.json` de la última release (desactivable en *Ajustes → Actualizaciones*) y avisa si hay una versión nueva. Solo se instala si lo aceptas, y el paquete se verifica con la firma minisign y la clave pública de `tauri.conf.json` antes de reemplazar el ejecutable.
-- **Telemetría:** no se encontró código de telemetría ni informes de errores. Los visores embebidos que la ofrecen la tienen apagada (Scalar con `telemetry: false`, el visor de PDF sin CDN). Los plugins comunitarios y los agentes son código de terceros.
-
-Cada release incluye `SHA256SUMS.txt`, el SBOM (CycloneDX) y una attestation de procedencia firmada con Sigstore: cómo verificarlos y cómo reportar una vulnerabilidad está en [SECURITY.md](SECURITY.md).
+If you work with sensitive information, set up your own draw.io and PlantUML servers, and choose AI agents bearing in mind which provider they send data to.
 
 ---
 
-## 📦 Distribución
+## 🔒 Security and privacy
 
-- **Binario portable:** Un único archivo ejecutable (`synapsers` en Linux / `synapsers.exe` en Windows).
-- **Sin instaladores obligatorios:** No requiere dependencias del sistema ni permisos administrativos para ejecutarse.
+What the table above doesn't say and is worth knowing (checked in the code of `src/` and `src-tauri/src/`; bundled third-party libraries have not been audited one by one):
 
----
+- **MCP server:** it listens only on `127.0.0.1`, but the `/mcp` endpoint requires no authentication and responds with `Access-Control-Allow-Origin: *`. While it is on, any local process (or a web page open in your browser) can send it requests. Turn it off if you don't use it.
+- **Community plugins:** `manifest.json`, `main.js` and `styles.css` are downloaded from the default branch of the plugin's repository **without verifying any hash**, and `main.js` runs inside the app. Only install plugins you have reviewed.
+- **ACP agents:** binaries are checked against the registry's `sha256` when it provides one.
+- **YouTube:** if a note links to a video, its thumbnail is requested from `img.youtube.com`.
+- **Remote resources:** the WebView CSP is disabled (`csp: null`), so Synapse does not block a note from loading content from the network.
+- **File access:** the interface only reads and writes in the open vault and in the files you choose. A standalone file also shows images from its folder and subfolders.
+- **Updates:** at startup, Synapse checks the latest release's `latest.json` (can be turned off in *Settings → Updates*) and tells you if there is a new version. It is installed only if you accept, and the package is verified with the minisign signature and the public key in `tauri.conf.json` before replacing the executable.
+- **Telemetry:** no telemetry or error-reporting code was found. Embedded viewers that offer it have it turned off (Scalar with `telemetry: false`, the PDF viewer without CDN). Community plugins and agents are third-party code.
 
-## 💬 Errores, ideas y contribuciones
-
-- **Errores e ideas:** abre una [incidencia en GitHub](https://github.com/Miuler/synapse.rs/issues), en español o en inglés.
-- **Vulnerabilidades:** de forma privada, como indica [SECURITY.md](SECURITY.md).
-- **Código:** por ahora no se aceptan *pull requests*; el motivo está en [CONTRIBUTING.md](CONTRIBUTING.md).
-
----
-
-## 🛠️ Desarrollo
-
-Arquitectura del código, requisitos y cómo compilar: [CONTRIBUTING.md](CONTRIBUTING.md).
+Each release includes `SHA256SUMS.txt`, the SBOM (CycloneDX) and a provenance attestation signed with Sigstore: how to verify them and how to report a vulnerability is in [SECURITY.md](SECURITY.md).
 
 ---
 
-## ⚖️ Licencia
+## 📦 Distribution
+
+- **Portable binary:** a single executable (`synapsers` on Linux / `synapsers.exe` on Windows).
+- **No installer:** unpack and run; running it needs no administrator rights.
+- **System requirements:** it uses the system's webview, so that has to be present:
+  - **Linux:** WebKitGTK 4.1 (with GTK 3 and libsoup 3) and glibc 2.39 or later, e.g. Ubuntu 24.04+.
+    - Ubuntu / Debian: `sudo apt install libwebkit2gtk-4.1-0`
+    - Fedora: `sudo dnf install webkit2gtk4.1`
+    - Arch: `sudo pacman -S webkit2gtk-4.1`
+  - **Windows:** WebView2 runtime (already included in Windows 11 and most Windows 10 installs).
+
+---
+
+## 💬 Bugs, ideas and contributions
+
+- **Bugs and ideas:** open a [GitHub issue](https://github.com/Miuler/synapse.rs/issues), in English or Spanish.
+- **Vulnerabilities:** privately, as described in [SECURITY.md](SECURITY.md).
+- **Code:** pull requests are not accepted for now; the reason is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+## 🛠️ Development
+
+Code architecture, requirements and how to build: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+## ⚖️ License
 
 Copyright © 2026 Hector Miuler Malpica Gallegos.
 
-Synapse.rs es software libre bajo la [GNU GPL 3.0 o posterior](LICENSE) (`GPL-3.0-or-later`): puedes usarlo, estudiarlo, modificarlo y compartirlo, también en tu empresa. Si distribuyes una versión modificada, debes publicar su código con la misma licencia. Se ofrece **sin ninguna garantía**. Tus notas y documentos son tuyos: la licencia no los afecta.
+Synapse.rs is free software under the [GNU GPL 3.0 or later](LICENSE) (`GPL-3.0-or-later`): you may use, study, modify and share it, including at your company. If you distribute a modified version, you must publish its code under the same license. It is provided **without any warranty**. Your notes and documents are yours: the license does not affect them.
 
-- **Servidor:** la carpeta `synapse-server/` es solo una **prueba de concepto**, no un producto ni un servicio disponible, y **no** está cubierta por esta licencia; todos los derechos reservados.
-- **Nombre y logotipos:** la licencia del código no concede derechos sobre el nombre «Synapse.rs», su logotipo ni el pulpo. Un fork debe usar otro nombre y otra imagen.
-- **Terceros:** las dependencias conservan sus propias licencias. Los iconos de los agentes (`src/shared/assets/agents/`) provienen en su mayoría del [registro ACP](https://github.com/agentclientprotocol/registry) y son marcas de sus respectivos dueños: solo identifican a cada agente y la licencia del código no concede derechos sobre ellas.
-- **Contribuciones:** por ahora no se aceptan *pull requests* de código; consulta [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Server:** the `synapse-server/` folder is only a **proof of concept**, not an available product or service, and is **not** covered by this license; all rights reserved.
+- **Name and logos:** the code license grants no rights to the name “Synapse.rs”, its logo or the octopus. A fork must use a different name and image.
+- **Third parties:** dependencies keep their own licenses. Agent icons (`src/shared/assets/agents/`) mostly come from the [ACP registry](https://github.com/agentclientprotocol/registry) and are trademarks of their respective owners: they only identify each agent, and the code license grants no rights to them.
+- **Contributions:** code pull requests are not accepted for now; see [CONTRIBUTING.md](CONTRIBUTING.md).

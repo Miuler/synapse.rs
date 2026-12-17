@@ -34,6 +34,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- README: `README.md` pasa a estar en inglés y la versión en español a `README.es.md`; ambos indican los requisitos del sistema (WebKitGTK 4.1 y glibc 2.39 en Linux, WebView2 en Windows).
 - La numeración de títulos viene activada por defecto.
 - Modo En vivo de Markdown: el frontmatter queda oculto y el cursor no entra en él (se edita desde Propiedades); el botón «Ver YAML» lo muestra.
 - Modo En vivo de Markdown: las tablas se abren por defecto en el editor visual; el botón de código devuelve una tabla a texto.
