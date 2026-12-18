@@ -143,6 +143,10 @@
   let taskTypes = $derived(
     [...new Set([...doc.tasks.map((task) => task.type?.trim()), ...typeFilter].filter((type): type is string => Boolean(type)))].sort(),
   );
+  let statusFilter = $derived(filters.statuses);
+  function toggleStatus(id: string) {
+    setFilters({ statuses: statusFilter.includes(id) ? statusFilter.filter((other) => other !== id) : [...statusFilter, id] });
+  }
   function toggleType(type: string) {
     setFilters({ types: typeFilter.includes(type) ? typeFilter.filter((other) => other !== type) : [...typeFilter, type] });
   }
@@ -201,6 +205,7 @@
     const meTarget = (sourceAssignee && sourceAssignee !== '@me' ? sourceAssignee : resolvedMe)?.toLowerCase() ?? null;
     return doc.tasks.filter((task) => {
       if (typeFilter.length && !typeFilter.includes(task.type?.trim() ?? '')) return false;
+      if (statusFilter.length && !statusFilter.includes(task.status)) return false;
       if (assigneeFilter) {
         const current = task.assignee?.trim() ?? '';
         if (assigneeFilter === '@me') {
@@ -610,6 +615,22 @@
             <option value={person}>{person}</option>
           {/each}
         </select>
+        <details class="type-filter">
+          <summary class="quick-filter-select" class:active={statusFilter.length > 0}>
+            {t('board.columns.status')}{statusFilter.length ? ` (${statusFilter.length})` : ''}
+          </summary>
+          <div class="type-list">
+            {#each doc.columns as column (column.id)}
+              <label>
+                <input type="checkbox" checked={statusFilter.includes(column.id)} onchange={() => toggleStatus(column.id)} />
+                {column.label}
+              </label>
+            {/each}
+            {#if statusFilter.length}
+              <button type="button" class="type-clear" onclick={() => setFilters({ statuses: [] })}>{t('board.typeFilter.clear')}</button>
+            {/if}
+          </div>
+        </details>
         {#if taskTypes.length}
           <details class="type-filter">
             <summary class="quick-filter-select" class:active={typeFilter.length > 0}>
