@@ -8,6 +8,7 @@
   import { typeIcon } from '../model/type-icon';
   import { DEFAULT_AGING, urgencyOf, urgencyTags, urgencyTitle, type Aging } from '../model/urgency';
   import { clampColumnWidth, COLUMN_WIDTH, type BoardColumn, type BoardTask } from '../model/board.svelte';
+  import { groupTasks, type GroupBy } from '../model/grouping';
 
   interface Props {
     /** El tablero guarda fechas de vencimiento. */
@@ -57,6 +58,8 @@
     moving: boolean;
     /** Dónde caería: la columna y la tarjeta que quedaría debajo (`null`, al final). */
     over: { column: string; before: string | null } | null;
+    /** La calle de la tarjeta: solo se suelta en columnas de la misma. */
+    lane: string;
   } | null>(null);
 
   /** Columna que se está ensanchando: el archivo se escribe una sola vez, al soltar. */
@@ -137,6 +140,7 @@
       y: e.clientY,
       moving: false,
       over: null,
+      lane: laneOf.get(task.id) ?? '',
     };
   }
 
@@ -154,7 +158,7 @@
       if (e.clientY > bottom - 30) list.scrollTop += 12;
       else if (e.clientY < top + 30) list.scrollTop -= 12;
     }
-    drag.over = col && { column: col.dataset.column!, before: cardBelow(col, e.clientY, drag.id) };
+    drag.over = col && col.dataset.lane === drag.lane ? { column: col.dataset.column!, before: cardBelow(col, e.clientY, drag.id) } : null;
     const box = root.getBoundingClientRect();
     if (e.clientX > box.right - 40) root.scrollLeft += 16;
     else if (e.clientX < box.left + 40) root.scrollLeft -= 16;
@@ -196,13 +200,31 @@
   }
 
   const leaf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+
+  // Calles: una fila de columnas por valor del campo. La tarjeta solo cae en columnas de su calle
+  type LaneBy = Exclude<GroupBy, 'status'>;
+  let lanesBy = $state<LaneBy>('none');
+  let lanes = $derived(
+    groupTasks(tasks, lanesBy, {
+      unassigned: t('board.group.unassigned'),
+      noType: t('board.group.noType'),
+      noPriority: t('board.group.noPriority'),
+      column: (id) => id,
+    }),
+  );
+  let laneOf = $derived(new Map(lanes.flatMap((group) => group.tasks.map((task) => [task.id, group.key] as const))));
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (drag = resize = null)} />
 
-<div class="kanban-view" bind:this={root}>
+{#snippet lane(laneTasks: BoardTask[], laneKey: string, laneLabel: string | null)}
+  <div class="lane">
+    {#if laneLabel !== null}
+      <div class="lane-title">{laneLabel} <span class="col-count">{laneTasks.length}</span></div>
+    {/if}
+    <div class="lane-cols">
   {#each columns as col (col.id)}
-    {@const colTasks = tasks.filter((t) => t.status === col.id)}
+    {@const colTasks = laneTasks.filter((t) => t.status === col.id)}
     {@const dropHere = drag?.moving && drag.over?.column === col.id ? drag.over : null}
     {@const width = resize?.id === col.id ? resize.width : widths[col.id]}
     {@const wipExceeded = col.wipLimit !== undefined && col.wipLimit > 0 && colTasks.length > col.wipLimit}
@@ -212,6 +234,7 @@
       class:resized={width !== undefined}
       style:--col-width={width === undefined ? null : `${width}px`}
       data-column={col.id}
+      data-lane={laneKey}
       role="list"
     >
       <div class="col-header">
@@ -368,6 +391,31 @@
       {/if}
     </div>
   {/each}
+    </div>
+  </div>
+{/snippet}
+
+<div class="kanban-wrap">
+  <div class="kanban-tools">
+    <label>
+      {t('board.lanes.by')}
+      <select bind:value={lanesBy}>
+        <option value="none">{t('board.group.none')}</option>
+        <option value="assignee">{t('board.group.assignee')}</option>
+        <option value="type">{t('board.group.type')}</option>
+        <option value="priority">{t('board.group.priority')}</option>
+      </select>
+    </label>
+  </div>
+  <div class="kanban-view" bind:this={root}>
+    {#if lanesBy === 'none'}
+      {@render lane(tasks, '', null)}
+    {:else}
+      {#each lanes as group (group.key)}
+        {@render lane(group.tasks, group.key, group.label)}
+      {/each}
+    {/if}
+  </div>
 </div>
 
 {#if drag?.moving}
@@ -380,12 +428,53 @@
 {/if}
 
 <style>
+  .kanban-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .kanban-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px 0;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .kanban-tools select {
+    margin-left: 6px;
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    padding: 3px 6px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+  }
+
   .kanban-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 16px;
+    overflow: auto;
+  }
+
+  .lane-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .lane-cols {
     display: flex;
     gap: 14px;
-    padding: 16px;
-    height: 100%;
-    overflow-x: auto;
     align-items: flex-start;
   }
 

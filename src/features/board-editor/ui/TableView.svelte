@@ -1,11 +1,14 @@
 <script lang="ts">
   import { flushSync, untrack } from 'svelte';
-  import { MessageSquare, Trash2, Plus, ArrowUp, ArrowDown } from 'lucide-svelte';
+  import { MessageSquare, Trash2, Plus, ArrowUp, ArrowDown, Download, ChevronDown, ChevronRight } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
   import { DateField } from '@shared/ui/date-field';
+  import { ConfirmDialog } from '@shared/ui/confirm-dialog';
   import { typeIcon } from '../model/type-icon';
   import { DEFAULT_AGING, urgencyOf, urgencyTags, urgencyTitle, type Aging } from '../model/urgency';
   import { sortTasks, type BoardColumn, type BoardTask, type TaskSort, type TaskSortKey } from '../model/board.svelte';
+  import { groupTasks, type GroupBy } from '../model/grouping';
+  import { downloadCsv, toCsv, type CsvColumn } from '../model/csv';
 
   interface Props {
     tasks: BoardTask[];
@@ -23,12 +26,34 @@
     sort: TaskSort | null;
     onSort: (sort: TaskSort | null) => void;
     onUpdateTask: (id: string, patch: Partial<BoardTask>) => void;
+    /** Varias tareas a la vez, con un solo guardado. */
+    onUpdateTasks: (edits: Map<string, Partial<BoardTask>>) => void;
     onDeleteTask: (id: string) => void;
+    onDeleteTasks: (ids: string[]) => void;
     onAddTask: () => void;
     onSelectComments: (id: string) => void;
+    /** Nombre del archivo CSV que se exporta, sin extensión. */
+    exportName: string;
   }
 
-  let { tasks, columns, readOnly = false, withDue = false, aging = DEFAULT_AGING, outside, fields, sort, onSort, onUpdateTask, onDeleteTask, onAddTask, onSelectComments }: Props = $props();
+  let {
+    tasks,
+    columns,
+    readOnly = false,
+    withDue = false,
+    aging = DEFAULT_AGING,
+    outside,
+    fields,
+    sort,
+    onSort,
+    onUpdateTask,
+    onUpdateTasks,
+    onDeleteTask,
+    onDeleteTasks,
+    onAddTask,
+    onSelectComments,
+    exportName,
+  }: Props = $props();
 
   type TableColumn = { key: TaskSortKey | 'tags'; label: string; class?: string; sortable?: boolean };
   let headers = $derived<TableColumn[]>([
@@ -61,20 +86,112 @@
   let byId = $derived(new Map(tasks.map((task) => [task.id, task])));
   let rows = $derived(order.map((id) => byId.get(id)).filter((task) => task !== undefined));
 
+  // Agrupar: cada grupo lleva sus tareas en el orden de la tabla; los plegados se saltan
+  let groupBy = $state<GroupBy>('none');
+  let folded = $state(new Set<string>());
+  const priorityLabel = (priority: string) => `P${priority}`;
+  let groups = $derived(
+    groupTasks(rows, groupBy, {
+      unassigned: t('board.group.unassigned'),
+      noType: t('board.group.noType'),
+      noPriority: t('board.group.noPriority'),
+      column: (id) => columns.find((column) => column.id === id)?.label ?? id,
+    }),
+  );
+  type Item = { kind: 'group'; key: string; label: string; count: number } | { kind: 'task'; task: BoardTask };
+  let items = $derived.by<Item[]>(() => {
+    const list: Item[] = [];
+    for (const group of groups) {
+      if (groupBy !== 'none') {
+        list.push({ kind: 'group', key: group.key, label: group.label, count: group.tasks.length });
+        if (folded.has(`group:${group.key}`)) continue;
+      }
+      for (const task of group.tasks) list.push({ kind: 'task', task });
+    }
+    return list;
+  });
+
   // Con muchas tareas, las primeras filas se ven ya y las demás entran en los fotogramas siguientes
   const CHUNK = 100;
   let limit = $state(CHUNK);
   $effect(() => {
-    if (limit >= rows.length) return;
+    if (limit >= items.length) return;
     const frame = requestAnimationFrame(() => (limit += CHUNK));
     return () => cancelAnimationFrame(frame);
   });
-  let shown = $derived(rows.slice(0, limit));
+  let shown = $derived(items.slice(0, limit));
+
+  // Selección: solo cuentan las tareas que siguen en el tablero
+  let selected = $state(new Set<string>());
+  let live = $derived(new Set([...selected].filter((id) => byId.has(id))));
+  let colCount = $derived(headers.length + (readOnly ? 0 : 1) + 1);
+  let allSelected = $derived(rows.length > 0 && rows.every((task) => live.has(task.id)));
+  let bulkStatus = $state('');
+  let bulkAssignee = $state('');
+  let confirmingDelete = $state(false);
+
+  function toggleSelected(id: string) {
+    const next = new Set(live);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    selected = next;
+  }
+
+  function toggleAll() {
+    selected = allSelected ? new Set() : new Set(rows.map((task) => task.id));
+  }
+
+  function applyToSelected(patch: Partial<BoardTask>) {
+    onUpdateTasks(new Map([...live].map((id) => [id, patch])));
+  }
+
+  function removeSelected() {
+    const ids = [...live];
+    confirmingDelete = false;
+    selected = new Set();
+    onDeleteTasks(ids);
+  }
+
+  function toggleFold(key: string) {
+    const next = new Set(folded);
+    if (next.has(`group:${key}`)) next.delete(`group:${key}`);
+    else next.add(`group:${key}`);
+    folded = next;
+  }
+
+  // Exportar lo que se ve: las columnas de la tabla, con el orden y el filtro actuales
+  const valueOf: Record<string, (task: BoardTask) => string | number | undefined> = {
+    id: (task) => task.id,
+    type: (task) => task.type,
+    priority: (task) => (task.priority ? priorityLabel(task.priority) : undefined),
+    title: (task) => task.title,
+    status: (task) => columns.find((column) => column.id === task.status)?.label ?? task.status,
+    assignee: (task) => task.assignee,
+    iteration: (task) => task.iteration,
+    area: (task) => task.area,
+    estimate: (task) => task.estimate,
+    dueDate: (task) => task.dueDate,
+    tags: (task) => task.tags?.join(', '),
+    start: (task) => task.start,
+    duration: (task) => task.duration,
+    dependsOn: (task) => task.dependsOn,
+    progress: (task) => task.progress,
+  };
+
+  function exportCsv() {
+    const columnsOut: CsvColumn<BoardTask>[] = headers.map((header) => ({
+      label: header.label,
+      value: valueOf[header.key] ?? (() => undefined),
+    }));
+    downloadCsv(`${exportName}.csv`, toCsv(rows, columnsOut));
+  }
 
   // «Depende» ofrece todas las demás tareas: creadas en cada fila, con mil tareas serían un millón de
   // opciones. La lista completa se crea al ir a usarla, antes de que se despliegue
   let choosing = $state<string | null>(null);
   const choose = (id: string) => flushSync(() => (choosing = id));
+
+  const priorities = ['1', '2', '3', '4'];
 
   /** Ascendente, descendente y de vuelta al orden del tablero. */
   function toggleSort(key: TaskSortKey) {
@@ -84,9 +201,61 @@
 </script>
 
 <div class="table-view">
+  <div class="table-tools">
+    <label class="tool-field">
+      {t('board.groupBy')}
+      <select bind:value={groupBy}>
+        <option value="none">{t('board.group.none')}</option>
+        <option value="status">{t('board.group.status')}</option>
+        <option value="assignee">{t('board.group.assignee')}</option>
+        <option value="type">{t('board.group.type')}</option>
+        <option value="priority">{t('board.group.priority')}</option>
+      </select>
+    </label>
+    <button type="button" class="tool-btn" disabled={rows.length === 0} onclick={exportCsv}>
+      <Download size={14} /> {t('board.exportCsv')}
+    </button>
+    {#if !readOnly && live.size > 0}
+      <div class="bulk" role="toolbar" aria-label={t('board.bulk.selected', { count: live.size })}>
+        <strong>{t('board.bulk.selected', { count: live.size })}</strong>
+        <select
+          aria-label={t('board.bulk.status')}
+          value=""
+          onchange={(e) => {
+            const status = e.currentTarget.value;
+            if (status) applyToSelected({ status });
+          }}
+        >
+          <option value="">{t('board.bulk.status')}</option>
+          {#each columns as col (col.id)}
+            <option value={col.id}>{col.label}</option>
+          {/each}
+        </select>
+        <input type="text" bind:value={bulkAssignee} placeholder={t('board.bulk.assignee')} aria-label={t('board.bulk.assignee')} />
+        <button
+          type="button"
+          class="tool-btn"
+          disabled={!bulkAssignee.trim()}
+          onclick={() => {
+            applyToSelected({ assignee: bulkAssignee.trim() });
+            bulkAssignee = '';
+          }}>{t('board.bulk.apply')}</button
+        >
+        <button type="button" class="tool-btn danger" onclick={() => (confirmingDelete = true)}>
+          <Trash2 size={14} /> {t('board.bulk.delete')}
+        </button>
+        <button type="button" class="tool-btn" onclick={() => (selected = new Set())}>{t('board.bulk.clear')}</button>
+      </div>
+    {/if}
+  </div>
   <table>
     <thead>
       <tr>
+        {#if !readOnly}
+          <th class="col-select">
+            <input type="checkbox" aria-label={t('board.selectAll')} checked={allSelected} onchange={toggleAll} />
+          </th>
+        {/if}
         {#each headers as header (header.key)}
           {@const active = header.sortable && sort?.key === header.key ? sort : null}
           <th class={header.class} aria-sort={active ? (active.descending ? 'descending' : 'ascending') : 'none'}>
@@ -110,9 +279,43 @@
       </tr>
     </thead>
     <tbody>
-      {#each shown as task (task.id)}
-        <!-- Los campos editables conservan su doble clic (seleccionar texto) -->
-        {@const urgency = urgencyOf(task, withDue, aging)}
+      {#each shown as item (item.kind === 'group' ? `group:${item.key}` : item.task.id)}
+        {#if item.kind === 'group'}
+          <tr class="group-row">
+            <td colspan={colCount}>
+              <button type="button" class="group-toggle" onclick={() => toggleFold(item.key)}>
+                {#if folded.has(`group:${item.key}`)}<ChevronRight size={14} />{:else}<ChevronDown size={14} />{/if}
+                {item.label} <span class="badge">{item.count}</span>
+              </button>
+            </td>
+          </tr>
+        {:else}
+          {@render taskRow(item.task)}
+        {/if}
+      {/each}
+    </tbody>
+  </table>
+
+  {#if !readOnly}
+    <button type="button" class="add-row-btn" onclick={onAddTask}>
+      <Plus size={14} /> {t('board.addTask')}
+    </button>
+  {/if}
+
+  <ConfirmDialog
+    open={confirmingDelete}
+    title={t('board.bulk.deleteTitle')}
+    description={t('board.bulk.deleteDescription', { count: live.size })}
+    confirmText={t('board.bulk.delete')}
+    cancelText={t('common.cancel')}
+    onConfirm={removeSelected}
+    onCancel={() => (confirmingDelete = false)}
+  />
+</div>
+
+{#snippet taskRow(task: BoardTask)}
+  <!-- Los campos editables conservan su doble clic (seleccionar texto) -->
+  {@const urgency = urgencyOf(task, withDue, aging)}
         <tr
           class:aging={urgency?.age}
           class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
@@ -121,6 +324,16 @@
           ondblclick={(e) =>
             !(e.target as HTMLElement).closest('input, select, button, a') && onSelectComments(task.id)}
         >
+          {#if !readOnly}
+            <td class="col-select">
+              <input
+                type="checkbox"
+                aria-label={t('board.selectRow')}
+                checked={live.has(task.id)}
+                onchange={() => toggleSelected(task.id)}
+              />
+            </td>
+          {/if}
           <td class="col-id">
             <code>{task.id}</code>
             {#if fields.includes('key') && task.key}
@@ -140,7 +353,21 @@
             {#each urgencyTags(urgency) as tag (tag.label)}<span class="urgency-tag {tag.kind}">{tag.label}</span>{/each}
           </td>
           {#if fields.includes('type')}<td class="cell-type">{task.type ?? ''}</td>{/if}
-          {#if fields.includes('priority')}<td class="col-num cell-meta">{task.priority ? `P${task.priority}` : ''}</td>{/if}
+          {#if fields.includes('priority')}
+            <td class="col-num">
+              <select
+                disabled={readOnly}
+                value={task.priority ?? ''}
+                aria-label={t('board.priority')}
+                onchange={(e) => onUpdateTask(task.id, { priority: e.currentTarget.value || undefined })}
+              >
+                <option value="">–</option>
+                {#each priorities as level (level)}
+                  <option value={level}>{priorityLabel(level)}</option>
+                {/each}
+              </select>
+            </td>
+          {/if}
           <td class="col-title">
             {#if typeIcon(task.type)}<span class="type-icon" aria-hidden="true">{typeIcon(task.type)}</span>{/if}
             <input
@@ -163,11 +390,41 @@
               </select>
             </td>
           {/if}
-          {#if fields.includes('assignee')}<td class="cell-assignee">{task.assignee ?? ''}</td>{/if}
+          {#if fields.includes('assignee')}
+            <td class="cell-assignee">
+              <input
+                disabled={readOnly}
+                type="text"
+                aria-label={t('board.assignee')}
+                value={task.assignee ?? ''}
+                onchange={(e) => onUpdateTask(task.id, { assignee: e.currentTarget.value.trim() || undefined })}
+              />
+            </td>
+          {/if}
           {#if fields.includes('iteration')}<td class="cell-meta" title={task.iteration}>{task.iteration ? leaf(task.iteration) : ''}</td>{/if}
           {#if fields.includes('area')}<td class="cell-meta" title={task.area}>{task.area ? leaf(task.area) : ''}</td>{/if}
-          {#if fields.includes('estimate')}<td class="col-num cell-meta">{task.estimate ?? ''}</td>{/if}
-          {#if fields.includes('dueDate')}<td class="cell-meta">{task.dueDate ?? ''}</td>{/if}
+          {#if fields.includes('estimate')}
+            <td class="col-num">
+              <input
+                disabled={readOnly}
+                type="text"
+                aria-label={t('board.estimate')}
+                value={task.estimate ?? ''}
+                onchange={(e) => onUpdateTask(task.id, { estimate: e.currentTarget.value.trim() || undefined })}
+              />
+            </td>
+          {/if}
+          {#if fields.includes('dueDate')}
+            <td>
+              <DateField
+                label={t('board.dueDate')}
+                disabled={readOnly}
+                clearable
+                value={task.dueDate ?? ''}
+                onChange={(dueDate) => onUpdateTask(task.id, { dueDate: dueDate || undefined })}
+              />
+            </td>
+          {/if}
           {#if fields.includes('tags')}
             <td class="cell-tags">
               {#if task.tags?.length}
@@ -257,16 +514,7 @@
             </button>{/if}
           </td>
         </tr>
-      {/each}
-    </tbody>
-  </table>
-
-  {#if !readOnly}
-    <button type="button" class="add-row-btn" onclick={onAddTask}>
-      <Plus size={14} /> {t('board.addTask')}
-    </button>
-  {/if}
-</div>
+{/snippet}
 
 <style>
   .sort-btn {
@@ -490,5 +738,88 @@
 
   .add-row-btn:hover {
     background: var(--bg-tertiary);
+  }
+
+  .table-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+
+  .tool-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+  }
+
+  .tool-field select,
+  .bulk select,
+  .bulk input {
+    width: auto;
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    padding: 3px 6px;
+  }
+
+  .tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    font-size: 12px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .tool-btn:hover:not(:disabled) {
+    background: var(--bg-tertiary);
+  }
+
+  .tool-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .tool-btn.danger:hover:not(:disabled) {
+    color: #ef4444;
+  }
+
+  .bulk {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .col-select {
+    width: 28px;
+    text-align: center;
+  }
+
+  .group-row td {
+    background: var(--bg-tertiary);
+    font-weight: 600;
+  }
+
+  .group-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    padding: 2px 0;
   }
 </style>

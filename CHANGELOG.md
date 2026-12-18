@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gantt: a calendar panel. Each board can hide weekends (then holidays are hidden too and durations count working days only), and the holiday dates are shared by all boards and marked on the axis.
 - Gantt: dependencies with type and lag (`A:SS+2`, `B:FF-1`); a successor is pushed when its predecessor moves (never pulled earlier); milestones (duration 0); summary rows that span their children and fold; grouping by assignee or column; progress by dragging the bar; critical path; baseline with ghost bars; creating a dependency by dragging a handle onto another bar; creating a task with a double click on an empty day; reordering rows by dragging; undo and redo (Ctrl+Z, Ctrl+Shift+Z); keyboard moves with the arrows; PNG export and printing.
 - Azure DevOps: dependencies (Predecessor links) are read and written; only finish-to-start without lag is sent, other types stay local.
+- Table: assignee, priority, due date and estimate are edited in the row; rows can be selected to change status or assignee or delete several tasks at once (one save, delete asks first); rows can be grouped by column, assignee, type or priority, and groups fold; «Export CSV» saves the visible rows with the current columns, filter and order.
+- Kanban: lanes by assignee, type or priority, one row of columns per value; a card is only dropped into columns of its own lane.
 
 ### Changed
 

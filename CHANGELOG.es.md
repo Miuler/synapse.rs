@@ -14,6 +14,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Gantt: panel de calendario. Cada tablero puede ocultar los fines de semana (con ellos se ocultan también los feriados y las duraciones cuentan solo días laborables), y las fechas de feriado son comunes a todos los tableros y se marcan en el eje.
 - Gantt: dependencias con tipo y retraso (`A:SS+2`, `B:FF-1`); al mover una predecesora se empuja su sucesora (nunca se adelanta); hitos (duración cero); resúmenes que abarcan a sus hijas y se pliegan; agrupar por responsable o columna; progreso arrastrando la barra; ruta crítica; línea base con barras fantasma; crear una dependencia arrastrando un tirador sobre otra barra; crear una tarea con doble clic en un día vacío; reordenar filas arrastrándolas; deshacer y rehacer (Ctrl+Z, Ctrl+Mayús+Z); mover con las flechas del teclado; exportar a PNG e imprimir.
 - Azure DevOps: las dependencias (enlaces «Predecessor») se leen y se escriben; solo se envían las de fin-a-inicio sin retraso, las demás quedan en local.
+- Tabla: responsable, prioridad, vencimiento y estimación se editan en la fila; se pueden seleccionar filas para cambiar el estado o el responsable de varias tareas o eliminarlas (un solo guardado; eliminar pide confirmación); las filas se agrupan por columna, responsable, tipo o prioridad, y los grupos se pliegan; «Exportar CSV» guarda las filas visibles con las columnas, el filtro y el orden actuales.
+- Kanban: calles por responsable, tipo o prioridad, con una fila de columnas por valor; una tarjeta solo se suelta en columnas de su propia calle.
 
 ### Cambiado
 

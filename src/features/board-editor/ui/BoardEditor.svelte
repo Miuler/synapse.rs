@@ -228,21 +228,36 @@
   }
 
   function updateTask(id: string, patch: Partial<BoardTask>) {
-    // El avatar era del asignado anterior
-    if ('assignee' in patch) patch = { ...patch, assigneeAvatar: undefined };
-    const tasks = doc.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t));
-    const task = doc.tasks.find((t) => t.id === id);
-    const link = doc.source?.links?.[id];
-    // Al cambiar el tipo o el asignado de una vinculada se anota el anterior: traer no lo pisará
-    const edited = (['type', 'assignee', 'start', 'dueDate'] as const).filter(
-      (field) => field in patch && link && link[field] === undefined && (task?.[field] ?? '') !== (patch[field] ?? ''),
-    );
-    if (!folder || !task || !link || edited.length === 0) return commit(tasks);
-    // Una fecha de inicio de relleno no es un valor anterior: el proveedor no tiene ninguna
-    const previous = (field: (typeof edited)[number]) =>
-      field === 'start' && task.start === task.autoStart ? '' : (task[field] ?? '');
-    const base = Object.fromEntries(edited.map((field) => [field, previous(field)]));
-    write({ ...doc, tasks, source: { ...doc.source!, links: { ...doc.source!.links, [id]: { ...link, ...base } } } });
+    updateTasks(new Map([[id, patch]]));
+  }
+
+  /** Varias tareas a la vez, con un solo guardado: la selección en lote no escribe una vez por tarea. */
+  function updateTasks(edits: Map<string, Partial<BoardTask>>) {
+    const tasks = doc.tasks.map((t) => {
+      const patch = edits.get(t.id);
+      // El avatar era del asignado anterior
+      if (!patch) return t;
+      return { ...t, ...patch, ...('assignee' in patch ? { assigneeAvatar: undefined } : {}) };
+    });
+    let links = doc.source?.links ?? {};
+    let linked = false;
+    for (const [id, patch] of edits) {
+      const task = doc.tasks.find((t) => t.id === id);
+      const link = doc.source?.links?.[id];
+      if (!folder || !task || !link) continue;
+      // Al cambiar el tipo o el asignado de una vinculada se anota el anterior: traer no lo pisará
+      const edited = (['type', 'assignee', 'start', 'dueDate'] as const).filter(
+        (field) => field in patch && link[field] === undefined && (task[field] ?? '') !== (patch[field] ?? ''),
+      );
+      if (edited.length === 0) continue;
+      // Una fecha de inicio de relleno no es un valor anterior: el proveedor no tiene ninguna
+      const previous = (field: (typeof edited)[number]) =>
+        field === 'start' && task.start === task.autoStart ? '' : (task[field] ?? '');
+      links = { ...links, [id]: { ...link, ...Object.fromEntries(edited.map((field) => [field, previous(field)])) } };
+      linked = true;
+    }
+    if (!linked) return commit(tasks);
+    write({ ...doc, tasks, source: { ...doc.source!, links } });
   }
 
   /** Con lo escrito en el detalle, mejor avisar que darlo por guardado. */
@@ -379,11 +394,18 @@
   }
 
   function deleteTask(id: string) {
-    if (selectedTaskId === id) selectedTaskId = null;
-    const tasks = doc.tasks.filter((t) => t.id !== id);
-    if (!doc.source?.links?.[id]) return commit(tasks);
+    deleteTasks([id]);
+  }
+
+  /** Quita varias tareas con un solo guardado. */
+  function deleteTasks(ids: string[]) {
+    const gone = new Set(ids);
+    if (selectedTaskId && gone.has(selectedTaskId)) selectedTaskId = null;
+    const tasks = doc.tasks.filter((t) => !gone.has(t.id));
+    const current = doc.source?.links;
+    if (!doc.source || !current || !ids.some((id) => id in current)) return commit(tasks);
     // Sin su vínculo, una tarea nueva con el mismo id no hereda la del proveedor
-    const { [id]: _, ...links } = doc.source.links;
+    const links = Object.fromEntries(Object.entries(current).filter(([id]) => !gone.has(id)));
     write({ ...doc, tasks, source: { ...doc.source, links } });
   }
 
@@ -615,9 +637,12 @@
           onSort={(sort) => (tableSort = sort)}
           columns={doc.columns}
           onUpdateTask={updateTask}
+          onUpdateTasks={updateTasks}
           onDeleteTask={deleteTask}
+          onDeleteTasks={deleteTasks}
           onAddTask={() => addTask()}
           onSelectComments={(id) => (selectedTaskId = id)}
+          exportName={fileName.replace(/\.md$/, '')}
         />
       {:else if currentView === 'kanban'}
         <KanbanView
