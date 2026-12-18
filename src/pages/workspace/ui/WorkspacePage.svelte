@@ -19,6 +19,7 @@
   import {AcpPanel} from "@widgets/acp-panel";
   import {McpConfirm} from "@widgets/mcp-confirm";
   import {captureSelection} from "@features/acp-chat";
+  import { NoteAiSelectionToolbar, NoteAiPreview } from "@features/note-ai";
   import {agentStore} from "@entities/acp-agent";
   import {WelcomeScreen} from "@widgets/welcome-screen";
   import {VaultExplorer, listenDiagramRenderRequests} from "@features/vault-explorer";
@@ -5520,6 +5521,9 @@
                       {lockedFiles}
                       isMarkdown={true}
                     />
+                    {#if paneEditing && !isStandaloneMode && appSettings.lastOpenedFolder}
+                      <NoteAiSelectionToolbar getView={() => markdownViewers[tabPath]?.getView()} cwd={appSettings.lastOpenedFolder} />
+                    {/if}
                   </div>
                 {:else if tabFile.startsWith(AGENT_IMAGE_TAB_PREFIX)}
                   {@const agentImg = agentImages.get(tabFile)}
@@ -5922,6 +5926,7 @@
     onSelectHit={handleSelectFullTextHit}
   />
 
+  <NoteAiPreview onConfigureAgent={openAgentSettings} />
   <SettingsPanel
     bind:open={isSettingsOpen}
     bind:section={settingsSection}

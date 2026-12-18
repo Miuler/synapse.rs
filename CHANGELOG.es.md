@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Notas Markdown: al seleccionar texto aparece una barra flotante con acciones de IA (Resumir, Más simple, Más formal, Corregir). Usan el agente ACP configurado en una sesión oculta sin herramientas, que nunca aparece entre las conversaciones; el resultado se abre en una vista previa con diff y no se escribe nada hasta elegir Reemplazar (se deshace con Ctrl+Z), Insertar debajo, Copiar o Descartar. La acción se puede cancelar mientras corre y, sin agente, un mensaje enlaza con los ajustes de agentes.
 - Gantt: panel de calendario. Cada tablero puede ocultar los fines de semana (con ellos se ocultan también los feriados y las duraciones cuentan solo días laborables), y las fechas de feriado son comunes a todos los tableros y se marcan en el eje.
 - Gantt: dependencias con tipo y retraso (`A:SS+2`, `B:FF-1`); al mover una predecesora se empuja su sucesora (nunca se adelanta); hitos (duración cero); resúmenes que abarcan a sus hijas y se pliegan; agrupar por responsable o columna; progreso arrastrando la barra; ruta crítica; línea base con barras fantasma; crear una dependencia arrastrando un tirador sobre otra barra; crear una tarea con doble clic en un día vacío; reordenar filas arrastrándolas; deshacer y rehacer (Ctrl+Z, Ctrl+Mayús+Z); mover con las flechas del teclado; exportar a PNG e imprimir.
 - Azure DevOps: las dependencias (enlaces «Predecessor») se leen y se escriben; solo se envían las de fin-a-inicio sin retraso, las demás quedan en local.
