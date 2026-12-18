@@ -11,7 +11,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
-- Navegación: los botones atrás/adelante del ratón también vuelven a la posición dentro de un documento: un salto grande (30+ líneas, p. ej. por el índice o un enlace) entra en el historial y al volver el cursor queda en la línea que dejaste. Solo en los modos de edición; el modo lectura aún no.
+- Tableros: la tabla puede mostrar las columnas Creado, Modificado y Cambio de estado (desde el menú «Columnas», todas ordenables), y por defecto se ordena con las tareas modificadas más recientemente arriba.
+- Navegación: los botones atrás/adelante del ratón también vuelven a la posición dentro de un documento: un salto grande (30+ líneas, p. ej. por el índice o un enlace) entra en el historial y al volver el cursor queda en la línea que dejaste. En lectura también se registran los saltos a un título (índice, enlaces `#ancla`).
 - Markdown: los bloques de código con lenguaje en el modo edición en vivo se resaltan por sintaxis (cualquier lenguaje del bloque, cargado bajo demanda) con los mismos colores `--syntax-*` del tema que en lectura.
 - Chat del agente: con la caja vacía, ↑/↓ recorren los mensajes enviados en la conversación actual (como el historial de una terminal); sigue pulsando para ir más atrás o adelante y al final vuelve el borrador original.
 - Markdown: los bloques de código y el código en línea del modo edición en vivo comparten el aspecto de lectura (fondo, esquinas redondeadas, tamaño); el código en línea lleva un tinte sutil en ambos modos, controlado por las variables `--code-block-bg` y `--code-inline-bg`.

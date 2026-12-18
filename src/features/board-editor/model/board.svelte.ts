@@ -60,6 +60,8 @@ export interface BoardTask {
   boardColumn?: string;
   boardLane?: string;
   stateChangedAt?: string;
+  /** Última modificación en el proveedor; solo para mostrar y ordenar, no se guarda. */
+  updatedAt?: string;
   activatedAt?: string;
   resolvedAt?: string;
   closedAt?: string;
@@ -335,7 +337,10 @@ export type TaskSortKey =
   | 'start'
   | 'duration'
   | 'dependsOn'
-  | 'progress';
+  | 'progress'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'stateChangedAt';
 export interface TaskSort {
   key: TaskSortKey;
   descending: boolean;

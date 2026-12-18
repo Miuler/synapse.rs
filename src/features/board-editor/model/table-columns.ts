@@ -17,11 +17,16 @@ export const TABLE_COLUMNS = [
   'duration',
   'dependsOn',
   'progress',
+  'createdAt',
+  'updatedAt',
+  'stateChangedAt',
 ] as const;
 export type TableColumnKey = (typeof TABLE_COLUMNS)[number];
 
 /** Las que se ven sin elegir nada, tengan datos o no. */
 const ALWAYS: TableColumnKey[] = ['title', 'status', 'start', 'duration', 'dependsOn', 'progress'];
+/** Solo se ven si se eligen: no se añaden solas aunque haya datos. */
+const OPT_IN: TableColumnKey[] = ['createdAt', 'updatedAt', 'stateChangedAt'];
 
 /**
  * Las columnas que se ven. Una lista con `title` es la elección completa; sin ella (o vacía) solo
@@ -34,6 +39,7 @@ export function tableColumns(saved: string[] | undefined, tasks: object[]): stri
     : TABLE_COLUMNS.filter(
         (key) =>
           !ALWAYS.includes(key) &&
+          !OPT_IN.includes(key) &&
           tasks.some((task) => {
             const value = (task as Record<string, unknown>)[key];
             return Array.isArray(value) ? value.length > 0 : Boolean(value);

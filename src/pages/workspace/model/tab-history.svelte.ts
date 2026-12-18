@@ -33,8 +33,8 @@ export class TabHistoryState {
    * Salto grande dentro del archivo actual: la entrada actual queda en `from` y se abre otra en `to`.
    * No hace nada si el desplazamiento es corto o si se está navegando por el historial.
    */
-  recordJump(path: string, from: number, to: number) {
-    if (this.isNavigating || !path || Math.abs(to - from) < JUMP_MIN_LINES) return;
+  recordJump(path: string, from: number, to: number, minLines = JUMP_MIN_LINES) {
+    if (this.isNavigating || !path || Math.abs(to - from) < minLines) return;
     if (this.history[this.currentIndex]?.path !== path) return;
     this.setCurrentLine(from);
     this.pushEntry({ path, line: to });

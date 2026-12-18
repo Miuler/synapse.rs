@@ -131,7 +131,8 @@
   // Los fines de semana ocultos del Gantt son de este tablero; los feriados son generales
   let gantt = $derived(readGantt(doc.extraFrontmatter));
   let hideWeekends = $derived(gantt.hideWeekends);
-  let tableSort = $state<TaskSort | null>(null);
+  // Por defecto, lo modificado más recientemente arriba
+  let tableSort = $state<TaskSort | null>({ key: 'updatedAt', descending: true });
   // Lo elegido aquí manda sobre lo guardado: en modo lectura se filtra sin escribir
   let chosenFilters = $state<BoardFilters | null>(null);
   let filters = $derived(chosenFilters ?? readFilters(doc.extraFrontmatter));
@@ -220,6 +221,13 @@
     });
   });
   // La cuenta va a la vista: es lo que hay que completar
+  // La modificación viene del vínculo con el proveedor; sin ella vale el último cambio de estado o la creación
+  let tableTasks = $derived(
+    visibleTasks.map((task) => ({
+      ...task,
+      updatedAt: doc.source?.links?.[task.id]?.updated ?? task.stateChangedAt ?? task.createdAt,
+    })),
+  );
   let undated = $derived(folder ? doc.tasks.filter(isUndated).length : 0);
   let selectedTaskId = $state<string | null>(null);
   // Una nota puede pedir abrir el tablero en una de sus tareas
@@ -679,7 +687,7 @@
           withDue={folder}
           {aging}
           {readOnly}
-          tasks={visibleTasks}
+          tasks={tableTasks}
           fields={tableFields}
           {outside}
           sort={tableSort}

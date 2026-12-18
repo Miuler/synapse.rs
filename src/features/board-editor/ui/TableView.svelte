@@ -71,9 +71,14 @@
     ...(fields.includes('start') ? [{ key: 'start' as const, label: t('board.columns.start'), sortable: true }] : []),
     ...(fields.includes('duration') ? [{ key: 'duration' as const, label: t('board.columns.duration'), class: 'col-num', sortable: true }] : []),
     ...(fields.includes('dependsOn') ? [{ key: 'dependsOn' as const, label: t('board.columns.dependsOn'), sortable: true }] : []),
+    ...(fields.includes('createdAt') ? [{ key: 'createdAt' as const, label: t('board.createdAt'), sortable: true }] : []),
+    ...(fields.includes('updatedAt') ? [{ key: 'updatedAt' as const, label: t('board.updatedAt'), sortable: true }] : []),
+    ...(fields.includes('stateChangedAt') ? [{ key: 'stateChangedAt' as const, label: t('board.stateChangedAt'), sortable: true }] : []),
     ...(fields.includes('progress') ? [{ key: 'progress' as const, label: t('board.columns.progress'), class: 'col-num', sortable: true }] : []),
   ]);
 
+  /** `2026-12-18T10:30:00Z` → `2026-12-18 10:30`. */
+  const stamp = (iso?: string) => (iso ? iso.replace('T', ' ').replace(/Z$/, '').slice(0, 16) : '');
   const leaf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
   // Se ordena al elegir columna y al añadir o quitar tareas, no mientras se escribe: la fila no salta
@@ -176,6 +181,9 @@
     duration: (task) => task.duration,
     dependsOn: (task) => task.dependsOn,
     progress: (task) => task.progress,
+    createdAt: (task) => task.createdAt,
+    updatedAt: (task) => task.updatedAt,
+    stateChangedAt: (task) => task.stateChangedAt,
   };
 
   function exportCsv() {
@@ -477,6 +485,9 @@
               </select>
             </td>
           {/if}
+          {#each ['createdAt', 'updatedAt', 'stateChangedAt'] as const as key (key)}
+            {#if fields.includes(key)}<td class="cell-meta" title={task[key]}>{stamp(task[key])}</td>{/if}
+          {/each}
           {#if fields.includes('progress')}
             <td class="col-num">
               <input

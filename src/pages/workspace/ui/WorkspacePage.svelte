@@ -1026,7 +1026,8 @@
 
   /** Línea del cursor en la pestaña activa (para guardarla en el historial al salir). */
   function currentCursorLine(): number | undefined {
-    return activeTabPath ? tabSelections[activeTabPath]?.cursorLine : undefined;
+    if (!activeTabPath) return undefined;
+    return markdownViewers[activeTabPath]?.getPosition?.() ?? tabSelections[activeTabPath]?.cursorLine;
   }
 
   // Los saltos grandes dentro de un archivo entran en el historial; mientras se cambia de pestaña o se
@@ -1037,7 +1038,8 @@
   /** Pone el cursor en `line` y la centra, esperando a que el editor de la pestaña esté montado. */
   function restoreLine(path: string, line: number, tries = 20) {
     suppressJumps();
-    const view = (markdownViewers[path]?.getView?.() ?? codeEditors[path]?.getView?.()) as EditorView | null | undefined;
+    if (markdownViewers[path]?.goToPosition?.(line)) return;
+    const view = codeEditors[path]?.getView?.() as EditorView | null | undefined;
     if (!view) {
       if (tries > 0) setTimeout(() => restoreLine(path, line, tries - 1), 50);
       return;
@@ -5573,6 +5575,9 @@
                     <MarkdownViewer
                       bind:this={markdownViewers[tabPath]}
                       onHeadingLineChange={(line) => (headingLines[tabPath] = line)}
+                      onHeadingJump={(from, to) => {
+                        if (tabPath === activeTabPath && performance.now() > jumpSuppressedUntil) tabHistory.recordJump(tabPath, from, to, 5);
+                      }}
                       {content}
                       filePath={tabFile}
                       readOnly={!paneEditing}

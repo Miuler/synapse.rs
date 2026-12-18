@@ -34,4 +34,11 @@ describe('TabHistoryState con posición', () => {
     h.navigateBack((p, l) => (got = [p, l]), 4);
     expect(got).toEqual(['a.md', 120]);
   });
+
+  test('el umbral se puede bajar (saltos entre títulos en lectura)', () => {
+    const h = new TabHistoryState();
+    h.recordVisit('a.md');
+    h.recordJump('a.md', 1, 12, 5);
+    expect(h.canGoBack).toBe(true);
+  });
 });

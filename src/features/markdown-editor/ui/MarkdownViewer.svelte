@@ -73,6 +73,8 @@
     onSelectionChange?: (info: SelectionInfo) => void;
     /** Línea (base 0) del título en el que está la parte de arriba de la vista; -1 antes del primero. */
     onHeadingLineChange?: (line: number) => void;
+    /** Salto a un título (índice, enlace `#ancla`): líneas del archivo (base 1) de origen y destino. Solo en lectura. */
+    onHeadingJump?: (from: number, to: number) => void;
     /** Contenido base de Git (HEAD) para mostrar indicadores de líneas nuevas/modificadas en el gutter. */
     gitBaseContent?: string | null;
     gitStatuses?: Record<string, GitFileStatusKind>;
@@ -96,6 +98,7 @@
     onChange,
     onSelectionChange,
     onHeadingLineChange,
+    onHeadingJump,
     gitBaseContent = null,
     gitStatuses = {},
     lockedFiles,
@@ -154,6 +157,27 @@
       editorView.requestMeasure();
       editorView.focus();
     }
+  }
+
+  /** Posición actual (línea del archivo, base 1): el cursor al editar, el título visible al leer. */
+  export function getPosition(): number | undefined {
+    if (viewMode === 'reading') return currentHeadingLine() + 1 || 1;
+    return editorView ? editorView.state.doc.lineAt(editorView.state.selection.main.head).number : undefined;
+  }
+
+  /** Lleva a una posición de `getPosition`; `false` si el visor aún no está listo. */
+  export function goToPosition(line: number): boolean {
+    if (viewMode === 'reading') {
+      if (!readingViewRef) return false;
+      const h = [...flatHeadings].reverse().find((x) => x.line <= line - 1);
+      if (h) readingViewRef.goToHeading(h.raw);
+      else readingViewRef.scrollToTop();
+      return true;
+    }
+    if (!editorView) return false;
+    const target = editorView.state.doc.line(Math.min(Math.max(line, 1), editorView.state.doc.lines));
+    editorView.dispatch({ selection: { anchor: target.from }, effects: EditorView.scrollIntoView(target.from, { y: 'center' }) });
+    return true;
   }
 
   /** Pliega o despliega todos los títulos, en lectura o en edición. */
@@ -488,7 +512,13 @@
     const target = scrollToHeading;
     if (target) {
       tick().then(() => {
+        const reading = viewMode === 'reading';
+        const from = reading ? currentHeadingLine() + 1 || 1 : 0;
         goToHeading(target.text);
+        if (reading && onHeadingJump) {
+          const i = findHeadingLine(flatHeadings.map((h) => h.raw), target.text);
+          if (i !== -1) onHeadingJump(from, flatHeadings[i].line + 1);
+        }
       });
     }
   });

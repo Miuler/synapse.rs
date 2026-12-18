@@ -76,6 +76,11 @@
     if (el) revealFolded(el, filePath, target);
   }
 
+  /** Vuelve al principio de la nota. */
+  export function scrollToTop() {
+    article()?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   export function focus() {
     tick().then(() => {
       requestAnimationFrame(() => {
