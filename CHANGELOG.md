@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards: the table's «Columns» menu is now dynamic: the common columns (reference, type, priority, assignee, iteration, estimate, due date, tags, created, modified…) are always offered, and the provider-specific ones (severity, parent, reason, created/changed by, work estimates, board column/lane, activated/resolved/closed dates…) appear, unchecked, only when some task has that data.
 - Boards: the table can now show Created, Modified and State changed columns (from the «Columns» menu, all sortable), and by default it is sorted with the most recently modified tasks first.
 - Navigation: the mouse back/forward buttons now also return to the position inside a document: a big jump (30+ lines, e.g. via the outline or a link) is added to the history and going back puts the cursor on the line you left. In reading mode, jumps to a heading (outline, `#anchor` links) are recorded too.
 - Markdown: fenced code blocks in live edit mode are now syntax-highlighted per language (any language in the fence, loaded on demand), using the same `--syntax-*` theme colors as reading mode.

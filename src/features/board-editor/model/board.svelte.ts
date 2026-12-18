@@ -340,7 +340,20 @@ export type TaskSortKey =
   | 'progress'
   | 'createdAt'
   | 'updatedAt'
-  | 'stateChangedAt';
+  | 'stateChangedAt'
+  | 'severity'
+  | 'parent'
+  | 'reason'
+  | 'createdBy'
+  | 'changedBy'
+  | 'originalEstimate'
+  | 'remainingWork'
+  | 'completedWork'
+  | 'boardColumn'
+  | 'boardLane'
+  | 'activatedAt'
+  | 'resolvedAt'
+  | 'closedAt';
 export interface TaskSort {
   key: TaskSortKey;
   descending: boolean;

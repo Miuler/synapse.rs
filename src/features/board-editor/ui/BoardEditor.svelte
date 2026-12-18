@@ -36,7 +36,7 @@
   import IssueSync from './IssueSync.svelte';
   import { readFilters, writeFilters, type BoardFilters } from '../model/filters';
   import { matchesSearch } from '../model/search';
-  import { TABLE_COLUMNS, tableColumns, toggleColumn, type TableColumnKey } from '../model/table-columns';
+  import { offeredColumns, tableColumns, toggleColumn, type TableColumnKey } from '../model/table-columns';
   import AgingSettings from './AgingSettings.svelte';
   import { readArchiveDays } from '../model/archive';
   import { isUndated, readAging, writeAging } from '../model/urgency';
@@ -640,7 +640,7 @@
       >
         <summary><Columns3 size={13} /> {t('board.chooseColumns')}</summary>
         <div class="column-list">
-          {#each TABLE_COLUMNS.filter((key) => key !== 'title') as key (key)}
+          {#each offeredColumns(tableFields, tableTasks) as key (key)}
             <label>
               <input
                 type="checkbox"

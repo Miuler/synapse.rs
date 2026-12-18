@@ -20,13 +20,50 @@ export const TABLE_COLUMNS = [
   'createdAt',
   'updatedAt',
   'stateChangedAt',
+  // Datos que solo dan algunos proveedores: se ofrecen si alguna tarea los trae
+  'severity',
+  'parent',
+  'reason',
+  'createdBy',
+  'changedBy',
+  'originalEstimate',
+  'remainingWork',
+  'completedWork',
+  'boardColumn',
+  'boardLane',
+  'activatedAt',
+  'resolvedAt',
+  'closedAt',
 ] as const;
 export type TableColumnKey = (typeof TABLE_COLUMNS)[number];
 
 /** Las que se ven sin elegir nada, tengan datos o no. */
 const ALWAYS: TableColumnKey[] = ['title', 'status', 'start', 'duration', 'dependsOn', 'progress'];
 /** Solo se ven si se eligen: no se añaden solas aunque haya datos. */
-const OPT_IN: TableColumnKey[] = ['createdAt', 'updatedAt', 'stateChangedAt'];
+const OPT_IN: TableColumnKey[] = [
+  'createdAt', 'updatedAt', 'stateChangedAt', 'severity', 'parent', 'reason', 'createdBy', 'changedBy',
+  'originalEstimate', 'remainingWork', 'completedWork', 'boardColumn', 'boardLane', 'activatedAt', 'resolvedAt', 'closedAt',
+];
+
+/** Las que cualquier proveedor (Jira, GitHub, Azure DevOps…) puede dar: siempre se ofrecen. */
+const CORE: TableColumnKey[] = [
+  'key', 'type', 'priority', 'title', 'status', 'assignee', 'iteration', 'estimate', 'dueDate', 'tags',
+  'start', 'duration', 'dependsOn', 'progress', 'createdAt', 'updatedAt',
+];
+
+/** Las columnas del menú: las comunes, las que se ven y las demás solo si alguna tarea tiene el dato. */
+export function offeredColumns(visible: string[], tasks: object[]): TableColumnKey[] {
+  return TABLE_COLUMNS.filter(
+    (key) =>
+      key !== 'title' &&
+      (CORE.includes(key) ||
+        visible.includes(key) ||
+        tasks.some((task) => {
+          const value = (task as Record<string, unknown>)[key];
+          return Array.isArray(value) ? value.length > 0 : Boolean(value);
+        })),
+  );
+}
 
 /**
  * Las columnas que se ven. Una lista con `title` es la elección completa; sin ella (o vacía) solo

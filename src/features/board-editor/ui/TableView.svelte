@@ -74,11 +74,22 @@
     ...(fields.includes('createdAt') ? [{ key: 'createdAt' as const, label: t('board.createdAt'), sortable: true }] : []),
     ...(fields.includes('updatedAt') ? [{ key: 'updatedAt' as const, label: t('board.updatedAt'), sortable: true }] : []),
     ...(fields.includes('stateChangedAt') ? [{ key: 'stateChangedAt' as const, label: t('board.stateChangedAt'), sortable: true }] : []),
+    ...EXTRA.filter((key) => fields.includes(key)).map((key) => ({
+      key,
+      label: t(`board.${key}`),
+      sortable: true,
+    })),
     ...(fields.includes('progress') ? [{ key: 'progress' as const, label: t('board.columns.progress'), class: 'col-num', sortable: true }] : []),
   ]);
 
   /** `2026-12-18T10:30:00Z` → `2026-12-18 10:30`. */
   const stamp = (iso?: string) => (iso ? iso.replace('T', ' ').replace(/Z$/, '').slice(0, 16) : '');
+  /** Datos de texto que algunos proveedores dan; todos de solo lectura. */
+  const EXTRA = [
+    'severity', 'parent', 'reason', 'createdBy', 'changedBy', 'originalEstimate', 'remainingWork',
+    'completedWork', 'boardColumn', 'boardLane', 'activatedAt', 'resolvedAt', 'closedAt',
+  ] as const;
+  const isDate = (key: string) => key.endsWith('At');
   const leaf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
   // Se ordena al elegir columna y al añadir o quitar tareas, no mientras se escribe: la fila no salta
@@ -184,6 +195,7 @@
     createdAt: (task) => task.createdAt,
     updatedAt: (task) => task.updatedAt,
     stateChangedAt: (task) => task.stateChangedAt,
+    ...Object.fromEntries(EXTRA.map((key) => [key, (task: BoardTask) => task[key]])),
   };
 
   function exportCsv() {
@@ -487,6 +499,9 @@
           {/if}
           {#each ['createdAt', 'updatedAt', 'stateChangedAt'] as const as key (key)}
             {#if fields.includes(key)}<td class="cell-meta" title={task[key]}>{stamp(task[key])}</td>{/if}
+          {/each}
+          {#each EXTRA as key (key)}
+            {#if fields.includes(key)}<td class="cell-meta" title={task[key]}>{isDate(key) ? stamp(task[key]) : (task[key] ?? '')}</td>{/if}
           {/each}
           {#if fields.includes('progress')}
             <td class="col-num">
