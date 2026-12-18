@@ -603,6 +603,44 @@
     restoreQueued(conv.takeQueue());
   }
 
+  // ↑/↓ con la caja vacía (o con un mensaje enviado sin tocar): recorre los mensajes de esta conversación
+  let sentPos = -1;
+  let sentStash = '';
+  let sentLoaded: string | null = null;
+  /** Devuelve true si movió por el historial (dir -1: más antiguo, 1: más reciente) */
+  function browseSent(dir: -1 | 1): boolean {
+    const browsing = sentLoaded !== null && conv.draft === sentLoaded;
+    if (!browsing && conv.draft) return false;
+    if (!browsing) {
+      sentPos = -1;
+      sentLoaded = null;
+    }
+    const sent = conv.items.flatMap((i) => (i.type === 'user' && !i.from && i.text.trim() ? [i.text] : []));
+    if (!sent.length) return false;
+    // En un mensaje de varias líneas, las flechas mueven primero el cursor
+    if (browsing && textarea) {
+      const { selectionStart: a, selectionEnd: b, value } = textarea;
+      if (a !== b) return false;
+      if (dir < 0 && value.slice(0, a).includes('\n')) return false;
+      if (dir > 0 && value.slice(a).includes('\n')) return false;
+    }
+    let next = sentPos === -1 ? (dir < 0 ? sent.length - 1 : -1) : sentPos + dir;
+    if (next < 0 && sentPos === -1) return false;
+    if (next < 0) next = 0;
+    if (sentPos === -1) sentStash = conv.draft;
+    if (next >= sent.length) {
+      conv.draft = sentStash;
+      sentPos = -1;
+      sentLoaded = null;
+    } else {
+      sentPos = next;
+      conv.draft = sent[next];
+      sentLoaded = sent[next];
+    }
+    tick().then(() => textarea?.setSelectionRange(conv.draft.length, conv.draft.length));
+    return true;
+  }
+
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && openAside) {
       e.preventDefault();
@@ -631,6 +669,10 @@
       e.preventDefault();
       const item = conv.unqueue(conv.queue[conv.queue.length - 1].id, true);
       if (item) restoreQueued([item]);
+      return;
+    }
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && browseSent(e.key === 'ArrowUp' ? -1 : 1)) {
+      e.preventDefault();
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {

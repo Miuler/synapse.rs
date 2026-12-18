@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Chat del agente: con la caja vacía, ↑/↓ recorren los mensajes enviados en la conversación actual (como el historial de una terminal); sigue pulsando para ir más atrás o adelante y al final vuelve el borrador original.
 - Markdown: los bloques de código y el código en línea del modo edición en vivo comparten el aspecto de lectura (fondo, esquinas redondeadas, tamaño); el código en línea lleva un tinte sutil en ambos modos, controlado por las variables `--code-block-bg` y `--code-inline-bg`.
 - Markdown: en modo edición en vivo, la numeración de los títulos coincide con la de lectura (mismo tamaño, fuente y color que el título, atenuada) y los títulos de nivel 1–2 llevan la misma línea inferior.
 - Tableros: el campo de comentario nuevo en el detalle de una tarea es ahora un editor Markdown de varias líneas con las mismas ayudas; Enter envía el comentario y Mayús+Enter baja de línea.
