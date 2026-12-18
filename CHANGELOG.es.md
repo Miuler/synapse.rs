@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Apertura rápida: el `index.md` de una carpeta se muestra ahora con icono de carpeta, para distinguirlo como la página de la carpeta.
 - Markdown: marcas al estilo de Vim: `m` + una letra marca la posición actual y `'` + la letra vuelve a ella (`` ` `` + la letra, a la columna exacta al editar). Funcionan en lectura y en edición con Vim, son las mismas en ambos modos, siguen al texto al editar y duran hasta cerrar la pestaña (no se guardan). Saltar a una marca entra en el historial atrás/adelante.
 - **Gantt**: arrastrar sobre cualquier zona vacía desplaza el diagrama en horizontal y vertical.
 - Chat del agente: con Claude Code, cambiar de modelo en una conversación que ya tiene mensajes pide confirmación y avisa de que se pierde la caché del prompt y los siguientes mensajes pueden costar más (la terminal de Claude Code ya lo avisaba).

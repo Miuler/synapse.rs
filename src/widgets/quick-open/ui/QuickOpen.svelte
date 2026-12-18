@@ -150,6 +150,12 @@
   });
 
 
+  /** `index.md` dentro de una carpeta: representa a la carpeta. */
+  function isFolderIndex(path: string): boolean {
+    const base = path.split('/').pop() || path;
+    return base.toLowerCase() === 'index.md' && path.includes('/');
+  }
+
   /** Nombre visible: para `index.md` de una carpeta muestra `<carpeta> (index.md)`. */
   function displayFileName(path: string): string {
     const base = path.split('/').pop() || path;
@@ -692,7 +698,11 @@
                 >
                   <div class="quick-fts-main">
                     <div class="quick-fts-header">
-                      <FileIcon path={hit.note_path} size={15} class="file-icon" />
+                      {#if isFolderIndex(hit.note_path)}
+                        <Folder size={15} class="file-icon folder-index-icon" />
+                      {:else}
+                        <FileIcon path={hit.note_path} size={15} class="file-icon" />
+                      {/if}
                       <span class="item-name">
                         {#each hit.title as seg}
                           {#if seg.highlighted}
@@ -854,7 +864,11 @@
                 forceMount={true}
                 onSelect={() => selectFile(file.path)}
               >
-                <FileIcon path={file.path} size={15} class="file-icon" />
+                {#if isFolderIndex(file.path)}
+                  <Folder size={15} class="file-icon folder-index-icon" />
+                {:else}
+                  <FileIcon path={file.path} size={15} class="file-icon" />
+                {/if}
                 <span class="item-name">{file.fileName}</span>
                 {#if file.tags && file.tags.length > 0}
                   <div class="item-tags-container">
@@ -1353,6 +1367,10 @@
 
   :global(.quick-open-container .folder-palette-item) {
     gap: 8px;
+  }
+
+  :global(.quick-open-container .folder-index-icon) {
+    color: var(--accent, #0969da);
   }
 
   :global(.quick-open-container .folder-item-icon) {
