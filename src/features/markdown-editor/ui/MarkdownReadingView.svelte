@@ -39,6 +39,8 @@
     headingStyleMode?: 'hierarchy' | 'numbered';
     /** La nota ya está pintada (las imágenes y diagramas pueden seguir cargando). */
     onRendered?: () => void;
+    /** Tecla en lectura antes de los atajos de Vim; `true` si ya la atendió (p. ej. las marcas `m{letra}`). */
+    onVimKey?: (e: KeyboardEvent) => boolean;
   }
 
   let {
@@ -53,6 +55,7 @@
     lockedFiles,
     headingStyleMode = 'hierarchy',
     onRendered,
+    onVimKey,
   }: Props = $props();
 
   let containerRef = $state<HTMLDivElement | null>(null);
@@ -343,6 +346,12 @@
     }
 
     if (!containerRef) return;
+
+    if (onVimKey?.(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
 
     // Atajos estilo Vim en modo lectura:
     // 1. Búsqueda con '/' estilo Vim

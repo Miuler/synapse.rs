@@ -5588,7 +5588,7 @@
                     <MarkdownViewer
                       bind:this={markdownViewers[tabPath]}
                       onHeadingLineChange={(line) => (headingLines[tabPath] = line)}
-                      onHeadingJump={(from, to) => {
+                      onJump={(from, to) => {
                         if (tabPath !== activeTabPath || performance.now() <= jumpSuppressedUntil) return;
                         tabHistory.recordJump(tabPath, from, to, 1);
                         suppressJumps();

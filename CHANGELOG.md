@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Markdown: Vim-style marks: `m` + a letter marks the current position and `'` + the letter jumps back to it (`` ` `` + the letter, to the exact column while editing). They work in reading mode and in edit mode with Vim, are shared between both modes, follow the text as you edit, and last until the tab is closed (they are not saved). Jumping to a mark is added to the back/forward history.
 - **Gantt**: dragging on any empty area now pans the chart horizontally and vertically.
 - Agent chat: when using Claude Code, switching models in a conversation that already has messages now asks for confirmation, warning that the prompt cache is lost and the next messages may cost more (Claude Code's own terminal already warned about this).
 - Workspace: whether the file explorer panel is shown or hidden is now remembered per vault (the agent panel already was), so a vault where you hid it no longer opens with it visible just because another vault had it open.

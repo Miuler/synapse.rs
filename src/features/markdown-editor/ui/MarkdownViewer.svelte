@@ -3,7 +3,7 @@
   import { onMount, onDestroy, untrack, tick } from 'svelte';
   import { basicSetup } from 'codemirror';
   import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
-  import { EditorState, Compartment, type Text } from '@codemirror/state';
+  import { EditorState, Compartment, Prec, type Text } from '@codemirror/state';
   import { markdown } from '@codemirror/lang-markdown';
   import { noSetextLezer } from '@shared/lib/markdown-no-setext';
   import { yamlFrontmatter } from '@codemirror/lang-yaml';
@@ -12,7 +12,8 @@
   import { languages } from '@codemirror/language-data';
   import { syntaxHighlighting, HighlightStyle, foldEffect, unfoldEffect, foldService } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
-  import { vim } from '@replit/codemirror-vim';
+  import { getCM, vim } from '@replit/codemirror-vim';
+  import { MarkKeyReader, PositionMarks } from '../lib/position-marks';
   import { undoRedoExtension, saveEditorHistory, restoreEditorState } from '@shared/lib/editor-history';
   import { commentExtension } from '@shared/lib/editor-comment';
   import { openSearchPanel, searchKeymap, setSearchQuery, SearchQuery } from '@codemirror/search';
@@ -73,8 +74,8 @@
     onSelectionChange?: (info: SelectionInfo) => void;
     /** Línea (base 0) del título en el que está la parte de arriba de la vista; -1 antes del primero. */
     onHeadingLineChange?: (line: number) => void;
-    /** Salto a un título (índice, enlace `#ancla`): líneas del archivo (base 1) de origen y destino. */
-    onHeadingJump?: (from: number, to: number) => void;
+    /** Salto dentro de la nota (índice, enlace `#ancla`, marca `'{letra}`): líneas del archivo (base 1) de origen y destino. */
+    onJump?: (from: number, to: number) => void;
     /** Contenido base de Git (HEAD) para mostrar indicadores de líneas nuevas/modificadas en el gutter. */
     gitBaseContent?: string | null;
     gitStatuses?: Record<string, GitFileStatusKind>;
@@ -98,7 +99,7 @@
     onChange,
     onSelectionChange,
     onHeadingLineChange,
-    onHeadingJump,
+    onJump,
     gitBaseContent = null,
     gitStatuses = {},
     lockedFiles,
@@ -178,6 +179,85 @@
     const target = editorView.state.doc.line(Math.min(Math.max(line, 1), editorView.state.doc.lines));
     editorView.dispatch({ selection: { anchor: target.from }, effects: EditorView.scrollIntoView(target.from, { y: 'center' }) });
     return true;
+  }
+
+  // Marcas al estilo de Vim (`m{letra}`, `'{letra}`, `` `{letra} ``): las mismas en lectura y edición, mientras la pestaña siga abierta
+  const marks = new PositionMarks();
+  const markKeys = new MarkKeyReader();
+
+  /** Atiende una tecla de las marcas; `true` si era suya. */
+  function handleMarkKey(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      markKeys.reset();
+      return false;
+    }
+    const r = markKeys.feed(e.key);
+    if (!r) return false;
+    if (r.kind === 'set') setMark(r.letter);
+    else if (r.kind === 'jump') jumpToMark(r.letter, r.exact);
+    return true;
+  }
+
+  function setMark(letter: string) {
+    if (viewMode === 'reading') {
+      const anchor = currentReadingAnchor();
+      const line = anchor ? readingAnchorLine(content.split('\n'), anchor) + 1 : 1;
+      marks.set(letter, { line, ch: 0 });
+      return;
+    }
+    if (!editorView) return;
+    const head = editorView.state.selection.main.head;
+    const line = editorView.state.doc.lineAt(head);
+    marks.set(letter, { line: line.number, ch: head - line.from });
+  }
+
+  function jumpToMark(letter: string, exact: boolean) {
+    const mark = marks.get(letter);
+    if (!mark) return;
+    // Se avisa antes de mover: al editar, el cambio de cursor que sigue ya no cuenta como otro salto
+    const from = getPosition();
+    if (from && from !== mark.line) onJump?.(from, mark.line);
+    if (viewMode === 'reading') {
+      if (mark.line <= 1) readingViewRef?.scrollToTop();
+      else scrollReadingToEditorAnchor(mark.line - 1);
+      return;
+    }
+    if (!editorView) return;
+    const doc = editorView.state.doc;
+    const line = doc.line(Math.min(Math.max(mark.line, 1), doc.lines));
+    const ch = exact ? Math.min(mark.ch, line.length) : (/^\s*/.exec(line.text)?.[0].length ?? 0);
+    editorView.dispatch({ selection: { anchor: line.from + ch }, effects: EditorView.scrollIntoView(line.from + ch, { y: 'center' }) });
+  }
+
+  /** Al editar con Vim, las marcas se atienden antes que el propio Vim (que tiene las suyas, separadas de lectura). */
+  const markKeysExtension = Prec.highest(
+    EditorView.domEventHandlers({
+      keydown(e, view) {
+        const vimState = getCM(view)?.state.vim;
+        if (!vimState || vimState.insertMode || vimState.visualMode) {
+          markKeys.reset();
+          return false;
+        }
+        // A media orden de Vim (`d`, `f`, `r`, un número…) la tecla es suya
+        const input = vimState.inputState;
+        if (!markKeys.pending && (input.keyBuffer.length || input.operator || input.prefixRepeat.length || input.motionRepeat.length)) return false;
+        if (!handleMarkKey(e)) return false;
+        e.preventDefault();
+        return true;
+      },
+    }),
+  );
+
+  /** Mantiene las marcas en su texto cuando cambia el documento al editar. */
+  function remapMarks(update: ViewUpdate) {
+    const before = update.startState.doc;
+    const after = update.state.doc;
+    marks.remap((m) => {
+      const old = before.line(Math.min(Math.max(m.line, 1), before.lines));
+      const pos = update.changes.mapPos(old.from + Math.min(m.ch, old.length), 1);
+      const line = after.lineAt(pos);
+      return { line: line.number, ch: pos - line.from };
+    });
   }
 
   /** Pliega o despliega todos los títulos, en lectura o en edición. */
@@ -260,8 +340,12 @@
   }
 
   function captureReadingAnchor() {
+    readingAnchor = currentReadingAnchor() ?? readingAnchor;
+  }
+
+  function currentReadingAnchor(): typeof readingAnchor {
     const root = wrapperRef?.querySelector('.markdown-body');
-    if (!root || !wrapperRef) return;
+    if (!root || !wrapperRef) return null;
     const top = wrapperRef.getBoundingClientRect().top + 4;
     for (const block of root.children) {
       if (block.getBoundingClientRect().bottom <= top) continue;
@@ -273,9 +357,15 @@
         return block.contains(t) && r.top <= top && r.bottom > top;
       });
       const row = table < 0 ? -1 : [...tables[table].rows].findIndex((tr) => tr.getBoundingClientRect().bottom > top);
-      readingAnchor = { headingLine: currentHeadingLine(), text, tableRow: row > 0 ? { table, row } : undefined };
-      return;
+      return { headingLine: currentHeadingLine(), text, tableRow: row > 0 ? { table, row } : undefined };
     }
+    return null;
+  }
+
+  /** Línea (base 0) del archivo de un ancla de lectura. */
+  function readingAnchorLine(lines: string[], anchor: NonNullable<typeof readingAnchor>): number {
+    const rowLine = anchor.tableRow ? lineOfTableRow(lines, anchor.tableRow.table, anchor.tableRow.row) : null;
+    return rowLine ?? findAnchorLine(lines, anchor);
   }
 
   /** Línea (base 0) del archivo donde está el texto del bloque, buscando desde su título. */
@@ -343,8 +433,7 @@
   /** Solo letras y números, para comparar una línea del archivo con el texto renderizado. */
   const plainText = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
-  function scrollReadingToEditorAnchor(): HTMLElement | undefined {
-    const lineNo = editorAnchorLine;
+  function scrollReadingToEditorAnchor(lineNo = editorAnchorLine): HTMLElement | undefined {
     const root = wrapperRef?.querySelector<HTMLElement>('.markdown-body');
     if (lineNo === null || !root) return;
     if (lineNo === 0) return;
@@ -515,7 +604,7 @@
         // Se avisa antes de mover: al editar, el cambio de cursor que sigue ya no cuenta como otro salto
         const from = getPosition();
         const i = findHeadingLine(flatHeadings.map((h) => h.raw), target.text);
-        if (from && i !== -1) onHeadingJump?.(from, flatHeadings[i].line + 1);
+        if (from && i !== -1) onJump?.(from, flatHeadings[i].line + 1);
         goToHeading(target.text);
       });
     }
@@ -1169,6 +1258,8 @@
 
   function createUpdateListener() {
     return EditorView.updateListener.of((update) => {
+      // Un reemplazo entero (archivo recargado) no se recoloca: las marcas siguen en su línea
+      if (update.docChanged && !isInternalUpdate) remapMarks(update);
       if (update.docChanged && !isInternalUpdate) {
         const newText = update.state.doc.toString();
         lastContent = newText;
@@ -1204,6 +1295,7 @@
         filePathCompartment.of(activeFilePathFacet.of(filePath)),
         onNavigateCompartment.of(onNavigateFacet.of(onNavigate || (() => {}))),
         taskToggleExtension(),
+        markKeysExtension,
         vimCompartment.of(vimMode ? vim() : []),
         readOnlyCompartment.of(EditorView.editable.of(!readOnly)),
         viewModeCompartment.of(getActiveExtensions(viewMode)),
@@ -1409,7 +1501,8 @@
                 filePathCompartment.of(activeFilePathFacet.of(filePath)),
                 onNavigateCompartment.of(onNavigateFacet.of(onNavigate || (() => {}))),
                 taskToggleExtension(),
-          vimCompartment.of(vimMode ? vim() : []),
+          markKeysExtension,
+        vimCompartment.of(vimMode ? vim() : []),
                 readOnlyCompartment.of(EditorView.editable.of(!readOnly)),
                 viewModeCompartment.of(getActiveExtensions(viewMode)),
                 pluginExtensionsCompartment.of(exts || []),
@@ -1549,7 +1642,7 @@
   onscrollcapture={scheduleHeadingUpdate}
 >
   {#if isMarkdown && viewMode === 'reading'}
-    <MarkdownReadingView bind:this={readingViewRef} {content} {filePath} scrollToTerms={readingTerms} scrollToHeading={readingHeading} onRendered={onReadingRendered} {onNavigate} {isActive} {vimMode} {gitStatuses} {lockedFiles} {headingStyleMode} />
+    <MarkdownReadingView bind:this={readingViewRef} {content} {filePath} scrollToTerms={readingTerms} scrollToHeading={readingHeading} onRendered={onReadingRendered} onVimKey={handleMarkKey} {onNavigate} {isActive} {vimMode} {gitStatuses} {lockedFiles} {headingStyleMode} />
   {/if}
   {#if isMarkdown && viewMode === 'live' && Object.keys(frontmatterMetadata).length > 0}
     <div class="editor-properties-bar">
