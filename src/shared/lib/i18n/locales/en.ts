@@ -519,6 +519,14 @@ export const en = {
     boardFailed: '{board}: could not pull from {provider}',
   },
   issues: {
+    notify: {
+      sent: '{board}: sent to {provider}',
+      more: '… and {count} more',
+      description: 'description',
+      comments: 'comments ({count})',
+      editedComments: 'edited comments ({count})',
+      created: 'created',
+    },
     pull: 'Pull',
     pullHint: 'Bring the issues from {provider} into this board',
     push: 'Push',

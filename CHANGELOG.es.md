@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Notificaciones: la campana ahora registra cada «Traer» y «Enviar» de issues con detalle: qué tareas llegaron o cambiaron (y qué cambió en cada una), y qué tareas se actualizaron o crearon en el proveedor y en qué campos (estado, título, comentarios…), además de los errores.
 - Tableros: el menú «Columnas» de la tabla ahora es dinámico: las comunes (referencia, tipo, prioridad, asignado, iteración, estimación, vencimiento, etiquetas, creado, modificado…) siempre se ofrecen, y las propias de cada proveedor (severidad, padre, motivo, creado/modificado por, estimaciones de trabajo, columna/carril del tablero, fechas de activado/resuelto/cerrado…) aparecen, desmarcadas, solo si alguna tarea trae ese dato.
 - Tableros: la tabla puede mostrar las columnas Creado, Modificado y Cambio de estado (desde el menú «Columnas», todas ordenables), y por defecto se ordena con las tareas modificadas más recientemente arriba.
 - Navegación: los botones atrás/adelante del ratón también vuelven a la posición dentro de un documento: un salto grande (30+ líneas, p. ej. por el índice o un enlace) entra en el historial y al volver el cursor queda en la línea que dejaste. En lectura también se registran los saltos a un título (índice, enlaces `#ancla`).

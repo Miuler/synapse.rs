@@ -520,6 +520,14 @@ export const es: TranslationSchema = {
     boardFailed: '{board}: no se pudo traer de {provider}',
   },
   issues: {
+    notify: {
+      sent: '{board}: enviado a {provider}',
+      more: '… y {count} más',
+      description: 'descripción',
+      comments: 'comentarios ({count})',
+      editedComments: 'comentarios editados ({count})',
+      created: 'creada',
+    },
     pull: 'Traer',
     pullHint: 'Traer al tablero las tareas de {provider}',
     push: 'Enviar',

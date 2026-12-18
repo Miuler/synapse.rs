@@ -5,6 +5,7 @@
   import { t } from '@shared/lib/i18n';
   import SourceDialog from './SourceDialog.svelte';
   import { readArchiveDays, writeArchiveDays } from '../model/archive';
+  import { pullReport, pushReport } from '../model/sync-report';
   import { notificationStore } from '@shared/lib/notifications';
   import { schedulerStore } from '@shared/lib/scheduler';
   import { azureToken } from '../api/azure-devops.api';
@@ -125,6 +126,7 @@
     sync(async (source, declared) => {
       pullConflicts = null;
       resolvingConflicts = false;
+      const before = read();
       messages = await pullIssues(source, declared, {
         read,
         write,
@@ -134,6 +136,15 @@
           pullConflicts = list;
         },
       });
+      const lines = pullReport(before, read());
+      if (lines.length) {
+        notificationStore.push({
+          level: pullConflicts ? 'warning' : 'info',
+          title: t('scheduler.boardPulled', { board: boardName, provider: declared.name }),
+          detail: [messages.join(' '), ...lines].join('\n'),
+          source: path,
+        });
+      }
     });
 
   /** Cada cuánto se trae solo mientras el tablero está abierto. */
@@ -153,6 +164,7 @@
     const name = declared?.name ?? source.provider;
     busy = true;
     const before = JSON.stringify(read());
+    const beforeDoc = read();
     try {
       if (!declared) throw { kind: 'unknown_provider', detail: source.provider } satisfies IssueError;
       const result = await pullIssues(source, declared, {
@@ -168,7 +180,7 @@
       // Al historial solo lo que trajo algo; «sin cambios» no se apunta
       if (JSON.stringify(read()) !== before) {
         messages = result;
-        notificationStore.push({ level: pullConflicts ? 'warning' : 'info', title: t('scheduler.boardPulled', { board: boardName, provider: name }), detail: summary, source: path });
+        notificationStore.push({ level: pullConflicts ? 'warning' : 'info', title: t('scheduler.boardPulled', { board: boardName, provider: name }), detail: [summary, ...pullReport(beforeDoc, read())].join('\n'), source: path });
       }
       return summary;
     } catch (error) {
@@ -296,6 +308,20 @@
         create,
         descriptions,
       );
+      const failed = new Set(result.errors.map((e) => e.taskId));
+      const lines = pushReport(read(), changes, failed, result.createdIds);
+      if (lines.length || result.errors.length) {
+        notificationStore.push({
+          level: result.errors.length ? 'warning' : 'info',
+          title: t('issues.notify.sent', { board: boardName, provider: declared.name }),
+          detail: [
+            t('issues.sent', { updated: result.updated, created: result.created, comments: result.comments }),
+            ...lines,
+            ...result.errors.map((e) => `${e.taskId}: ${errorText(e.error)}`),
+          ].join('\n'),
+          source: path,
+        });
+      }
       messages = [
         ...messages,
         t('issues.sent', { updated: result.updated, created: result.created, comments: result.comments }),

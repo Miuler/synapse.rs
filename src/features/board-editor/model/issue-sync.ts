@@ -574,6 +574,8 @@ export interface SentComment {
 export interface PushResult {
   updated: number;
   created: number;
+  /** Las tareas del tablero que se crearon en el proveedor. */
+  createdIds: string[];
   comments: number;
   errors: { taskId: string; error: unknown }[];
 }
@@ -591,7 +593,7 @@ export async function runPush(
   create: string[],
   descriptions: Record<string, string> = {},
 ): Promise<PushResult> {
-  const result: PushResult = { updated: 0, created: 0, comments: 0, errors: [] };
+  const result: PushResult = { updated: 0, created: 0, createdIds: [], comments: 0, errors: [] };
 
   async function sendComments(taskId: string, link: IssueLink, comments: PushChange['comments']) {
     for (const c of comments) {
@@ -681,6 +683,7 @@ export async function runPush(
       };
       save(taskId, { ...link });
       result.created++;
+      result.createdIds.push(taskId);
       const state = statesOf(doc.source!, provider, task.status)[0];
       if (state && task.status !== initial) {
         item = await writer.update(item.id, item.revision, { state });
