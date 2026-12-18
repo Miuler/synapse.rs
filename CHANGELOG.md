@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Quick open: the dialog could stay on screen after closing (Escape did nothing and Enter kept opening notes underneath); it is now removed as soon as it closes, without waiting for its animations.
 - Markdown editor: tables in edit mode now size their columns to their content, like the rendered view, instead of splitting the width into equal parts.
 - Markdown notes: bullet lists now render their bullets (• and ◦ when nested) in edit mode too, not only in reading view; the original `-` shows on the cursor's line.
 - Markdown notes: wrapped lines of list items in edit mode now align under the item text (hanging indent) instead of returning to the left edge.

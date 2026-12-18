@@ -57,3 +57,23 @@ it.each(DELAYS.map((d, i) => [d, i]))('se cierra al pulsar Enter %i ms después 
   });
   expect(await s.browser.$(DIALOG).isExisting()).toBe(false);
 });
+
+it('se cierra con Escape y no deja la página bloqueada', async () => {
+  await s.browser.keys(['Control', 'o']);
+  await s.browser.$(`${DIALOG} input`).waitForExist({ timeout: 10_000 });
+  await s.browser.pause(300);
+  await s.browser.keys(['Escape']);
+  await s.browser.$(DIALOG).waitForExist({ reverse: true, timeout: 5_000 });
+  await s.browser.pause(300);
+  const body = await s.browser.execute(() => ({
+    pe: getComputedStyle(document.body).pointerEvents,
+    overflow: document.body.style.overflow,
+    backdrop: !!document.querySelector('.quick-open-backdrop'),
+  }));
+  expect(body).toEqual({ pe: 'auto', overflow: '', backdrop: false });
+  // Se puede volver a abrir
+  await s.browser.keys(['Control', 'o']);
+  await s.browser.$(`${DIALOG} input`).waitForExist({ timeout: 10_000 });
+  await s.browser.keys(['Escape']);
+  await s.browser.$(DIALOG).waitForExist({ reverse: true, timeout: 5_000 });
+});

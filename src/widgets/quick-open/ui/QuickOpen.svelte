@@ -947,8 +947,12 @@
   }}
 >
   <Dialog.Portal>
-    <Dialog.Overlay class="quick-open-backdrop" />
+    <!-- Se monta y desmonta con `isOpen`, sin esperar a que bits-ui dé por terminadas las animaciones
+         de salida: si esa espera no acaba, el diálogo cerrado se queda en pantalla y no responde a Esc. -->
+    {#if isOpen}
+    <Dialog.Overlay forceMount class="quick-open-backdrop" />
     <Dialog.Content
+      forceMount
       bind:ref={dialogEl}
       onOpenAutoFocus={selectQueryOnOpen}
       class={`quick-open-container synapse-dialog synapse-quick-open ${dialogSize.resizing ? 'is-resizing' : ''}`}
@@ -959,6 +963,7 @@
       <Dialog.Title class="sr-only">{t('quickOpen.title')}</Dialog.Title>
       {@render searchBody()}
     </Dialog.Content>
+    {/if}
   </Dialog.Portal>
 </Dialog.Root>
 {/if}
