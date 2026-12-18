@@ -15,6 +15,8 @@ export interface Range {
   quote?: boolean;
   /** Viñeta de lista (`-`, `*`, `+`): en su lugar se dibuja `•` (`◦` si está anidada). */
   bullet?: 'disc' | 'circle';
+  /** Línea de un ítem de lista: caracteres de prefijo (sangría + marca + espacio) para la sangría francesa. */
+  hang?: number;
 }
 
 const INLINE_MARKS: Record<string, string> = {
@@ -62,6 +64,8 @@ export function hiddenMarks(state: EditorState, visible: readonly Range[]): Rang
           return;
         }
         if (node.name === 'ListMark') {
+          const first = state.doc.lineAt(node.from);
+          hidden.push({ from: first.from, to: first.from, hang: node.to - first.from + 1 });
           const item = node.parent;
           const list = item?.parent;
           if (!item || list?.name !== 'BulletList' || item.getChild('Task')) return;
@@ -152,7 +156,12 @@ const theme = EditorView.baseTheme({
 function build(view: EditorView): DecorationSet {
   return Decoration.set(
     hiddenMarks(view.state, view.visibleRanges).map((r) =>
-      r.quote
+      r.hang
+        ? Decoration.line({
+            class: 'cm-md-hang',
+            attributes: { style: `padding-left: ${r.hang}ch; text-indent: -${r.hang}ch` },
+          }).range(r.from)
+        : r.quote
         ? Decoration.line({ class: 'cm-md-quote' }).range(r.from)
         : Decoration.replace(
             r.rule ? { widget: new RuleWidget() } : r.bullet ? { widget: new BulletWidget(r.bullet) } : {},

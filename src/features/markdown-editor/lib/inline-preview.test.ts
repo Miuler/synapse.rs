@@ -43,6 +43,12 @@ describe('formato renderizado en vivo', () => {
     expect(rendered('- a\n  - b\nfin', 1)).toEqual(['circle']);
   });
 
+  test('marca las líneas de lista para la sangría francesa', () => {
+    const state = EditorState.create({ doc: '- a\n  1. b\nfin', extensions: [markdown()] });
+    const hang = hiddenMarks(state, [{ from: 0, to: 14 }]).filter((r) => r.hang).map((r) => r.hang);
+    expect(hang).toEqual([2, 5]);
+  });
+
   test('no toca casillas, enlaces wiki ni bloques de código', () => {
     const doc = '- [ ] a [[b]]\n```\n**c**\n```\nfin';
     expect(shown(doc)).toBe(doc);
