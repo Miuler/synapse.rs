@@ -7,6 +7,7 @@ pub mod git;
 pub mod logging;
 pub mod mcp;
 pub mod plugins;
+pub mod scheduler;
 pub mod search;
 pub mod session;
 pub mod system;
@@ -32,6 +33,7 @@ pub use updates::*;
 pub use vault::*;
 pub use boards::*;
 pub use issues::*;
+pub use scheduler::{scheduler_list, scheduler_register, scheduler_report, scheduler_run_now, scheduler_set_paused, scheduler_unregister};
 pub use workspace::*;
 
 // Re-exports for backwards compatibility

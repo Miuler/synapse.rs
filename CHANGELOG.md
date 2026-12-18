@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards with an issue provider pull their tasks on their own every 10 minutes while they are open. The timer runs in the backend; after a failure it waits longer each time (up to one hour), and a busy board (another sync, a review or its settings open) is skipped until the next round. Pulls that bring changes, and the first failure of a streak, go to the notifications history; pulls with no changes do not.
+- Status bar: a scheduled-tasks indicator, hidden when there are none. It shows how many there are, spins while one runs and turns red if one failed; clicking it lists each task with its last and next run, and buttons to run it now, pause it or open its board.
 - Markdown notes: selecting text shows a floating bar with AI actions (Summarize, Simpler, More formal, Fix). They run through your configured ACP agent in a chat of their own, which is not listed among the conversations: a ✨ button floats over the editor while the agent works and marks new results; clicking it opens the chat in a floating window, and minimizing it brings back the button. Each action starts a clean session without Synapse tools (read-only mode when the agent has one) and keeps earlier actions visible; you can keep talking to the agent or use the suggestions (Shorter, More formal, Another version). The note only changes when you choose Replace (undo with Ctrl+Z) or Insert below, or copy the result; “Show changes” shows the diff. Without an agent, the chat links to the agent settings.
 - Markdown notes: a ✨ button next to the title runs AI actions on the whole note (Summarize note, Extract agreements and tasks); the result goes to the same chat. They are also in the command palette, and the configurable `note_ai` shortcut (Ctrl+Alt+I) opens the menu.
 - Gantt: a calendar panel. Each board can hide weekends (then holidays are hidden too and durations count working days only), and the holiday dates are shared by all boards and marked on the axis.
@@ -25,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Boards: the provider settings panel opens on the right, under the button that opens it.
 - Gantt: double-clicking a bar opens the same task detail as the Kanban, and Enter does too.
 - Gantt: bars reach the due date; dragging one moves start and due date together, saves once on release and no longer shifts the time axis.
 - Task dates: the calendar no longer uses the system widget, which looked dark and unreadable with light themes; it follows the app theme.

@@ -11,6 +11,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Los tableros con proveedor de tareas las traen solos cada 10 minutos mientras están abiertos. El reloj vive en el backend; tras un fallo espera cada vez más (hasta una hora), y si el tablero está ocupado (otra sincronización, una revisión o sus ajustes abiertos) lo deja para la siguiente vuelta. Lo que trae cambios, y el primer fallo de una racha, queda en el historial de notificaciones; lo que no trae nada, no.
+- Barra de estado: un indicador de tareas programadas, que no se ve si no hay ninguna. Muestra cuántas hay, gira mientras una se ejecuta y se pone en rojo si alguna falló; al hacer clic lista cada tarea con su última y próxima ejecución, y botones para ejecutarla ya, pausarla o abrir su tablero.
 - Notas Markdown: al seleccionar texto aparece una barra flotante con acciones de IA (Resumir, Más simple, Más formal, Corregir). Usan el agente ACP configurado en un chat propio, que no aparece entre las conversaciones: un botón ✨ flota sobre el editor mientras el agente trabaja y avisa de los resultados nuevos; al pulsarlo se abre el chat en una ventana flotante, y al minimizarla vuelve el botón. Cada acción empieza una sesión limpia sin las herramientas de Synapse (en modo de solo lectura si el agente lo tiene) y deja a la vista las anteriores; se puede seguir hablando con el agente o usar las sugerencias (Más corto, Más formal, Otra versión). La nota solo cambia al elegir Reemplazar (se deshace con Ctrl+Z) o Insertar debajo, o se copia el resultado; «Ver cambios» muestra el diff. Sin agente, el chat enlaza con los ajustes de agentes.
 - Notas Markdown: un botón ✨ junto al título lanza acciones de IA sobre la nota entera (Resumir nota, Extraer acuerdos y tareas); el resultado va al mismo chat. También están en la paleta de comandos, y el atajo configurable `note_ai` (Ctrl+Alt+I) abre el menú.
 - Gantt: panel de calendario. Cada tablero puede ocultar los fines de semana (con ellos se ocultan también los feriados y las duraciones cuentan solo días laborables), y las fechas de feriado son comunes a todos los tableros y se marcan en el eje.
@@ -25,6 +27,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Tableros: el panel de ajustes del proveedor se abre a la derecha, bajo el botón que lo abre.
 - Gantt: el doble clic en una barra abre el mismo detalle de la tarea que el Kanban, y Enter también.
 - Gantt: las barras llegan hasta la fecha de vencimiento; al arrastrar una se mueven inicio y vencimiento juntos, se guarda una vez al soltar y el eje de fechas ya no se desplaza.
 - Fechas de las tareas: el calendario ya no es el del sistema, que se veía oscuro e ilegible con temas claros; sigue el tema de la aplicación.

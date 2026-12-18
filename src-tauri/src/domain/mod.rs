@@ -17,6 +17,7 @@ pub mod note;
 pub mod okf;
 pub mod pdf;
 pub mod plugin;
+pub mod scheduler;
 pub mod search;
 pub mod service;
 pub mod spreadsheet;

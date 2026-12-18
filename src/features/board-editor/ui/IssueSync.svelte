@@ -4,6 +4,8 @@
   import { CloudDownload, CloudUpload, Settings2, X } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
   import SourceDialog from './SourceDialog.svelte';
+  import { notificationStore } from '@shared/lib/notifications';
+  import { schedulerStore } from '@shared/lib/scheduler';
   import { azureToken } from '../api/azure-devops.api';
   import { connectionsApi, type Connection } from '../api/connections.api';
   import { fetchIssues, issueProviders, issueWriter, type IssueError } from '../api/issues.api';
@@ -131,6 +133,60 @@
         },
       });
     });
+
+  /** Cada cuánto se trae solo mientras el tablero está abierto. */
+  const AUTO_PULL_MS = 10 * 60 * 1000;
+  const jobId = untrack(() => `board_pull:${path}`);
+  const boardName = untrack(() => path.split(/[\\/]/).pop()?.replace(/\.board\.md$|\.md$/, '') ?? path);
+  let scope = $derived(read().source?.scope ?? '');
+  let job = $derived(schedulerStore.jobs.find((j) => j.id === jobId));
+
+  /** El «Traer» del reloj: igual que el del botón, pero sin abrir diálogos y avisando en notificaciones. */
+  async function scheduledPull(): Promise<string> {
+    const source = read().source;
+    // Con el usuario a medias (otra sincronización, una revisión o el origen abierto) se deja para la próxima
+    if (!source?.scope || busy || review || editing || resolvingConflicts) return t('scheduler.skipped');
+    await loadProviders();
+    const declared = providers.find((p) => p.id === source.provider);
+    const name = declared?.name ?? source.provider;
+    busy = true;
+    const before = JSON.stringify(read());
+    try {
+      if (!declared) throw { kind: 'unknown_provider', detail: source.provider } satisfies IssueError;
+      const result = await pullIssues(source, declared, {
+        read,
+        write,
+        readTask,
+        onConflicts: (list) => {
+          conflictChoice = Object.fromEntries(list.map((c) => [c.taskId, 'local']));
+          pullConflicts = list;
+        },
+      });
+      const summary = result.join(' ');
+      // Al historial solo lo que trajo algo; «sin cambios» no se apunta
+      if (JSON.stringify(read()) !== before) {
+        messages = result;
+        notificationStore.push({ level: pullConflicts ? 'warning' : 'info', title: t('scheduler.boardPulled', { board: boardName, provider: name }), detail: summary, source: path });
+      }
+      return summary;
+    } catch (error) {
+      const text = issueErrorText(error, name);
+      // Un aviso por racha de fallos, no uno por reintento
+      if (!job?.failures) notificationStore.error(t('scheduler.boardFailed', { board: boardName, provider: name }), text, path);
+      throw new Error(text);
+    } finally {
+      busy = false;
+    }
+  }
+
+  $effect(() => {
+    if (!scope || readOnly || !path) return;
+    const name = untrack(() => provider?.name ?? read().source?.provider ?? '');
+    return schedulerStore.register(
+      { id: jobId, kind: 'board_pull', label: boardName, detail: name, target: path, interval_ms: AUTO_PULL_MS },
+      scheduledPull,
+    );
+  });
 
   let pullConflicts = $state<PullConflict[] | null>(null);
   let resolvingConflicts = $state(false);
@@ -321,7 +377,7 @@
 </script>
 
 <div class="issues-sync">
-  <span class="issues-name">{provider?.name}</span>
+  <span class="issues-name" title={job?.last_run ? t('scheduler.lastRun', { time: new Date(job.last_run).toLocaleTimeString() }) : undefined}>{provider?.name}</span>
   <button type="button" class="issues-pull" disabled={busy || readOnly || !!editing} title={readOnly ? t('board.readOnly') : t('issues.pullHint', { provider: provider?.name ?? '' })} onclick={pull}>
     <CloudDownload size={14} /> {t('issues.pull')}
   </button>

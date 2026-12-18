@@ -9,6 +9,7 @@ use infrastructure::entrypoint::tauri::commands::{
     copy_vault_items, is_drawio_image, import_external_items, copy_files_to_system_clipboard, read_system_clipboard_files, create_new_workspace, create_vault_folder, delete_vault_item,
     diff_git_revisions, diff_vault_files, docx_bytes, docx_diff, docx_image, fetch_community_plugins, fetch_plantuml_svg, render_dbml_svg, parse_dbml_schema, get_dbml_layout, save_dbml_layout,
     board_convert, board_read, board_task_delete, board_task_read, board_task_write, board_write,
+    scheduler_list, scheduler_register, scheduler_report, scheduler_run_now, scheduler_set_paused, scheduler_unregister,
     issues_activity, issues_add_comment, issues_avatar, issues_check_connection, issues_connections, issues_create, issues_delete_connection, issues_fetch, issues_filter_query, issues_filter_values, issues_providers, issues_save_connection, issues_update, issues_update_comment,
     get_azure_token_setting, set_azure_token,
     get_log_config, save_log_config, read_app_logs, clear_app_logs, open_logs_folder,
@@ -136,6 +137,12 @@ pub fn run() {
             board_task_write,
             board_task_delete,
             issues_providers,
+            scheduler_list,
+            scheduler_register,
+            scheduler_unregister,
+            scheduler_set_paused,
+            scheduler_run_now,
+            scheduler_report,
             issues_connections,
             issues_save_connection,
             issues_delete_connection,
@@ -308,6 +315,8 @@ pub fn run() {
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_record_iteration
         ])
         .setup(|app| {
+            // Reloj de las tareas periódicas (traer las tareas de los tableros, …)
+            infrastructure::entrypoint::tauri::commands::scheduler::start(app.handle());
             // Restos de una actualización anterior (Windows deja el .exe viejo como .old)
             infrastructure::service::os::self_update::cleanup_old_binary();
             // Ruta de Git elegida por el usuario (config.jsonc → git.path)

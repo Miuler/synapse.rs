@@ -338,7 +338,7 @@
 />
 
 <style>
-  /* Pegado al borde izquierdo del tablero: el chat del agente, a la derecha, queda libre */
+  /* Pegado al borde derecho del tablero, bajo el botón que lo abre; el chat del agente está fuera del tablero y queda libre */
   :global(.board-editor:has(.source-panel)) {
     position: relative;
   }
@@ -346,15 +346,15 @@
   :global(.issues-dialog.source-panel) {
     position: absolute;
     top: 0;
-    right: auto;
+    right: 0;
     bottom: 0;
-    left: 0;
+    left: auto;
     transform: none;
     z-index: 20;
     width: min(520px, 100%);
     max-width: none;
     max-height: none;
-    border-width: 0 1px 0 0;
+    border-width: 0 0 0 1px;
     border-radius: 0;
   }
 

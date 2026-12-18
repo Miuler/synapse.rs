@@ -5924,6 +5924,7 @@
       onChangeMarkdownView={handleChangeMarkdownView}
       onOpenCommandPalette={() => (isPaletteOpen = true)}
       onChangeEncoding={handleChangeEncoding}
+      onOpenFile={openFromAgentChat}
     />
     <NoteAiStar />
   </main>

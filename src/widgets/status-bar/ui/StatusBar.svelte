@@ -26,6 +26,7 @@
     WrapText,
   } from 'lucide-svelte';
   import { ThemeToggle } from '@features/theme-toggle';
+  import SchedulerIndicator from './SchedulerIndicator.svelte';
   import { type MarkdownViewMode } from '@entities/vault-item';
   import { searchRepository, isTauriEnvironment, type FullTextIndexStatus } from '@shared/repositories';
   import { systemApi, type McpRuntimeStatus } from '@shared/api';
@@ -61,6 +62,7 @@
     onChangeMarkdownView?: (newMode: MarkdownViewMode) => void;
     onOpenCommandPalette?: () => void;
     onChangeEncoding?: (newEncoding: string) => void;
+    onOpenFile?: (path: string) => void;
   }
 
   let {
@@ -85,7 +87,8 @@
     onToggleMarkdownView,
     onChangeMarkdownView,
     onOpenCommandPalette,
-    onChangeEncoding
+    onChangeEncoding,
+    onOpenFile
   }: Props = $props();
 
   function pluginContainerAction(node: HTMLElement) {
@@ -808,6 +811,9 @@
         </Popover.Portal>
       </Popover.Root>
     </div>
+
+    <!-- Tareas periódicas: solo si hay alguna -->
+    <SchedulerIndicator onOpenTarget={onOpenFile} />
 
     <div class="divider"></div>
 
