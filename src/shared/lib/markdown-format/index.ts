@@ -147,6 +147,23 @@ export function insertDivider(doc: string, pos: number): FormatEdit {
   return { from: at, to: blank ? lineEnd : at, insert, selFrom: caret, selTo: caret };
 }
 
+/** Escribe `text` en lugar de la selección y deja el cursor tras él. */
+export function insertInline(from: number, to: number, text: string): FormatEdit {
+  return { from, to, insert: text, selFrom: from + text.length, selTo: from + text.length };
+}
+
+/** Escribe un bloque de varias líneas debajo de la línea actual (o en ella si está vacía), con líneas en blanco alrededor. */
+export function insertBlock(doc: string, pos: number, text: string): FormatEdit {
+  const nl = doc.indexOf('\n', pos);
+  const lineEnd = nl === -1 ? doc.length : nl;
+  const lineStart = doc.lastIndexOf('\n', pos - 1) + 1;
+  const blank = doc.slice(lineStart, lineEnd).trim() === '';
+  const at = blank ? lineStart : lineEnd;
+  const insert = (blank ? '' : '\n\n') + text + '\n';
+  const caret = at + insert.length;
+  return { from: at, to: blank ? lineEnd : at, insert, selFrom: caret, selTo: caret };
+}
+
 /** Aplica una edición a la vista de CodeMirror y devuelve el foco al editor. */
 export function applyFormat(view: EditorView, edit: FormatEdit): void {
   view.dispatch({

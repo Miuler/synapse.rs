@@ -2,7 +2,7 @@
   // Menú «Insertar» del clic derecho sobre una línea en blanco del editor: tabla, nota, cita, código…
   import type { EditorView } from '@codemirror/view';
   import { startCompletion } from '@codemirror/autocomplete';
-  import { Code, FileText, ListChecks, Minus, Quote, Table2 } from 'lucide-svelte';
+  import { Code, FileText, LayoutDashboard, ListChecks, ListFilter, Minus, Quote, Table2 } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
   import { applyFormat, insertCodeBlock, insertDivider, insertTable, toggleQuote, toggleTaskList } from '@shared/lib/markdown-format';
   import TableGrid from './TableGrid.svelte';
@@ -12,8 +12,10 @@
     x: number;
     y: number;
     onClose: () => void;
+    /** Abre el diálogo para insertar tareas de un tablero. */
+    onBoard: (mode: 'task' | 'block') => void;
   }
-  let { view, x, y, onClose }: Props = $props();
+  let { view, x, y, onClose, onBoard }: Props = $props();
 
   type Item = { id: string; icon: typeof Table2; run: () => void };
 
@@ -33,6 +35,8 @@
     { id: 'quote', icon: Quote, run: () => done(() => applyFormat(view, toggleQuote(doc(), sel().from, sel().to))) },
     { id: 'codeBlock', icon: Code, run: () => done(() => applyFormat(view, insertCodeBlock(doc(), sel().from, sel().to))) },
     { id: 'taskList', icon: ListChecks, run: () => done(() => applyFormat(view, toggleTaskList(doc(), sel().from, sel().to))) },
+    { id: 'issue', icon: LayoutDashboard, run: () => done(() => onBoard('task')) },
+    { id: 'issues', icon: ListFilter, run: () => done(() => onBoard('block')) },
     { id: 'divider', icon: Minus, run: () => done(() => applyFormat(view, insertDivider(doc(), sel().head))) },
   ];
 
@@ -83,7 +87,7 @@
 
   // Dentro de la ventana aunque se pulse cerca del borde
   let left = $derived(Math.max(8, Math.min(x, window.innerWidth - 230)));
-  let top = $derived(Math.max(8, Math.min(y, window.innerHeight - 280)));
+  let top = $derived(Math.max(8, Math.min(y, window.innerHeight - 330)));
 
   $effect(() => {
     root?.focus();

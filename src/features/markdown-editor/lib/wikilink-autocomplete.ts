@@ -25,18 +25,19 @@ function applyTarget(view: EditorView, label: string, from: number, to: number) 
 }
 
 /** Los tableros de la bóveda, cada uno con el nombre más corto que lleva a él. */
-async function linkedBoards(notePath: string | null): Promise<LinkedBoard[]> {
+export async function linkedBoards(notePath: string | null): Promise<LinkedBoard[]> {
   // La lista completa: la búsqueda recorta a 50 y los archivos de tarea también casan con `.board.md`
   const paths = (await vaultApi.getVaultFiles()).map((f) => f.path).filter((p) => p.endsWith('.board.md'));
   const boards = await Promise.all(
     paths.map(async (path) => {
       try {
-        const { tasks } = await referencedBoards.read(path);
+        const { board, tasks } = await referencedBoards.read(path);
+        const columns = board.columns.map((c) => c.label);
         for (const ref of boardNames(path)) {
           const link = await vaultApi.resolveVaultLinkDetailed(`${ref}.md`, notePath);
-          if (link.status === 'resolved' && link.path === path) return { ref, tasks };
+          if (link.status === 'resolved' && link.path === path) return { ref, tasks, columns };
         }
-        return { ref: path.replace(/\.md$/i, ''), tasks };
+        return { ref: path.replace(/\.md$/i, ''), tasks, columns };
       } catch {
         return null; // un tablero de tabla no tiene tareas que enlazar
       }

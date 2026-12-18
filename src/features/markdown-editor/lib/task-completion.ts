@@ -6,6 +6,8 @@ export interface LinkedBoard {
   /** Cómo se nombra en un enlace: `Tablero.board` o, si hay varios, con sus carpetas. */
   ref: string;
   tasks: ReferencedBoard['tasks'];
+  /** Etiquetas de sus columnas. */
+  columns?: string[];
 }
 
 export interface TaskOption {

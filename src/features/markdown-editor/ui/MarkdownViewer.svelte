@@ -35,6 +35,7 @@
   import MarkdownReadingView from './MarkdownReadingView.svelte';
   import NoteProperties from './NoteProperties.svelte';
   import InsertMenu from './InsertMenu.svelte';
+  import BoardInsertDialog from './BoardInsertDialog.svelte';
   import { extractFrontmatterAndBody, replaceFrontmatter } from '../lib/frontmatter-extractor';
   import { appSettings } from '@entities/settings';
   import { useWallpaper } from '@entities/settings';
@@ -133,6 +134,7 @@
 
   /** Menú «Insertar»: solo al pulsar el botón derecho en una línea en blanco; en el texto sigue el menú nativo. */
   let insertMenu = $state<{ x: number; y: number } | null>(null);
+  let boardDialog = $state<'task' | 'block' | null>(null);
 
   function handleEditorContextMenu(event: MouseEvent) {
     if (!isMarkdown || !editorView || editorView.state.readOnly) return;
@@ -1539,7 +1541,10 @@
     oncontextmenu={handleEditorContextMenu}
   ></div>
   {#if insertMenu && editorView}
-    <InsertMenu view={editorView} x={insertMenu.x} y={insertMenu.y} onClose={() => (insertMenu = null)} />
+    <InsertMenu view={editorView} x={insertMenu.x} y={insertMenu.y} onClose={() => (insertMenu = null)} onBoard={(mode) => (boardDialog = mode)} />
+  {/if}
+  {#if boardDialog && editorView}
+    <BoardInsertDialog view={editorView} mode={boardDialog} onClose={() => { boardDialog = null; editorView?.focus(); }} />
   {/if}
   {#if !isMarkdown}
     <pre class="plain-text">{content}</pre>
