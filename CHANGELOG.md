@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Markdown notes: right-clicking a blank line opens an «Insert» menu (table with a rows × columns grid, note link, quote, code block, task list, divider); on text the usual menu stays. «Note link» opens the link suggestions (notes and tasks) navigable with arrows and Enter.
 - Markdown notes: selecting text now shows formatting buttons in the floating bar (bold, italic, strikethrough, headings 1–3, quote, code, highlight, link) that add or remove the Markdown syntax for you; they also appear when no AI agent is configured. A new «Add table» button in the note header opens a rows × columns grid (arrow keys and Enter work too) and inserts the table at the cursor.
 
+### Changed
+
+- Markdown notes: the outline button next to the title is now wider, with a «Contents» label and an arrow that flips while the outline is open, so it stands out from the icon buttons beside it.
+
 ### Fixed
 
 - Markdown editor: tables in edit mode now size their columns to their content, like the rendered view, instead of splitting the width into equal parts.

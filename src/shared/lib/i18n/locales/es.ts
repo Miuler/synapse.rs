@@ -843,6 +843,7 @@ export const es: TranslationSchema = {
     clickForOutlineTitle: 'Clic para ver el índice',
     noteLocationAria: 'Ubicación en la nota',
     noteOutline: 'Índice de la nota',
+    noteOutlineLabel: 'Índice',
     headingStyleHierarchy: 'Estilo de títulos: jerarquía visual (clic para numeración)',
     headingStyleNumbered: 'Estilo de títulos: numerados (clic para jerarquía visual)',
     expandAllHeadings: 'Expandir todos los títulos',

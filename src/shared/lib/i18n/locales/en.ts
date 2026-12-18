@@ -842,6 +842,7 @@ export const en = {
     clickForOutlineTitle: 'Click to see outline',
     noteLocationAria: 'Location in note',
     noteOutline: 'Note outline',
+    noteOutlineLabel: 'Contents',
     headingStyleHierarchy: 'Heading style: visual hierarchy (click for numbered)',
     headingStyleNumbered: 'Heading style: numbered (click for visual hierarchy)',
     expandAllHeadings: 'Expand all headings',

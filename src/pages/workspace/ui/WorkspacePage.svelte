@@ -101,7 +101,7 @@
   import {BreadCrumb} from "@widgets/breadcrumb";
   import {UnsavedChangesDialog} from "@shared/ui/unsaved-changes-dialog";
   import { copyMarkdownRich, buildStandaloneHtmlDocument, buildDocxBytes } from "@shared/lib/markdown-export";
-  import { Check, ChevronsDownUp, ChevronsUpDown, Copy, ListTree, ListOrdered } from "lucide-svelte";
+  import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, ListTree, ListOrdered } from "lucide-svelte";
   import {
     isSyntheticTab,
     isTabCopy,
@@ -5445,13 +5445,16 @@
                   <div class="editor-title-row synapse-note-title" class:has-heading-path={headingPath.length > 0}>
                     <button
                       type="button"
-                      class="editor-outline-btn"
+                      class="editor-outline-btn editor-outline-btn-wide"
                       class:active={outlineOpenFor === tabPath}
                       aria-label={t('workspace.noteOutline')}
+                      aria-expanded={outlineOpenFor === tabPath}
                       title={t('workspace.noteOutline')}
                       onclick={() => (outlineOpenFor = outlineOpenFor === tabPath ? null : tabPath)}
                     >
                       <ListTree size={16} />
+                      <span class="editor-outline-btn-label">{t('workspace.noteOutlineLabel')}</span>
+                      <ChevronDown size={14} class="editor-outline-btn-chevron" />
                     </button>
                     <button
                       type="button"
@@ -6364,6 +6367,29 @@
   .editor-outline-btn.active {
     background: var(--bg-hover, rgba(0, 0, 0, 0.06));
     color: var(--text-primary, #1f2328);
+  }
+
+  /* Botón del índice de la nota: más ancho, con etiqueta y flecha, para distinguirlo de los iconos vecinos */
+  .editor-outline-btn-wide {
+    gap: 6px;
+    height: 24px;
+    padding: 0 8px 0 7px;
+    border: 1px solid var(--border-primary, rgba(0, 0, 0, 0.15));
+    background: var(--bg-primary, transparent);
+    color: var(--text-primary, #1f2328);
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .editor-outline-btn-wide :global(.editor-outline-btn-chevron) {
+    color: var(--text-secondary, #656d76);
+    transition: transform 0.15s ease;
+  }
+
+  .editor-outline-btn-wide.active :global(.editor-outline-btn-chevron) {
+    transform: rotate(180deg);
   }
 
   .editor-title-input::placeholder {
