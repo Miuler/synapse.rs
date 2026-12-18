@@ -209,7 +209,7 @@ each with author and date, in UTC). Table boards do not get them: convert first.
 
 ### Editing a task
 
-Double-clicking a task in Kanban, table or Gantt opens its detail. On a folder board everything is edited there:
+Double-clicking a task in Kanban, table or Gantt opens its detail (in the Gantt, Enter on a selected bar does the same). In the dependency column, `A, B:SS+2` means: this task follows A (finish to start), and it also starts 2 working days after B starts. A dependency created from the Gantt is shown as an arrow; moving a predecessor pushes its successors forward. Azure DevOps Predecessor links are synchronized only for finish-to-start without lag; other kinds stay in the board. The Gantt calendar panel hides weekends per board; holiday dates are shared by every board, and with weekends hidden they are hidden too and durations count working days only. On a folder board everything is edited there:
 title, state, type, assignee, planning, description, comments and history. Table boards edit only title, state,
 planning and comments, and keep each comment on one line. Own columns of a converted board are only seen in the file.
 

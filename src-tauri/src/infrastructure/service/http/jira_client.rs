@@ -248,6 +248,7 @@ fn parse_issue(v: &Value, server: &str) -> Option<Issue> {
         iteration: None,
         area: None,
         parent: None,
+        predecessors: Vec::new(),
         estimate: None,
         due_date: None,
         start_date: None,

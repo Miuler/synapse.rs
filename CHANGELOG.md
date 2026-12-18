@@ -9,12 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Gantt: a calendar panel. Each board can hide weekends (then holidays are hidden too and durations count working days only), and the holiday dates are shared by all boards and marked on the axis.
+- Gantt: dependencies with type and lag (`A:SS+2`, `B:FF-1`); a successor is pushed when its predecessor moves (never pulled earlier); milestones (duration 0); summary rows that span their children and fold; grouping by assignee or column; progress by dragging the bar; critical path; baseline with ghost bars; creating a dependency by dragging a handle onto another bar; creating a task with a double click on an empty day; reordering rows by dragging; undo and redo (Ctrl+Z, Ctrl+Shift+Z); keyboard moves with the arrows; PNG export and printing.
+- Azure DevOps: dependencies (Predecessor links) are read and written; only finish-to-start without lag is sent, other types stay local.
+
 ### Changed
 
 - Boards: the line for resizing a Kanban column is thinner, the same one used by the file explorer and the agent panel.
 
 ### Fixed
 
+- Gantt: double-clicking a bar opens the same task detail as the Kanban, and Enter does too.
 - Gantt: bars reach the due date; dragging one moves start and due date together, saves once on release and no longer shifts the time axis.
 - Task dates: the calendar no longer uses the system widget, which looked dark and unreadable with light themes; it follows the app theme.
 - Task dates: in the task details, the calendar is no longer hidden behind the dialog.

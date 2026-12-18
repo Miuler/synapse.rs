@@ -256,6 +256,7 @@ fn issue_from_json(v: &Value, scope: &str) -> Result<Issue, IssueError> {
         iteration: None,
         area: None,
         parent: None,
+        predecessors: Vec::new(),
         estimate: None,
         due_date: None,
         start_date: None,

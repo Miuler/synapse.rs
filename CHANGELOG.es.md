@@ -9,12 +9,19 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- Gantt: panel de calendario. Cada tablero puede ocultar los fines de semana (con ellos se ocultan también los feriados y las duraciones cuentan solo días laborables), y las fechas de feriado son comunes a todos los tableros y se marcan en el eje.
+- Gantt: dependencias con tipo y retraso (`A:SS+2`, `B:FF-1`); al mover una predecesora se empuja su sucesora (nunca se adelanta); hitos (duración cero); resúmenes que abarcan a sus hijas y se pliegan; agrupar por responsable o columna; progreso arrastrando la barra; ruta crítica; línea base con barras fantasma; crear una dependencia arrastrando un tirador sobre otra barra; crear una tarea con doble clic en un día vacío; reordenar filas arrastrándolas; deshacer y rehacer (Ctrl+Z, Ctrl+Mayús+Z); mover con las flechas del teclado; exportar a PNG e imprimir.
+- Azure DevOps: las dependencias (enlaces «Predecessor») se leen y se escriben; solo se envían las de fin-a-inicio sin retraso, las demás quedan en local.
+
 ### Cambiado
 
 - Tableros: la línea para cambiar el ancho de una columna del Kanban es más delgada, la misma del explorador de archivos y del panel del agente.
 
 ### Corregido
 
+- Gantt: el doble clic en una barra abre el mismo detalle de la tarea que el Kanban, y Enter también.
 - Gantt: las barras llegan hasta la fecha de vencimiento; al arrastrar una se mueven inicio y vencimiento juntos, se guarda una vez al soltar y el eje de fechas ya no se desplaza.
 - Fechas de las tareas: el calendario ya no es el del sistema, que se veía oscuro e ilegible con temas claros; sigue el tema de la aplicación.
 - Fechas de las tareas: en el detalle de la tarea, el calendario ya no queda escondido detrás del diálogo.

@@ -637,6 +637,7 @@ fn issue(value: &Value, project: Option<&Project>) -> Option<Issue> {
         iteration: non_empty_field(fields, "System.IterationPath"),
         area: non_empty_field(fields, "System.AreaPath"),
         parent: fields["System.Parent"].as_u64().map(|p| format!("AB#{p}")),
+        predecessors: predecessors_of(value),
         estimate,
         due_date: date_str(
             fields,
@@ -852,6 +853,54 @@ fn work_item_id(id: &str) -> Result<u64, IssueError> {
 }
 
 /// A mediodía UTC: con la medianoche, otra zona horaria la movería de día.
+/// El tipo de enlace «Predecessor»: en su url va el id del elemento predecesor.
+const PREDECESSOR: &str = "System.LinkTypes.Dependency-Reverse";
+
+/// El id de un elemento a partir de su url de la API o de su referencia (`AB#12`).
+fn relation_id(text: &str) -> Option<u64> {
+    text.rsplit(['/', '#']).next()?.parse().ok()
+}
+
+/// Las predecesoras que llegan con `$expand=relations`, como referencias (`AB#12`).
+fn predecessors_of(value: &Value) -> Vec<String> {
+    value["relations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|rel| rel["rel"] == PREDECESSOR)
+        .filter_map(|rel| relation_id(rel["url"].as_str()?))
+        .map(|id| format!("AB#{id}"))
+        .collect()
+}
+
+/// Las operaciones que dejan como predecesoras exactamente `desired`. Quitar va primero, de atrás
+/// hacia delante, para que los índices de `relations` sigan valiendo.
+fn predecessor_ops(relations: &Value, desired: &[String], collection: &str) -> Vec<Value> {
+    let wanted: Vec<u64> = desired.iter().filter_map(|id| relation_id(id)).collect();
+    let current: Vec<(usize, u64)> = relations
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(_, rel)| rel["rel"] == PREDECESSOR)
+        .filter_map(|(i, rel)| Some((i, relation_id(rel["url"].as_str()?)?)))
+        .collect();
+    let mut ops: Vec<Value> = current
+        .iter()
+        .rev()
+        .filter(|(_, id)| !wanted.contains(id))
+        .map(|(i, _)| json!({"op": "remove", "path": format!("/relations/{i}")}))
+        .collect();
+    for id in wanted.iter().filter(|id| !current.iter().any(|(_, c)| c == *id)) {
+        ops.push(json!({
+            "op": "add",
+            "path": "/relations/-",
+            "value": {"rel": PREDECESSOR, "url": format!("{collection}/_apis/wit/workItems/{id}")}
+        }));
+    }
+    ops
+}
+
 fn set_date(field: &str, date: &str) -> Value {
     if date.is_empty() {
         return set_field(field, "");
@@ -1227,7 +1276,7 @@ impl IssueProvider for AzureDevOpsClient {
 
     fn editable(&self, scope: &str) -> Vec<String> {
         let mut fields = vec![
-            "title", "state", "assignee", "startDate", "dueDate", "description", "comment",
+            "title", "state", "assignee", "startDate", "dueDate", "description", "comment", "dependsOn",
         ];
         // La referencia solo muestra el cambio de tipo en el servicio en la nube
         if Url::parse(scope.trim()).is_ok_and(|url| is_cloud(&url)) {
@@ -1371,6 +1420,7 @@ impl IssueProvider for AzureDevOpsClient {
             for chunk in ids.chunks(BATCH) {
                 let body = json!({
                     "ids": chunk,
+                    "$expand": "relations",
                     "errorPolicy": "Omit",
                 });
                 let response = self
@@ -1430,6 +1480,13 @@ impl IssueProvider for AzureDevOpsClient {
             }
             if let Some(markdown) = &changes.description {
                 patch.push(self.description_patch(&project, id, markdown).await?);
+            }
+            if let Some(desired) = &changes.predecessors {
+                // Las relaciones se leen con el elemento: la revisión de arriba garantiza que siguen igual
+                let current = self
+                    .send(Method::GET, &project.url(&format!("workitems/{id}?$expand=relations&{API}")), None)
+                    .await?;
+                patch.extend(predecessor_ops(&current["relations"], desired, &project.collection));
             }
             let failed = match self.patch(&url, &patch).await {
                 Ok(response) => return expect_issue(&response, Some(&project)),
@@ -2442,5 +2499,42 @@ mod tests {
         let patch = azure.state_for_type(&project, 5, "Bug").await.unwrap();
         assert_eq!((patch["path"].as_str(), patch["value"].as_str()), (Some("/fields/System.State"), Some("Active")));
         assert_eq!(requests.join().unwrap().len(), 3);
+    }
+}
+
+#[cfg(test)]
+mod predecessor_tests {
+    use super::*;
+
+    #[test]
+    fn las_predecesoras_salen_de_las_relaciones_y_no_de_las_sucesoras() {
+        let value = json!({"id": 9, "relations": [
+            {"rel": "System.LinkTypes.Dependency-Reverse", "url": "https://dev.azure.com/org/_apis/wit/workItems/5"},
+            {"rel": "System.LinkTypes.Dependency-Forward", "url": "https://dev.azure.com/org/_apis/wit/workItems/6"},
+            {"rel": "System.LinkTypes.Hierarchy-Reverse", "url": "https://dev.azure.com/org/_apis/wit/workItems/1"},
+        ]});
+        assert_eq!(predecessors_of(&value), ["AB#5"]);
+        assert!(predecessors_of(&json!({"id": 9})).is_empty());
+    }
+
+    #[test]
+    fn las_operaciones_quitan_y_anaden_solo_lo_que_cambia() {
+        let relations = json!([
+            {"rel": "System.LinkTypes.Dependency-Reverse", "url": "https://dev.azure.com/org/_apis/wit/workItems/3"},
+            {"rel": "System.LinkTypes.Dependency-Forward", "url": "https://dev.azure.com/org/_apis/wit/workItems/4"},
+            {"rel": "System.LinkTypes.Dependency-Reverse", "url": "https://dev.azure.com/org/_apis/wit/workItems/9"},
+        ]);
+        let ops = predecessor_ops(&relations, &["AB#3".into(), "AB#7".into()], "https://dev.azure.com/org");
+        assert_eq!(ops.len(), 2);
+        assert_eq!(ops[0]["op"], "remove");
+        assert_eq!(ops[0]["path"], "/relations/2");
+        assert_eq!(ops[1]["op"], "add");
+        assert_eq!(ops[1]["value"]["url"], "https://dev.azure.com/org/_apis/wit/workItems/7");
+    }
+
+    #[test]
+    fn sin_cambios_no_hay_operaciones() {
+        let relations = json!([{"rel": "System.LinkTypes.Dependency-Reverse", "url": "https://x/_apis/wit/workItems/3"}]);
+        assert!(predecessor_ops(&relations, &["AB#3".into()], "https://x").is_empty());
     }
 }

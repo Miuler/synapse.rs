@@ -1,8 +1,12 @@
 <script lang="ts">
   import { i18n, t } from '@shared/lib/i18n';
+  import { appSettings } from '@entities/settings';
   import { DEFAULT_AGING, urgencyOf, urgencyTitle, type Aging } from '../model/urgency';
   import type { BoardTask } from '../model/board.svelte';
-  import { addDays, barOf, diffDays, moveBar, resizeBar } from '../model/gantt';
+  import { addDays, colOf, diffDays, isOff, moveBar, resizeBar, type GanttCalendar } from '../model/gantt';
+  import { formatDeps, parseDeps, wouldCycle, type DepType } from '../model/deps';
+  import { buildRows, criticalPath, isMilestone, rollupSpan, snapshotBaseline, spanOf, type Baseline, type GroupBy } from '../model/schedule';
+  import GanttCalendarSettings from './GanttCalendarSettings.svelte';
 
   interface Props {
     tasks: BoardTask[];
@@ -10,41 +14,122 @@
     /** El tablero guarda fechas de vencimiento. */
     withDue?: boolean;
     aging?: Aging;
-    onUpdateTask: (id: string, patch: Partial<BoardTask>) => void;
-    onSelectComments: (id: string) => void;
+    columns?: { id: string; label: string }[];
+    /** Oculta fines de semana y feriados en el eje; lo guarda el tablero. */
+    hideWeekends?: boolean;
+    onHideWeekendsChange?: (hideWeekends: boolean) => void;
+    baseline?: Baseline;
+    onBaselineChange?: (baseline: Baseline | null) => void;
+    /** Único camino de escritura: cambios por tarea. Quien guarda aplica la cascada y el deshacer. */
+    onEdit: (edits: Map<string, Partial<BoardTask>>) => void;
+    onOpenTask: (id: string) => void;
+    /** Doble clic en un hueco vacío del eje: una tarea nueva que empieza ese día. */
+    onCreateAt?: (start: string) => void;
+    /** Mueve `id` justo antes de `beforeId` en el orden del tablero. */
+    onReorder?: (id: string, beforeId: string) => void;
+    onUndo?: () => void;
+    onRedo?: () => void;
+    canUndo?: boolean;
+    canRedo?: boolean;
   }
 
-  let { tasks, readOnly = false, withDue = false, aging = DEFAULT_AGING, onUpdateTask, onSelectComments }: Props = $props();
+  let {
+    tasks,
+    readOnly = false,
+    withDue = false,
+    aging = DEFAULT_AGING,
+    columns = [],
+    hideWeekends = false,
+    onHideWeekendsChange,
+    baseline,
+    onBaselineChange,
+    onEdit,
+    onOpenTask,
+    onCreateAt,
+    onReorder,
+    onUndo,
+    onRedo,
+    canUndo = false,
+    canRedo = false,
+  }: Props = $props();
 
   /** Ancho de un día según cuánto se quiera ver. */
   const ZOOMS = { day: 36, week: 18, month: 7 } as const;
+  const ROW_HEIGHT = 36;
+  const SIDEBAR_WIDTH = 220;
+  const HEADER_HEIGHT = 44;
   let zoom = $state<keyof typeof ZOOMS>('day');
   let dayWidth = $derived(ZOOMS[zoom]);
+  let groupBy = $state<GroupBy>('none');
+  let collapsed = $state(new Set<string>());
+  let showCritical = $state(false);
   const today = new Date().toLocaleDateString('sv-SE');
   let view = $state<HTMLDivElement>();
-  const ROW_HEIGHT = 36;
+  let body = $state<HTMLDivElement>();
 
-  // Mientras se arrastra, la barra se mueve solo a la vista: se guarda al soltar
-  let dragging = $state<{ id: string; startX: number; delta: number; from: string; resize: boolean } | null>(null);
+  let cal: GanttCalendar = $derived({ hideWeekends, holidays: appSettings.ganttHolidays });
+  let byId = $derived(new Map(tasks.map((task) => [task.id, task])));
+  let parents = $derived(new Set(tasks.flatMap((task) => (task.parent && task.parent !== task.id ? [task.parent] : []))));
+  let timing = $derived(criticalPath(tasks, cal));
 
-  let bars = $derived(new Map(tasks.map((task) => [task.id, barOf(task)])));
-
-  // Hoy entra siempre en el eje
-  let earliest = $derived([...bars.values()].reduce((min, bar) => (bar.start < min ? bar.start : min), today));
-  // El eje no se desplaza bajo el puntero al mover la barra más antigua
-  let minDate = $derived(dragging?.from ?? earliest);
-
-  let totalDays = $derived(
-    [...bars.values()].reduce((max, bar) => Math.max(max, diffDays(minDate, bar.start) + bar.days + 3), Math.max(14, diffDays(minDate, today) + 7)),
+  /** Lo que se dibuja: los resúmenes abarcan a sus hijas; el resto, sus propias fechas. */
+  let spans = $derived(
+    new Map(
+      tasks.map((task) => {
+        const rolled = parents.has(task.id) ? rollupSpan(task.id, byId, cal) : null;
+        return [task.id, rolled ?? spanOf(task, cal)];
+      }),
+    ),
   );
 
-  let days = $derived(
-    Array.from({ length: totalDays }, (_, i) => {
+  // Mientras se arrastra, el eje no se desplaza bajo el puntero: se guarda el primer día
+  type Drag = {
+    kind: 'move' | 'resize' | 'progress' | 'link' | 'reorder';
+    id: string;
+    startX: number;
+    startY: number;
+    delta: number;
+    from: string;
+    /** Progreso: el borde de la barra en pantalla, para convertir el puntero en porcentaje. */
+    left: number;
+    width: number;
+    progress: number;
+    /** Enlace y reordenar: lo que hay bajo el puntero al soltar. */
+    pointerX: number;
+    pointerY: number;
+    moved: boolean;
+  };
+  let drag = $state<Drag | null>(null);
+
+  let baselineStarts = $derived(Object.values(baseline ?? {}).map(([start, finish]) => ({ start, finish })));
+  let earliest = $derived(
+    [...spans.values(), ...baselineStarts].reduce((min: string, span) => (span.start < min ? span.start : min), today),
+  );
+  let minDate = $derived(drag?.from ?? earliest);
+  let totalDays = $derived(
+    [...spans.values(), ...baselineStarts].reduce(
+      (max, span) => Math.max(max, diffDays(minDate, span.finish) + 4),
+      Math.max(14, diffDays(minDate, today) + 7),
+    ),
+  );
+
+  /** Los días que se ven (sin los ocultos) y la columna de cada fecha; una oculta cae en la visible siguiente. */
+  let axis = $derived.by(() => {
+    const index = new Map<string, number>();
+    const visible: { iso: string; weekend: boolean; holiday: boolean; monday: boolean }[] = [];
+    for (let i = 0; i < totalDays; i++) {
       const iso = addDays(minDate, i);
       const weekday = new Date(iso).getUTCDay();
-      return { iso, weekend: weekday === 0 || weekday === 6, monday: weekday === 1 };
-    }),
-  );
+      index.set(iso, visible.length);
+      if (isOff(iso, cal)) continue;
+      visible.push({ iso, weekend: weekday === 0 || weekday === 6, holiday: cal.holidays.includes(iso), monday: weekday === 1 });
+    }
+    return { days: visible, index };
+  });
+  let days = $derived(axis.days);
+  let cols = $derived(days.length);
+  const colAt = (iso: string) => axis.index.get(iso) ?? colOf(iso, minDate, cal);
+
   /** Cada mes del eje con los días que ocupa. */
   let months = $derived.by(() => {
     const found: { key: string; label: string; days: number }[] = [];
@@ -56,60 +141,314 @@
     return found;
   });
 
-  /** Dónde va la barra, en días desde el primero, y cuántos ocupa, contando lo arrastrado. */
-  const offset = (id: string) =>
-    diffDays(minDate, bars.get(id)!.start) + (dragging?.id === id && !dragging.resize ? dragging.delta : 0);
-  const span = (id: string) =>
-    Math.max(1, bars.get(id)!.days + (dragging?.id === id && dragging.resize ? dragging.delta : 0));
+  const labelOf = (key: string) => (groupBy === 'status' ? (columns.find((c) => c.id === key)?.label ?? key) : key);
+  let rows = $derived(buildRows(tasks, groupBy, collapsed, labelOf));
+  let rowIndex = $derived(new Map(rows.flatMap((row, i) => (row.kind === 'task' ? [[row.task.id, i] as const] : []))));
+
+  /** Columna y ancho de una barra, contando lo que se está arrastrando. */
+  function geom(id: string) {
+    const task = byId.get(id)!;
+    const span = spans.get(id)!;
+    let start = colAt(span.start);
+    let width = isMilestone(task) ? 1 : Math.max(1, colAt(addDays(span.finish, 1)) - start);
+    if (drag?.id === id) {
+      if (drag.kind === 'move') start += drag.delta;
+      if (drag.kind === 'resize' && !isMilestone(task)) width = Math.max(1, width + drag.delta);
+    }
+    return { start, width };
+  }
+
+  /** Lo que se puede tocar con el ratón: un resumen se deduce de sus hijas. */
+  const movable = (task: BoardTask) => !readOnly && !parents.has(task.id);
 
   function showToday() {
-    view?.scrollTo({ left: Math.max(0, (diffDays(minDate, today) - 3) * dayWidth), behavior: 'smooth' });
+    view?.scrollTo({ left: Math.max(0, (colAt(today) - 3) * dayWidth), behavior: 'smooth' });
+  }
+
+  function toggleCollapsed(key: string) {
+    const next = new Set(collapsed);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    collapsed = next;
+  }
+
+  function startDrag(e: PointerEvent, kind: Drag['kind'], id: string, left = 0, width = 0) {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag = { kind, id, startX: e.clientX, startY: e.clientY, delta: 0, from: minDate, left, width, progress: byId.get(id)?.progress ?? 0, pointerX: e.clientX, pointerY: e.clientY, moved: false };
   }
 
   function onBarPointerDown(e: PointerEvent, task: BoardTask, resize = false) {
-    if (readOnly || e.button !== 0) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragging = { id: task.id, startX: e.clientX, delta: 0, from: minDate, resize };
+    if (!movable(task) || (resize && isMilestone(task))) return;
+    startDrag(e, resize ? 'resize' : 'move', task.id);
   }
 
-  function onBarPointerMove(e: PointerEvent) {
-    if (dragging) dragging.delta = Math.round((e.clientX - dragging.startX) / dayWidth);
+  function onPointerMove(e: PointerEvent) {
+    if (!drag) return;
+    drag.pointerX = e.clientX;
+    drag.pointerY = e.clientY;
+    if (Math.abs(e.clientX - drag.startX) > 3 || Math.abs(e.clientY - drag.startY) > 3) drag.moved = true;
+    if (drag.kind === 'move' || drag.kind === 'resize') drag.delta = Math.round((e.clientX - drag.startX) / dayWidth);
+    if (drag.kind === 'progress' && drag.width) {
+      const pct = Math.round(((e.clientX - drag.left) / drag.width) * 100);
+      drag.progress = Math.min(100, Math.max(0, pct));
+    }
   }
 
-  function onBarPointerUp() {
-    const dropped = dragging;
-    dragging = null;
-    const task = tasks.find((t) => t.id === dropped?.id);
-    if (dropped?.delta && task) onUpdateTask(task.id, (dropped.resize ? resizeBar : moveBar)(task, dropped.delta));
+  function onPointerUp() {
+    const dropped = drag;
+    drag = null;
+    if (!dropped) return;
+    const task = byId.get(dropped.id);
+    if (!task) return;
+    if (dropped.kind === 'move' || dropped.kind === 'resize') {
+        if (!dropped.delta) return;
+      const patch = dropped.kind === 'resize' ? resizeBar(task, dropped.delta, cal) : moveBar(task, dropped.delta, cal);
+      if (Object.keys(patch).length) onEdit(new Map([[task.id, patch]]));
+    } else if (dropped.kind === 'progress') {
+      if (dropped.progress !== task.progress) onEdit(new Map([[task.id, { progress: dropped.progress }]]));
+    } else if (dropped.kind === 'link') {
+      // Lo soltado sobre otra barra pasa a ser su predecesora
+      const target = document.elementFromPoint(dropped.pointerX, dropped.pointerY)?.closest<HTMLElement>('[data-task]')?.dataset.task;
+      if (!target || target === task.id || wouldCycle(tasks, task.id, target)) return;
+      const deps = parseDeps(task.dependsOn);
+      if (deps.some((dep) => dep.id === target)) return;
+      onEdit(new Map([[task.id, { dependsOn: formatDeps([...deps, { id: target, type: 'FS', lag: 0 }]) }]]));
+    } else if (dropped.kind === 'reorder' && dropped.moved && onReorder) {
+      const over = document.elementFromPoint(dropped.pointerX, dropped.pointerY)?.closest<HTMLElement>('[data-row-task]')?.dataset.rowTask;
+      if (!over || over === task.id) return;
+      // Solo dentro del mismo grupo: en otro, la fila no cambia de sitio
+      const group = (t: BoardTask) => (groupBy === 'none' ? '' : groupBy === 'assignee' ? (t.assignee ?? '') : t.status);
+      const other = byId.get(over);
+      if (other && group(other) === group(task)) onReorder(task.id, over);
+    }
+  }
+
+  function onLinkPointerDown(e: PointerEvent, task: BoardTask) {
+    if (readOnly) return;
+    e.stopPropagation();
+    startDrag(e, 'link', task.id);
+  }
+
+  function onProgressPointerDown(e: PointerEvent, task: BoardTask) {
+    if (readOnly) return;
+    e.stopPropagation();
+    const bar = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    startDrag(e, 'progress', task.id, bar.left, bar.width);
+  }
+
+  function onRowPointerDown(e: PointerEvent, task: BoardTask) {
+    if (readOnly || !onReorder || e.button !== 0) return;
+    startDrag(e, 'reorder', task.id);
+  }
+
+  /** Teclado sobre una barra: flechas la mueven o la alargan; Enter abre la tarea. */
+  function onBarKey(e: KeyboardEvent, task: BoardTask) {
+    if (e.key === 'Enter') return onOpenTask(task.id);
+    if (!movable(task) || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    const patch = e.shiftKey ? (isMilestone(task) ? {} : resizeBar(task, step, cal)) : moveBar(task, step, cal);
+    if (Object.keys(patch).length) onEdit(new Map([[task.id, patch]]));
+  }
+
+  function onRootKey(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      onUndo?.();
+    } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+      e.preventDefault();
+      onRedo?.();
+    }
+  }
+
+  /** Doble clic en un hueco de una fila: una tarea nueva que empieza ese día. */
+  function onBandDoubleClick(e: MouseEvent) {
+    if (readOnly || !onCreateAt) return;
+    const col = Math.floor(e.offsetX / dayWidth);
+    const iso = days[col]?.iso;
+    if (iso) onCreateAt(iso);
+  }
+
+  /** Fechas en texto, para el tooltip y la exportación. */
+  const dates = (id: string) => {
+    const span = spans.get(id)!;
+    return span.start === span.finish ? span.start : `${span.start} → ${span.finish}`;
+  };
+
+  // Dependencias: de dónde sale y dónde entra cada tipo
+  function depPath(pred: string, succ: string, type: DepType): string | null {
+    const [p, s] = [rowIndex.get(pred), rowIndex.get(succ)];
+    if (p === undefined || s === undefined) return null;
+    const pg = geom(pred);
+    const sg = geom(succ);
+    const x1 = (type === 'FS' || type === 'FF' ? pg.start + pg.width : pg.start) * dayWidth;
+    const x2 = (type === 'FF' || type === 'SF' ? sg.start + sg.width : sg.start) * dayWidth;
+    const y1 = p * ROW_HEIGHT + ROW_HEIGHT / 2;
+    const y2 = s * ROW_HEIGHT + ROW_HEIGHT / 2;
+    return `M ${x1} ${y1} C ${x1 + 16} ${y1}, ${x2 - 16} ${y2}, ${x2} ${y2}`;
+  }
+
+  let dependencies = $derived(
+    tasks.flatMap((task) =>
+      parseDeps(task.dependsOn)
+        .filter((dep) => byId.has(dep.id))
+        .map((dep) => ({ key: `${dep.id}>${task.id}`, pred: dep.id, succ: task.id, type: dep.type, critical: showCritical && !!timing.get(dep.id)?.critical && !!timing.get(task.id)?.critical })),
+    ),
+  );
+
+  /** Línea de lo que se está enlazando, desde la barra hasta el puntero. */
+  let linkLine = $derived.by(() => {
+    if (drag?.kind !== 'link' || !body) return null;
+    const rect = body.getBoundingClientRect();
+    const sg = geom(drag.id);
+    const row = rowIndex.get(drag.id);
+    if (row === undefined) return null;
+    const x1 = sg.start * dayWidth;
+    const y1 = row * ROW_HEIGHT + ROW_HEIGHT / 2;
+    return { x1, y1, x2: drag.pointerX - rect.left, y2: drag.pointerY - rect.top };
+  });
+
+  /** Lo que el puntero pide para una barra en el progreso que se está cambiando. */
+  const progressOf = (task: BoardTask) => (drag?.kind === 'progress' && drag.id === task.id ? drag.progress : task.progress);
+
+  // Exportar a PNG: el mismo eje y las mismas barras, dibujados en un SVG sencillo
+  const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function svgOfGantt(): string {
+    const width = SIDEBAR_WIDTH + cols * dayWidth;
+    const height = HEADER_HEIGHT + Math.max(rows.length, 1) * ROW_HEIGHT;
+    const out: string[] = [`<rect width="100%" height="100%" fill="#ffffff"/>`];
+    days.forEach((day, i) => {
+      out.push(`<text x="${SIDEBAR_WIDTH + i * dayWidth + dayWidth / 2}" y="30" font-size="11" text-anchor="middle" fill="#555">${Number(day.iso.slice(8))}</text>`);
+    });
+    rows.forEach((row, r) => {
+      const y = HEADER_HEIGHT + r * ROW_HEIGHT;
+      if (row.kind === 'group') {
+        out.push(`<rect x="0" y="${y}" width="${width}" height="${ROW_HEIGHT}" fill="#f3f4f6"/>`);
+        out.push(`<text x="10" y="${y + 22}" font-size="12" font-weight="600" fill="#222">${escape(`${row.label} (${row.count})`)}</text>`);
+        return;
+      }
+      out.push(`<text x="${10 + row.depth * 12}" y="${y + 22}" font-size="12" fill="#222">${escape(`${row.task.id} ${row.task.title}`)}</text>`);
+      const g = geom(row.task.id);
+      const x = SIDEBAR_WIDTH + g.start * dayWidth;
+      if (isMilestone(row.task)) {
+        const cx = x + dayWidth / 2;
+        const cy = y + ROW_HEIGHT / 2;
+        out.push(`<polygon points="${cx},${cy - 8} ${cx + 8},${cy} ${cx},${cy + 8} ${cx - 8},${cy}" fill="#7c3aed"/>`);
+      } else {
+        out.push(`<rect x="${x}" y="${y + 8}" width="${g.width * dayWidth}" height="20" rx="5" fill="#e8eefc" stroke="${timing.get(row.task.id)?.critical && showCritical ? '#dc2626' : '#3b6fd4'}"/>`);
+        out.push(`<rect x="${x}" y="${y + 8}" width="${(g.width * dayWidth * progressOf(row.task)) / 100}" height="20" rx="5" fill="#3b6fd4" opacity="0.25"/>`);
+      }
+    });
+    // Las flechas se dibujan en el sistema del eje; aquí se desplaza ese sistema bajo la cabecera
+    const arrows = dependencies.flatMap((dep) => {
+      const d = depPath(dep.pred, dep.succ, dep.type);
+      return d ? [`<path d="${d}" stroke="${dep.critical ? '#dc2626' : '#888'}"/>`] : [];
+    });
+    out.push(`<g transform="translate(${SIDEBAR_WIDTH},${HEADER_HEIGHT})" fill="none" stroke-width="1.5">${arrows.join('')}</g>`);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${out.join('')}</svg>`;
+  }
+
+  async function exportPng() {
+    const svg = svgOfGantt();
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width * scale;
+      canvas.height = image.height * scale;
+      const context = canvas.getContext('2d')!;
+      context.scale(scale, scale);
+      context.drawImage(image, 0, 0);
+      const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!png) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(png);
+      link.download = 'gantt.png';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function setBaseline() {
+    onBaselineChange?.(baseline ? null : snapshotBaseline(tasks, cal));
   }
 </script>
 
-<div class="gantt">
+<svelte:window onpointermove={onPointerMove} onpointerup={onPointerUp} onpointercancel={() => (drag = null)} />
+
+<div class="gantt" bind:this={root} onkeydown={onRootKey} role="application" aria-label={t('board.gantt.title')}>
 <div class="gantt-tools">
   {#each Object.keys(ZOOMS) as key (key)}
     <button type="button" data-zoom={key} class:active={zoom === key} onclick={() => (zoom = key as keyof typeof ZOOMS)}>
       {t(`board.gantt.${key as keyof typeof ZOOMS}`)}
     </button>
   {/each}
+  <select bind:value={groupBy} aria-label={t('board.gantt.groupBy')}>
+    <option value="none">{t('board.gantt.groupNone')}</option>
+    <option value="assignee">{t('board.gantt.groupAssignee')}</option>
+    <option value="status">{t('board.gantt.groupStatus')}</option>
+  </select>
+  <button type="button" class:active={showCritical} onclick={() => (showCritical = !showCritical)}>{t('board.gantt.critical')}</button>
+  {#if onBaselineChange}
+    <button type="button" class:active={!!baseline} disabled={readOnly} onclick={setBaseline}>
+      {baseline ? t('board.gantt.clearBaseline') : t('board.gantt.setBaseline')}
+    </button>
+  {/if}
+  {#if onUndo}
+    <button type="button" disabled={!canUndo || readOnly} title={t('board.gantt.undo')} onclick={() => onUndo?.()}>↶</button>
+    <button type="button" disabled={!canRedo || readOnly} title={t('board.gantt.redo')} onclick={() => onRedo?.()}>↷</button>
+  {/if}
+  <button type="button" onclick={exportPng}>{t('board.gantt.exportPng')}</button>
+  <button type="button" onclick={() => window.print()}>{t('board.gantt.print')}</button>
   <button type="button" class="today-btn" onclick={showToday}>{t('board.gantt.today')}</button>
+  <GanttCalendarSettings hideWeekends={hideWeekends} {readOnly} onChange={(on) => onHideWeekendsChange?.(on)} />
 </div>
 <div class="gantt-view" bind:this={view}>
   <div class="gantt-sidebar">
     <div class="gantt-header-cell">{t('board.columns.task')}</div>
-    {#each tasks as task (task.id)}
-      <!-- Doble clic, como en las otras vistas; con el teclado, `detail` es 0 -->
-      <button
-        type="button"
-        class="gantt-row-label"
-        onclick={(e) => e.detail !== 1 && onSelectComments(task.id)}
-      >
-        <span class="task-id">{task.id}</span>
-        <span class="task-title">{task.title}</span>
-      </button>
+    {#each rows as row (row.kind === 'group' ? `g:${row.key}` : row.task.id)}
+      {#if row.kind === 'group'}
+        <button type="button" class="gantt-group-label" onclick={() => toggleCollapsed(`group:${row.key}`)}>
+          <span>{row.collapsed ? '▸' : '▾'}</span> {row.label} <span class="count">{row.count}</span>
+        </button>
+      {:else}
+        <!-- Doble clic, como en las otras vistas; con el teclado, `detail` es 0 -->
+        <button
+          type="button"
+          class="gantt-row-label"
+          data-row-task={row.task.id}
+          style="padding-left: {10 + row.depth * 14}px"
+          onpointerdown={(e) => onRowPointerDown(e, row.task)}
+          onclick={(e) => e.detail !== 1 && onOpenTask(row.task.id)}
+        >
+          {#if row.summary}
+            <span
+              class="fold"
+              role="button"
+              tabindex="-1"
+              onclick={(e) => {
+                e.stopPropagation();
+                toggleCollapsed(row.task.id);
+              }}>{row.collapsed ? '▸' : '▾'}</span
+            >
+          {/if}
+          <span class="task-id">{row.task.id}</span>
+          <span class="task-title">{row.task.title}</span>
+        </button>
+      {/if}
     {/each}
   </div>
 
-  <div class="gantt-timeline" style="min-width: {totalDays * dayWidth}px">
+  <div class="gantt-timeline" style="min-width: {cols * dayWidth}px">
     <div class="timeline-header">
       <div class="month-row">
         {#each months as month (month.key)}
@@ -118,77 +457,117 @@
       </div>
       <div class="day-row">
         {#each days as day (day.iso)}
-          <div class="day-cell" class:weekend={day.weekend} class:today={day.iso === today} class:narrow={zoom === 'month'} style="width: {dayWidth}px">
+          <div
+            class="day-cell"
+            class:weekend={day.weekend}
+            class:holiday={day.holiday}
+            class:today={day.iso === today}
+            class:narrow={zoom === 'month'}
+            title={day.holiday ? t('board.gantt.holidayDay') : undefined}
+            style="width: {dayWidth}px"
+          >
             {zoom !== 'month' || day.monday ? Number(day.iso.slice(8)) : ''}
           </div>
         {/each}
       </div>
     </div>
 
-    <div class="timeline-body" style="height: {Math.max(tasks.length, 1) * ROW_HEIGHT}px">
+    <div class="timeline-body" bind:this={body} style="height: {Math.max(rows.length, 1) * ROW_HEIGHT}px">
+      {#each rows as row, r (row.kind === 'group' ? `g:${row.key}` : row.task.id)}
+        <div
+          class="row-band"
+          class:group-row={row.kind === 'group'}
+          style="top: {r * ROW_HEIGHT}px; height: {ROW_HEIGHT}px; width: {cols * dayWidth}px"
+          ondblclick={onBandDoubleClick}
+          role="presentation"
+        ></div>
+      {/each}
       {#each days as day, i (day.iso)}
         {#if day.weekend}<div class="weekend-band" style="left: {i * dayWidth}px; width: {dayWidth}px"></div>{/if}
+        {#if day.holiday}<div class="holiday-band" style="left: {i * dayWidth}px; width: {dayWidth}px"></div>{/if}
       {/each}
-      <div class="today-line" style="left: {diffDays(minDate, today) * dayWidth + dayWidth / 2}px"></div>
+      <div class="today-line" style="left: {colAt(today) * dayWidth + dayWidth / 2}px"></div>
 
-      <svg class="dep-layer" width={totalDays * dayWidth} height={tasks.length * ROW_HEIGHT}>
-        {#each tasks as task, idx (task.id)}
-          {#if task.dependsOn && task.dependsOn !== '-'}
-            {@const depIdx = tasks.findIndex((t) => t.id === task.dependsOn)}
-            {#if depIdx !== -1}
-              {@const depTask = tasks[depIdx]}
-              {@const x1 = (offset(depTask.id) + span(depTask.id)) * dayWidth}
-              {@const y1 = depIdx * ROW_HEIGHT + ROW_HEIGHT / 2}
-              {@const x2 = offset(task.id) * dayWidth}
-              {@const y2 = idx * ROW_HEIGHT + ROW_HEIGHT / 2}
-              <path
-                d="M {x1} {y1} C {x1 + 16} {y1}, {x2 - 16} {y2}, {x2} {y2}"
-                fill="none"
-                stroke="var(--text-muted)"
-                stroke-width="1.5"
-              />
-            {/if}
+      {#if baseline}
+        {#each tasks as task (task.id)}
+          {#if baseline[task.id] && rowIndex.has(task.id)}
+            {@const [bs, bf] = baseline[task.id]}
+            <div
+              class="baseline-ghost"
+              style="left: {colAt(bs) * dayWidth}px; width: {Math.max(1, colAt(addDays(bf, 1)) - colAt(bs)) * dayWidth}px; top: {rowIndex.get(task.id)! * ROW_HEIGHT + ROW_HEIGHT - 8}px"
+            ></div>
           {/if}
         {/each}
+      {/if}
+
+      <svg class="dep-layer" width={cols * dayWidth} height={rows.length * ROW_HEIGHT}>
+        {#each dependencies as dep (dep.key)}
+          {@const d = depPath(dep.pred, dep.succ, dep.type)}
+          {#if d}
+            <path {d} fill="none" stroke={dep.critical ? '#dc2626' : 'var(--text-muted)'} stroke-width="1.5" />
+          {/if}
+        {/each}
+        {#if linkLine}
+          <line x1={linkLine.x1} y1={linkLine.y1} x2={linkLine.x2} y2={linkLine.y2} stroke="var(--accent)" stroke-dasharray="4 3" />
+        {/if}
       </svg>
 
-      {#each tasks as task, idx (task.id)}
-        {@const left = offset(task.id) * dayWidth}
-        {@const width = span(task.id) * dayWidth}
-        {@const urgency = urgencyOf(task, withDue, aging)}
-        <div
-          class="gantt-bar"
-          data-task={task.id}
-          class:aging={urgency?.age}
-          class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
-          title={[task.title, urgencyTitle(urgency)].filter(Boolean).join('\n')}
-          style:--age={urgency?.age ? `${Math.round(urgency.age * 60)}%` : null}
-          ondblclick={() => onSelectComments(task.id)}
-          role="slider"
-          tabindex="0"
-          aria-label={task.title}
-          aria-valuenow={task.progress}
-          style="left: {left}px; top: {idx * ROW_HEIGHT + 6}px; width: {width}px;"
-          onpointerdown={(e) => onBarPointerDown(e, task)}
-          onpointermove={onBarPointerMove}
-          onpointerup={onBarPointerUp}
-          onpointercancel={() => (dragging = null)}
-        >
-          <div class="gantt-bar-progress" style="width: {task.progress}%"></div>
-          <span class="gantt-bar-label">{task.title}</span>
-          {#if !readOnly}
-            <!-- Captura el puntero la propia asa: los eventos suben a la barra -->
-            <span
-              class="resize-handle"
-              aria-hidden="true"
-              title={t('board.gantt.resize')}
-              onpointerdown={(e) => {
-                e.stopPropagation();
-                onBarPointerDown(e, task, true);
-              }}
-            ></span>
-          {/if}
-        </div>
+      {#each tasks as task (task.id)}
+        {#if rowIndex.has(task.id)}
+          {@const g = geom(task.id)}
+          {@const urgency = urgencyOf(task, withDue, aging)}
+          {@const milestone = isMilestone(task)}
+          {@const summary = parents.has(task.id)}
+          {@const critical = showCritical && timing.get(task.id)?.critical}
+          <div
+            class="gantt-bar"
+            data-task={task.id}
+            class:milestone
+            class:summary
+            class:critical
+            class:aging={urgency?.age}
+            class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
+            title={[task.title, dates(task.id), `${progressOf(task)}%`, urgencyTitle(urgency)].filter(Boolean).join('\n')}
+            style:--age={urgency?.age ? `${Math.round(urgency.age * 60)}%` : null}
+            ondblclick={() => onOpenTask(task.id)}
+            onkeydown={(e) => onBarKey(e, task)}
+            role="slider"
+            tabindex="0"
+            aria-label={task.title}
+            aria-valuenow={progressOf(task)}
+            style="left: {g.start * dayWidth}px; top: {rowIndex.get(task.id)! * ROW_HEIGHT + 6}px; width: {milestone ? dayWidth : g.width * dayWidth}px;"
+            onpointerdown={(e) => onBarPointerDown(e, task)}
+          >
+            {#if !milestone}
+              <div class="gantt-bar-progress" style="width: {progressOf(task)}%"></div>
+            {/if}
+            {#if !milestone}<span class="gantt-bar-label">{task.title}</span>{/if}
+            {#if !readOnly && !milestone && !summary}
+              <div class="progress-handle" style="left: {progressOf(task)}%" title={t('board.gantt.progress')} onpointerdown={(e) => onProgressPointerDown(e, task)}></div>
+            {/if}
+            {#if !readOnly && !summary}
+              <!-- Captura el puntero la propia asa: los eventos suben a la barra -->
+              <span class="link-handle" aria-hidden="true" title={t('board.gantt.link')} onpointerdown={(e) => onLinkPointerDown(e, task)}></span>
+            {/if}
+            {#if !readOnly && !milestone && !summary}
+              <span
+                class="resize-handle"
+                aria-hidden="true"
+                title={t('board.gantt.resize')}
+                onpointerdown={(e) => {
+                  e.stopPropagation();
+                  onBarPointerDown(e, task, true);
+                }}
+              ></span>
+            {/if}
+          </div>
+        {/if}
+      {/each}
+      {#each tasks as task (task.id)}
+        {#if rowIndex.has(task.id) && isMilestone(task)}
+          {@const g = geom(task.id)}
+          <span class="milestone-name" style="left: {(g.start + 1) * dayWidth + 8}px; top: {rowIndex.get(task.id)! * ROW_HEIGHT + 8}px">{task.title}</span>
+        {/if}
       {/each}
     </div>
   </div>
@@ -205,12 +584,15 @@
 
   .gantt-tools {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 4px;
     padding: 4px 8px;
     border-bottom: 1px solid var(--border-primary);
   }
 
-  .gantt-tools button {
+  .gantt-tools button,
+  .gantt-tools select {
     padding: 2px 10px;
     font-size: 12px;
     border: 1px solid var(--border-primary);
@@ -218,6 +600,11 @@
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
+  }
+
+  .gantt-tools button:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
 
   .gantt-tools button.active {
@@ -257,7 +644,8 @@
     color: var(--text-secondary);
   }
 
-  .gantt-row-label {
+  .gantt-row-label,
+  .gantt-group-label {
     height: 36px;
     width: 100%;
     display: flex;
@@ -272,8 +660,24 @@
     text-align: left;
   }
 
-  .gantt-row-label:hover {
+  .gantt-group-label {
+    font-weight: 600;
     background: var(--bg-tertiary);
+  }
+
+  .gantt-row-label:hover,
+  .gantt-group-label:hover {
+    background: var(--bg-tertiary);
+  }
+
+  .fold {
+    width: 12px;
+    color: var(--text-muted);
+  }
+
+  .count {
+    color: var(--text-muted);
+    font-weight: 400;
   }
 
   .task-id {
@@ -315,6 +719,19 @@
     background: color-mix(in srgb, var(--text-muted) 12%, transparent);
   }
 
+  .holiday-band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+    background: color-mix(in srgb, #a855f7 14%, transparent);
+  }
+
+  .day-cell.holiday {
+    color: #a855f7;
+    font-weight: 600;
+  }
+
   .day-cell.today {
     background: var(--accent);
     color: white;
@@ -328,10 +745,27 @@
   }
 
   .weekend-band,
-  .today-line {
+  .today-line,
+  .row-band {
     position: absolute;
     top: 0;
     bottom: 0;
+  }
+
+  .weekend-band,
+  .today-line {
+    pointer-events: none;
+  }
+
+  .row-band {
+    left: 0;
+    top: auto;
+    bottom: auto;
+    border-bottom: 1px solid var(--border-secondary);
+  }
+
+  .row-band.group-row {
+    background: var(--bg-tertiary);
     pointer-events: none;
   }
 
@@ -368,6 +802,15 @@
     pointer-events: none;
   }
 
+  .baseline-ghost {
+    position: absolute;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--text-muted);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
   .gantt-bar {
     position: absolute;
     height: 24px;
@@ -380,6 +823,26 @@
     align-items: center;
     padding: 0 6px;
     user-select: none;
+  }
+
+  .gantt-bar.summary {
+    cursor: default;
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .gantt-bar.critical {
+    border-color: #dc2626;
+  }
+
+  .gantt-bar.milestone {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    border-radius: 3px;
+    transform: rotate(45deg) scale(0.6);
+    overflow: visible;
+    padding: 0;
+    cursor: grab;
   }
 
   .gantt-bar.aging {
@@ -402,6 +865,42 @@
     border-right: 3px solid var(--accent);
   }
 
+  .link-handle {
+    position: absolute;
+    top: 50%;
+    left: -5px;
+    width: 9px;
+    height: 9px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--accent);
+    z-index: 2;
+    cursor: crosshair;
+    opacity: 0;
+  }
+
+  .gantt-bar:hover .link-handle,
+  .gantt-bar:focus-visible .link-handle {
+    opacity: 1;
+  }
+
+  .progress-handle {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    width: 4px;
+    margin-left: -2px;
+    border-radius: 2px;
+    background: var(--text-primary);
+    z-index: 2;
+    cursor: ew-resize;
+    opacity: 0;
+  }
+
+  .gantt-bar:hover .progress-handle {
+    opacity: 0.6;
+  }
+
   .gantt-bar-progress {
     position: absolute;
     left: 0;
@@ -420,5 +919,20 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 11px;
+  }
+
+  .milestone-name {
+    position: absolute;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--text-primary);
+    pointer-events: none;
+  }
+
+  @media print {
+    .gantt-tools,
+    .gantt-sidebar .fold {
+      display: none;
+    }
   }
 </style>

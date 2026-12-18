@@ -5,6 +5,7 @@
   import { CodeEditor } from '@shared/ui/code-editor';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
   import { vaultApi } from '@entities/vault-item';
+  import { appSettings } from '@entities/settings';
   import { onBoardTaskRequest, takeBoardTask } from '@entities/board';
   import {
     newTaskId,
@@ -38,6 +39,8 @@
   import { TABLE_COLUMNS, tableColumns, toggleColumn, type TableColumnKey } from '../model/table-columns';
   import AgingSettings from './AgingSettings.svelte';
   import { isUndated, readAging, writeAging } from '../model/urgency';
+  import { readGantt, writeGantt } from '../model/gantt';
+  import { cascade } from '../model/schedule';
 
   interface Props {
     content: string;
@@ -121,6 +124,9 @@
   let currentView = $derived(activeView ?? doc.defaultView);
   // El orden de la tabla es solo para mirar: dura lo que la pestaña
   let aging = $derived(readAging(doc.extraFrontmatter));
+  // Los fines de semana ocultos del Gantt son de este tablero; los feriados son generales
+  let gantt = $derived(readGantt(doc.extraFrontmatter));
+  let hideWeekends = $derived(gantt.hideWeekends);
   let tableSort = $state<TaskSort | null>(null);
   // Lo elegido aquí manda sobre lo guardado: en modo lectura se filtra sin escribir
   let chosenFilters = $state<BoardFilters | null>(null);
@@ -263,6 +269,78 @@
     if (at >= 0) updateTask(id, { comments: task.comments.with(at, { ...task.comments[at], text: line }) });
   }
 
+  // Historial del Gantt: cada edición es una entrada con lo que había antes y lo que quedó
+  type Links = NonNullable<BoardDocument['source']>['links'];
+  type GanttSnapshot = { tasks: BoardTask[]; links: Links };
+  type GanttStep = { before: GanttSnapshot; after: GanttSnapshot };
+  let ganttUndo = $state<GanttStep[]>([]);
+  let ganttRedo = $state<GanttStep[]>([]);
+  const snapshotOf = (): GanttSnapshot => ({ tasks: doc.tasks, links: doc.source?.links });
+
+  /** La única vía por la que el Gantt cambia tareas: aplica, empuja las sucesoras y guarda una sola vez. */
+  function applyGanttEdit(edits: Map<string, Partial<BoardTask>>) {
+    if (readOnly || edits.size === 0) return;
+    const before = snapshotOf();
+    let tasks = doc.tasks.map((task) => (edits.has(task.id) ? { ...task, ...edits.get(task.id) } : task));
+    const pushed = cascade(tasks, { hideWeekends: gantt.hideWeekends, holidays: appSettings.ganttHolidays });
+    tasks = tasks.map((task) => (pushed.has(task.id) ? { ...task, ...pushed.get(task.id) } : task));
+    // Una fecha cambiada en una tarea vinculada guarda su valor anterior, para que traer no lo pise
+    const linkMap: Record<string, NonNullable<Links>[string]> = { ...doc.source?.links };
+    let linked = false;
+    for (const id of new Set([...edits.keys(), ...pushed.keys()])) {
+      const link = linkMap[id];
+      const original = doc.tasks.find((task) => task.id === id);
+      const current = tasks.find((task) => task.id === id);
+      if (!link || !original || !current) continue;
+      const base: Partial<Record<'start' | 'dueDate', string>> = {};
+      for (const field of ['start', 'dueDate'] as const) {
+        if (link[field] !== undefined || original[field] === current[field]) continue;
+        base[field] = field === 'start' && original.start === original.autoStart ? '' : (original[field] ?? '');
+      }
+      if (Object.keys(base).length) {
+        linkMap[id] = { ...link, ...base };
+        linked = true;
+      }
+    }
+    const next = { ...doc, tasks, ...(linked && doc.source ? { source: { ...doc.source, links: linkMap } } : {}) };
+    ganttUndo = [...ganttUndo, { before, after: { tasks, links: next.source?.links } }];
+    ganttRedo = [];
+    write(next);
+  }
+
+  /** Deshacer o rehacer solo si el tablero sigue como lo dejó el Gantt; si cambió por otro lado, se olvida. */
+  function stepGantt(from: GanttStep[], side: 'before' | 'after') {
+    if (readOnly) return;
+    const step = from.at(-1);
+    if (!step) return;
+    const current = JSON.stringify(snapshotOf());
+    const expected = JSON.stringify(side === 'before' ? step.after : step.before);
+    if (current !== expected) {
+      ganttUndo = [];
+      ganttRedo = [];
+      return;
+    }
+    const target = side === 'before' ? step.before : step.after;
+    if (side === 'before') {
+      ganttUndo = ganttUndo.slice(0, -1);
+      ganttRedo = [...ganttRedo, step];
+    } else {
+      ganttRedo = ganttRedo.slice(0, -1);
+      ganttUndo = [...ganttUndo, step];
+    }
+    write({ ...doc, tasks: target.tasks, ...(doc.source ? { source: { ...doc.source, links: target.links ?? {} } } : {}) });
+  }
+  const undoGantt = () => stepGantt(ganttUndo, 'before');
+  const redoGantt = () => stepGantt(ganttRedo, 'after');
+
+  /** Pone `id` justo antes de `beforeId`, sin cambiar de columna. */
+  function reorderTask(id: string, beforeId: string) {
+    const task = doc.tasks.find((item) => item.id === id);
+    if (!task) return;
+    const tasks = placeTask(doc.tasks, id, task.status, beforeId);
+    if (tasks !== doc.tasks) commit(tasks);
+  }
+
   function moveTask(id: string, status: string, before: string | null) {
     const tasks = placeTask(doc.tasks, id, status, before);
     if (tasks !== doc.tasks) commit(tasks);
@@ -309,14 +387,14 @@
     write({ ...doc, tasks, source: { ...doc.source, links } });
   }
 
-  function addTask(status?: string) {
+  function addTask(status?: string, start?: string) {
     let id = newTaskId();
     while (doc.tasks.some((t) => t.id === id)) id = newTaskId();
     const newTask: BoardTask = {
       id,
       title: t('board.newTask'),
       status: status ?? doc.columns[0]?.id ?? 'todo',
-      start: new Date().toISOString().slice(0, 10),
+      start: start ?? new Date().toISOString().slice(0, 10),
       duration: 2,
       dependsOn: '-',
       progress: 0,
@@ -568,8 +646,19 @@
           withDue={folder}
           {aging}
           tasks={visibleTasks}
-          onUpdateTask={updateTask}
-          onSelectComments={(id) => (selectedTaskId = id)}
+          columns={doc.columns.map((column) => ({ id: column.id, label: column.label }))}
+          {hideWeekends}
+          onHideWeekendsChange={(on) => write({ ...doc, extraFrontmatter: writeGantt(doc.extraFrontmatter, { ...gantt, hideWeekends: on }) })}
+          baseline={gantt.baseline}
+          onBaselineChange={(baseline) => write({ ...doc, extraFrontmatter: writeGantt(doc.extraFrontmatter, { ...gantt, baseline: baseline ?? undefined }) })}
+          onEdit={applyGanttEdit}
+          onOpenTask={(id) => (selectedTaskId = id)}
+          onCreateAt={(start) => addTask(undefined, start)}
+          onReorder={reorderTask}
+          onUndo={undoGantt}
+          onRedo={redoGantt}
+          canUndo={ganttUndo.length > 0}
+          canRedo={ganttRedo.length > 0}
         />
       {/if}
     </div>

@@ -5,6 +5,8 @@
 import { fingerprint, version } from './activity';
 import type { BoardDocument, BoardTask } from './board.svelte';
 
+import { formatDeps, isAzureDep, mergePredecessors, parseDeps, type Dep } from './deps';
+
 export interface IssueLink {
   /** Identificador en el proveedor. */
   id: string;
@@ -25,6 +27,8 @@ export interface IssueLink {
   description?: string;
   /** El tipo que había antes de cambiarlo aquí (formato de carpeta). */
   type?: string;
+  /** Predecesoras que el proveedor tenía en la última sincronización, como ids locales. */
+  predecessors?: string[];
   /** Como `type`, para el asignado; vacío, no tenía. */
   assignee?: string;
   /** Como `type`, para las fechas de inicio y de vencimiento. */
@@ -87,6 +91,8 @@ export interface Issue {
   iteration?: string | null;
   area?: string | null;
   parent?: string | null;
+  /** Predecesoras de fin a inicio sin retraso, como referencias (`AB#12`); solo las trae Azure DevOps. */
+  predecessors?: string[];
   estimate?: string | null;
   due_date?: string | null;
   start_date?: string | null;
@@ -248,6 +254,9 @@ export function applyPull(
     }
     const remote = remoteFields(item);
     const next: BoardTask = { ...task, ...remote };
+    // Las dependencias del proveedor se mezclan con las de aquí: lo que quitó sale, lo que añadió entra
+    const remotePredecessors = localPredecessors(item.predecessors, source);
+    if (item.predecessors) next.dependsOn = formatDeps(mergePredecessors(parseDeps(task.dependsOn), link.predecessors ?? [], remotePredecessors));
     // Lo que el proveedor ya no tiene deja de figurar aquí
     for (const key of REMOTE_OPTIONAL) {
       if (remote[key] === undefined) delete next[key];
@@ -256,6 +265,7 @@ export function applyPull(
     if (item.start_date) delete next.autoStart;
     else if (link.start === undefined) next.autoStart = task.autoStart ?? task.start;
     const base: IssueLink = { ...link };
+    if (item.predecessors) base.predecessors = remotePredecessors;
     let conflict = false;
 
     // Lo cambiado aquí, que tiene su valor anterior en el vínculo, no se pisa
@@ -353,6 +363,8 @@ export interface PushChange {
   startDate?: string;
   /** Vacío, quitar la fecha. */
   dueDate?: string;
+  /** Predecesoras que deben quedar en el proveedor (referencias `AB#n`); solo si cambian. */
+  predecessors?: string[];
   /** `lossy`: al reescribirla se pierde formato del proveedor, así que solo se envía si se marca. */
   description?: { text: string; lossy: boolean };
   /** Comentarios del proveedor editados aquí; solo se envían si se marca. */
@@ -390,6 +402,21 @@ export interface PushContext {
   descriptions?: Record<string, string>;
   /** Sin decirlo, todo. */
   editable?: string[];
+}
+
+/** Referencia que Azure DevOps usa para una tarea enlazada (`AB#12`). */
+const refOf = (link: IssueLink) => `AB#${link.id}`;
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/** Las predecesoras del proveedor como ids locales: solo las de tareas enlazadas de este tablero. */
+function localPredecessors(refs: readonly string[] | undefined, source: IssueSource): string[] {
+  const links = Object.entries(source.links ?? {});
+  return (refs ?? []).flatMap((ref) => links.filter(([, link]) => refOf(link) === ref).map(([id]) => id));
+}
+
+/** Las dependencias de fin a inicio sin retraso de una tarea cuya tarea enlazada está en el tablero. */
+function linkedPredecessors(task: BoardTask, source: IssueSource): string[] {
+  return parseDeps(task.dependsOn).filter((dep: Dep) => isAzureDep(dep) && source.links?.[dep.id]).map((dep) => dep.id);
 }
 
 export function buildPushPlan(
@@ -464,6 +491,18 @@ export function buildPushPlan(
       change[field] = local;
       change.conflict ||= remote !== previous;
     }
+    // Las dependencias de fin a inicio sin retraso van al proveedor como predecesoras; las que el tablero no conoce se conservan
+    if (editable?.includes('dependsOn')) {
+      const current = item.predecessors ?? [];
+      const linkedRefs = new Set(Object.values(source.links ?? {}).map(refOf));
+      const wanted = [
+        ...new Set([...linkedPredecessors(task, source).map((id) => refOf(source.links![id])), ...current.filter((ref) => !linkedRefs.has(ref))]),
+      ];
+      if (!sameSet(wanted, current)) {
+        change.predecessors = wanted;
+        change.conflict ||= !sameSet(localPredecessors(current, source), link.predecessors ?? []);
+      }
+    }
     const description = descriptions[task.id];
     if (link.description !== undefined && description !== undefined) {
       const [local, remote] = [fingerprint(description), fingerprint(item.description ?? '')];
@@ -511,6 +550,7 @@ export interface IssueFields {
   type?: string;
   assignee?: string;
   start_date?: string;
+  predecessors?: string[];
   due_date?: string;
   /** Markdown. */
   description?: string;
@@ -575,12 +615,14 @@ export async function runPush(
           assignee: change.assignee,
           start_date: change.startDate,
           due_date: change.dueDate,
+          predecessors: change.predecessors,
           description: change.description?.text,
         }).filter(([, value]) => value !== undefined),
       );
       if (Object.keys(fields).length) {
         const item = await writer.update(change.item.id, change.item.revision, fields);
         if (change.title !== undefined) link.title = cellText(item.title);
+        if (change.predecessors !== undefined) link.predecessors = localPredecessors(item.predecessors, read().source!);
         if (change.state !== undefined) {
           link.state = item.state.name;
           link.column = change.column;

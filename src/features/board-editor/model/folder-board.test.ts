@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { applyTask, boardFile, folderDocument, isFolderBoard, persist, taskChanges, type BoardApi, type BoardSnapshot, type TaskCard, type TaskFile } from './folder-board';
 import { placeTask } from './board.svelte';
+import { readGantt, writeGantt } from './gantt';
 import { buildPushPlan, type IssueProvider } from './issue-sync';
 
 const card = (id: string, title: string, status: string, extra: Partial<TaskCard> = {}): TaskCard => ({
@@ -38,6 +39,17 @@ describe('formato de carpeta', () => {
     const file = boardFile(snapshot().board, doc);
     expect(file.source).toEqual({ provider: 'p', connection: '', scope: 's', issue_type: 'Bug' });
     expect([file.extraFrontmatter, file.body, file.order]).toEqual(['tags: [a]', 'apuntes', ['a', 'b']]);
+  });
+
+  it('la configuración del Gantt sobrevive a guardar y volver a cargar', () => {
+    const settings = { hideWeekends: true, baseline: { a: ['2026-01-01', '2026-01-03'] as [string, string] } };
+    const frontmatter = writeGantt('tags: [a]', settings);
+    const withGantt = { ...snapshot(), board: { ...snapshot().board, extraFrontmatter: frontmatter } };
+    const doc = folderDocument(withGantt);
+    expect(readGantt(doc.extraFrontmatter)).toEqual(settings);
+    const file = boardFile(withGantt.board, doc);
+    expect(readGantt(file.extraFrontmatter)).toEqual(settings);
+    expect(file.extraFrontmatter).toContain('tags: [a]');
   });
 
   it('solo cambia en el archivo lo que cambió en Synapse', () => {

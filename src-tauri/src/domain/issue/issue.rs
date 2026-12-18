@@ -67,6 +67,9 @@ pub struct Issue {
     pub area: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
+    /// Predecesoras de fin a inicio sin retraso, como referencias (`AB#12`).
+    #[serde(default)]
+    pub predecessors: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -149,6 +152,8 @@ pub struct IssueChanges {
     pub due_date: Option<String>,
     /// Markdown.
     pub description: Option<String>,
+    /// Predecesoras de fin a inicio sin retraso que deben quedar (referencias como `AB#12`); `None` no las toca.
+    pub predecessors: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

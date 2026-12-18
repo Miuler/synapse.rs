@@ -42,7 +42,8 @@ it('la barra ocupa hasta el vencimiento y al soltarla guarda las dos fechas', as
 
 it('el borde derecho cambia el vencimiento, se amplía el periodo y el doble clic abre la tarea', async () => {
   await s.browser.execute(() => {
-    const handle = document.querySelector('.resize-handle') as HTMLElement;
+    // Solo el de la barra: el explorador tiene otro tirador con la misma clase
+    const handle = document.querySelector('.gantt .resize-handle') as HTMLElement;
     handle.setPointerCapture = () => {};
     (document.querySelector('.gantt-bar') as HTMLElement).setPointerCapture = () => {};
     for (const [type, x] of [['pointerdown', 500], ['pointermove', 572], ['pointerup', 572]] as const) {

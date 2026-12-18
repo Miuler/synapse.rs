@@ -2,6 +2,7 @@ import { invokeTauri, isTauriEnvironment } from '@shared/repositories/tauri';
 import { i18n, type SupportedLocale } from '@shared/lib/i18n';
 import { setAgentCompletionSound, type AgentCompletionSound } from '@shared/lib/sound';
 import { setAgentNoticeContent, type AgentNoticeContent } from '@shared/lib/attention';
+import { cleanHolidays } from '@shared/lib/holidays';
 
 export type MermaidRendererType = 'mermaidjs' | 'merman';
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -57,6 +58,8 @@ export interface AppSettings {
   emptyTab: Record<EmptyTabPart, boolean>;
   /** Grosor del puntero láser en px (radio del punto; el rayo es algo más ancho), de 1 a 8. */
   laserSize: number;
+  /** Feriados generales (AAAA-MM-DD) que el Gantt de todos los tableros marca y, con fines de semana ocultos, no cuenta. */
+  ganttHolidays: string[];
   /** Imagen de fondo de la pestaña vacía elegida en cada bóveda: ruta de la bóveda → ruta absoluta. */
   wallpapers?: Record<string, string>;
 }
@@ -103,6 +106,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   recentsCount: 3,
   emptyTab: { search: true, recents: true, create: true, tips: true },
   laserSize: 2, // Grosor (px) del puntero láser
+  ganttHolidays: [],
 };
 
 function clampWatermark(value: number): number {
@@ -199,6 +203,9 @@ function loadInitialSettings(): AppSettings {
       }
       if (typeof parsed.laserSize === 'number' && Number.isFinite(parsed.laserSize)) {
         settings.laserSize = clampLaserSize(parsed.laserSize);
+      }
+      if (Array.isArray(parsed.ganttHolidays)) {
+        settings.ganttHolidays = cleanHolidays(parsed.ganttHolidays);
       }
       if (parsed.wallpapers && typeof parsed.wallpapers === 'object') {
         settings.wallpapers = Object.fromEntries(
@@ -583,6 +590,15 @@ class SettingsManager {
 
   setEmptyTab(parts: Partial<Record<EmptyTabPart, boolean>>) {
     this.settings = { ...this.settings, emptyTab: { ...this.settings.emptyTab, ...parts } };
+    this.persist();
+  }
+
+  get ganttHolidays(): string[] {
+    return this.settings.ganttHolidays ?? [];
+  }
+
+  setGanttHolidays(days: unknown[]) {
+    this.settings = { ...this.settings, ganttHolidays: cleanHolidays(days) };
     this.persist();
   }
 
