@@ -437,10 +437,25 @@ jobs:
         run: |
           set -euo pipefail
           cd artifacts
-          gh release create "$TAG" \
-            --title "$TAG" \
-            --notes-file release-notes.md \
-            *.tar.gz *.zip *.sig \
-            *.cdx.json \
-            latest.json \
-            SHA256SUMS.txt
+          # Idempotente: si la release ya existe (re-ejecución del job), se actualizan los assets y las notas
+          # en lugar de fallar con "a release with the same tag name already exists".
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La release $TAG ya existe; se actualizan sus assets y notas."
+            gh release upload "$TAG" \
+              *.tar.gz *.zip *.sig \
+              *.cdx.json \
+              latest.json \
+              SHA256SUMS.txt \
+              --clobber
+            gh release edit "$TAG" \
+              --title "$TAG" \
+              --notes-file release-notes.md
+          else
+            gh release create "$TAG" \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              *.tar.gz *.zip *.sig \
+              *.cdx.json \
+              latest.json \
+              SHA256SUMS.txt
+          fi
