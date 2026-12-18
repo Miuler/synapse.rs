@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Espacio de trabajo: ahora se recuerda por bóveda si el panel del explorador está visible u oculto (el del agente ya se recordaba), de modo que una bóveda donde lo ocultaste no se abre con él visible solo porque en otra estaba abierto.
 - Tableros: nuevo filtro «Estado» junto a «Tipo» en los filtros rápidos: elige una o varias columnas para ver solo sus tareas; se recuerda con los demás filtros del tablero.
 - Notificaciones: la campana ahora registra cada «Traer» y «Enviar» de issues con detalle: qué tareas llegaron o cambiaron (y qué cambió en cada una), y qué tareas se actualizaron o crearon en el proveedor y en qué campos (estado, título, comentarios…), además de los errores.
 - Tableros: el menú «Columnas» de la tabla ahora es dinámico: las comunes (referencia, tipo, prioridad, asignado, iteración, estimación, vencimiento, etiquetas, creado, modificado…) siempre se ofrecen, y las propias de cada proveedor (severidad, padre, motivo, creado/modificado por, estimaciones de trabajo, columna/carril del tablero, fechas de activado/resuelto/cerrado…) aparecen, desmarcadas, solo si alguna tarea trae ese dato.

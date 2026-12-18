@@ -135,6 +135,18 @@
   $effect(() => {
     explorerPinned = loadVaultFlag('synapse.explorer.pinned', appSettings.lastOpenedFolder, true);
   });
+  // Panel lateral izquierdo abierto o cerrado, también por bóveda: al volver a una bóveda con el
+  // explorador oculto, se muestra oculto aunque en otra esté visible
+  $effect(() => {
+    const vault = appSettings.lastOpenedFolder;
+    untrack(() => {
+      activeRibbonTab = loadVaultFlag('synapse.explorer.open', vault, true) ? 'files' : '';
+    });
+  });
+  $effect(() => {
+    const open = !!activeRibbonTab;
+    untrack(() => saveVaultFlag('synapse.explorer.open', appSettings.lastOpenedFolder, open));
+  });
   function toggleExplorerPinned() {
     explorerPinned = !explorerPinned;
     saveVaultFlag('synapse.explorer.pinned', appSettings.lastOpenedFolder, explorerPinned);
