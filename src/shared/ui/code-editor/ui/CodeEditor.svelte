@@ -158,6 +158,10 @@
     });
   });
 
+  export function getView(): EditorView | null {
+    return editorView;
+  }
+
   export function triggerSearch() {
     if (editorView) {
       openSearchPanel(editorView as any);

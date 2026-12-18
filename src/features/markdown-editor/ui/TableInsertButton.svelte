@@ -3,7 +3,7 @@
   import type { EditorView } from '@codemirror/view';
   import { Table2 } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
-  import TableGrid from './TableGrid.svelte';
+  import { TableGrid } from '@shared/ui/markdown-tools';
   import { applyFormat, insertTable } from '@shared/lib/markdown-format';
 
   interface Props {

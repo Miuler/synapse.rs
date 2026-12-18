@@ -164,6 +164,21 @@ export function insertBlock(doc: string, pos: number, text: string): FormatEdit 
   return { from: at, to: blank ? lineEnd : at, insert, selFrom: caret, selTo: caret };
 }
 
+/**
+ * Clic derecho del editor: si cae en una línea en blanco, coloca el cursor en ella y devuelve true
+ * (el llamador abre su menú «Insertar»); sobre el texto devuelve false y sigue el menú nativo.
+ */
+export function placeCursorOnBlankLine(view: EditorView, event: MouseEvent): boolean {
+  if (view.state.readOnly) return false;
+  const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+  if (pos === null) return false;
+  const line = view.state.doc.lineAt(pos);
+  if (line.text.trim() !== '') return false;
+  event.preventDefault();
+  view.dispatch({ selection: { anchor: line.to } });
+  return true;
+}
+
 /** Aplica una edición a la vista de CodeMirror y devuelve el foco al editor. */
 export function applyFormat(view: EditorView, edit: FormatEdit): void {
   view.dispatch({

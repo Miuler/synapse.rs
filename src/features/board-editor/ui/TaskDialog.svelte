@@ -9,6 +9,8 @@
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
   import { CodeEditor } from '@shared/ui/code-editor';
+  import { FormatToolbar, InsertMenu } from '@shared/ui/markdown-tools';
+  import { placeCursorOnBlankLine } from '@shared/lib/markdown-format';
   import { appSettings } from '@entities/settings';
   import { t } from '@shared/lib/i18n';
   import { renderMarkdownHtml } from '@shared/lib/markdown-render';
@@ -182,6 +184,9 @@
   let editorGutter = $state(true);
   let editorNumberedHeadings = $state(true);
   let draft = $state('');
+  /** El editor de la descripción o del comentario que se está editando, para su barra de formato y su menú «Insertar». */
+  let cmEditor: CodeEditor | undefined = $state();
+  let insertAt = $state<{ x: number; y: number } | null>(null);
   let tagDraft = $state('');
   let allTags = $derived(
     [...new Set(tasks.flatMap((other) => other.tags ?? []).map((tag) => tag.trim()).filter(Boolean))].sort((a, b) =>
@@ -374,8 +379,19 @@
         </button>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="editor-cm" aria-label={label} style="--min-rows: {rows}" onkeydown={editorKeys}>
+      <div
+        class="editor-cm"
+        role="presentation"
+        aria-label={label}
+        style="--min-rows: {rows}"
+        onkeydown={editorKeys}
+        oncontextmenu={(e) => {
+          const view = cmEditor?.getView();
+          if (view && placeCursorOnBlankLine(view, e)) insertAt = { x: e.clientX, y: e.clientY };
+        }}
+      >
         <CodeEditor
+          bind:this={cmEditor}
           content={editing.text}
           mode="markdown"
           livePreview={editorMode === 'live'}
@@ -391,6 +407,10 @@
           onRun={saveEditing}
         />
       </div>
+      <FormatToolbar getView={() => cmEditor?.getView()} />
+      {#if insertAt && cmEditor?.getView()}
+        <InsertMenu view={cmEditor.getView()!} x={insertAt.x} y={insertAt.y} onClose={() => (insertAt = null)} />
+      {/if}
       {#if failed}<p class="editor-error" role="alert">{failed}</p>{/if}
       <div class="editor-actions">
         <button type="button" class="editor-cancel" onclick={() => (editing = null)}>{t('common.cancel')}</button>

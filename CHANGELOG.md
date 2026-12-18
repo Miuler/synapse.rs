@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards: editing a task's description, a comment or a history entry now has the same Markdown helpers as notes: the floating formatting bar on the selection and the «Insert» menu on a right click over a blank line (table, quote, code block, task list, divider).
 - Markdown notes: the «Insert» menu can also add tasks from a board. «Issue link…» picks the board and then the task (search by number or title, arrows and Enter) and writes `[[Board.board/id]]`; «Issues from a board…» shows a form with the view, state, type and assignee filters (with the board's own values), grouping, sort and limit, and writes the finished `board` block.
 - Markdown notes: right-clicking a blank line opens an «Insert» menu (table with a rows × columns grid, note link, quote, code block, task list, divider); on text the usual menu stays. «Note link» opens the link suggestions (notes and tasks) navigable with arrows and Enter.
 - Markdown notes: selecting text now shows formatting buttons in the floating bar (bold, italic, strikethrough, headings 1–3, quote, code, highlight, link) that add or remove the Markdown syntax for you; they also appear when no AI agent is configured. A new «Add table» button in the note header opens a rows × columns grid (arrow keys and Enter work too) and inserts the table at the cursor.

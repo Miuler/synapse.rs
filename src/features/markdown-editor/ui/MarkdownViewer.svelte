@@ -34,7 +34,8 @@
   import { calloutLiveExtension } from '../lib/callout-extension';
   import MarkdownReadingView from './MarkdownReadingView.svelte';
   import NoteProperties from './NoteProperties.svelte';
-  import InsertMenu from './InsertMenu.svelte';
+  import { InsertMenu } from '@shared/ui/markdown-tools';
+  import { placeCursorOnBlankLine } from '@shared/lib/markdown-format';
   import BoardInsertDialog from './BoardInsertDialog.svelte';
   import { extractFrontmatterAndBody, replaceFrontmatter } from '../lib/frontmatter-extractor';
   import { appSettings } from '@entities/settings';
@@ -137,14 +138,8 @@
   let boardDialog = $state<'task' | 'block' | null>(null);
 
   function handleEditorContextMenu(event: MouseEvent) {
-    if (!isMarkdown || !editorView || editorView.state.readOnly) return;
-    const pos = editorView.posAtCoords({ x: event.clientX, y: event.clientY });
-    if (pos === null) return;
-    const line = editorView.state.doc.lineAt(pos);
-    if (line.text.trim() !== '') return;
-    event.preventDefault();
-    editorView.dispatch({ selection: { anchor: line.to } });
-    insertMenu = { x: event.clientX, y: event.clientY };
+    if (!isMarkdown || !editorView) return;
+    if (placeCursorOnBlankLine(editorView, event)) insertMenu = { x: event.clientX, y: event.clientY };
   }
 
   export function getView(): EditorView | null {
@@ -1541,7 +1536,7 @@
     oncontextmenu={handleEditorContextMenu}
   ></div>
   {#if insertMenu && editorView}
-    <InsertMenu view={editorView} x={insertMenu.x} y={insertMenu.y} onClose={() => (insertMenu = null)} onBoard={(mode) => (boardDialog = mode)} />
+    <InsertMenu view={editorView} x={insertMenu.x} y={insertMenu.y} onClose={() => (insertMenu = null)} noteLink onBoard={(mode) => (boardDialog = mode)} />
   {/if}
   {#if boardDialog && editorView}
     <BoardInsertDialog view={editorView} mode={boardDialog} onClose={() => { boardDialog = null; editorView?.focus(); }} />

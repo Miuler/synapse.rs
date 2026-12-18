@@ -12,10 +12,12 @@
     x: number;
     y: number;
     onClose: () => void;
-    /** Abre el diálogo para insertar tareas de un tablero. */
-    onBoard: (mode: 'task' | 'block') => void;
+    /** Abre el diálogo para insertar tareas de un tablero; sin él, el menú no ofrece los issues. */
+    onBoard?: (mode: 'task' | 'block') => void;
+    /** Ofrece «Enlace a nota» (solo donde existe el autocompletado de enlaces). */
+    noteLink?: boolean;
   }
-  let { view, x, y, onClose, onBoard }: Props = $props();
+  let { view, x, y, onClose, onBoard, noteLink = false }: Props = $props();
 
   type Item = { id: string; icon: typeof Table2; run: () => void };
 
@@ -29,16 +31,18 @@
   const sel = () => view.state.selection.main;
   const doc = () => view.state.doc.toString();
 
-  const items: Item[] = [
+  const all: Item[] = [
     { id: 'table', icon: Table2, run: () => (mode = 'table') },
     { id: 'note', icon: FileText, run: insertNote },
     { id: 'quote', icon: Quote, run: () => done(() => applyFormat(view, toggleQuote(doc(), sel().from, sel().to))) },
     { id: 'codeBlock', icon: Code, run: () => done(() => applyFormat(view, insertCodeBlock(doc(), sel().from, sel().to))) },
     { id: 'taskList', icon: ListChecks, run: () => done(() => applyFormat(view, toggleTaskList(doc(), sel().from, sel().to))) },
-    { id: 'issue', icon: LayoutDashboard, run: () => done(() => onBoard('task')) },
-    { id: 'issues', icon: ListFilter, run: () => done(() => onBoard('block')) },
+    { id: 'issue', icon: LayoutDashboard, run: () => done(() => onBoard?.('task')) },
+    { id: 'issues', icon: ListFilter, run: () => done(() => onBoard?.('block')) },
     { id: 'divider', icon: Minus, run: () => done(() => applyFormat(view, insertDivider(doc(), sel().head))) },
   ];
+
+  const items = all.filter((i) => (i.id === 'note' ? noteLink : i.id === 'issue' || i.id === 'issues' ? !!onBoard : true));
 
   function done(action: () => void) {
     onClose();
