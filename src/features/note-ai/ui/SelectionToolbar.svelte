@@ -17,7 +17,7 @@
   function update() {
     const view = getView();
     const sel = view?.state.selection.main;
-    if (!view || !sel || sel.empty || !view.hasFocus || view.state.readOnly || noteAi.phase !== 'idle') {
+    if (!view || !sel || sel.empty || !view.contentDOM.contains(document.activeElement) || view.state.readOnly || noteAi.phase !== 'idle') {
       pos = null;
       return;
     }
