@@ -678,12 +678,26 @@ fn internal_sink(
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_string();
+                // Rechazar la herramienta (no `cancelled`, que en ACP corta el turno entero)
+                let reject = payload
+                    .get("options")
+                    .and_then(Value::as_array)
+                    .and_then(|opts| {
+                        ["reject_once", "reject_always"].iter().find_map(|kind| {
+                            opts.iter()
+                                .find(|o| o.get("kind").and_then(Value::as_str) == Some(kind))
+                                .and_then(|o| o.get("id").cloned())
+                        })
+                    });
+                let outcome = match reject {
+                    Some(id) => json!({"outcome": "selected", "optionId": id}),
+                    None => json!({"outcome": "cancelled"}),
+                };
                 tokio::spawn(async move {
                     let conn = sessions.lock().await.get(&sid).map(|r| r.conn.clone());
                     if let Some(conn) = conn {
                         let _ = if permission {
-                            conn.answer_permission(&request, json!({"outcome": "cancelled"}))
-                                .await
+                            conn.answer_permission(&request, outcome).await
                         } else {
                             conn.answer_elicitation(&request, json!({"action": "cancel"})).await
                         };
@@ -1200,11 +1214,13 @@ mod tests {
                         chunk("Hola"),
                         json!({"jsonrpc":"2.0","id":"perm-7","method":"session/request_permission","params":{
                             "sessionId":"ses-1","toolCall":{"toolCallId":"t1","title":"Editar nota.md"},
-                            "options":[{"optionId":"allow","name":"Permitir","kind":"allow_once"}]}}),
+                            "options":[{"optionId":"allow","name":"Permitir","kind":"allow_once"},
+                                {"optionId":"deny","name":"Rechazar","kind":"reject_once"}]}}),
                     ]
                 }
                 None if msg["id"] == "perm-7" => {
-                    assert_eq!(msg["result"]["outcome"]["outcome"], "cancelled");
+                    assert_eq!(msg["result"]["outcome"]["outcome"], "selected");
+                    assert_eq!(msg["result"]["outcome"]["optionId"], "deny");
                     vec![
                         chunk(" mundo\n"),
                         json!({"jsonrpc":"2.0","id":prompt_id.clone().unwrap(),"result":{"stopReason":"end_turn"}}),

@@ -253,6 +253,10 @@ impl AgentRunner for NoteActionRunnerImpl {
             id: "interna".into(),
             agent_id: agent_id.into(),
             cwd: cwd.into(),
+            modes: vec![
+                AgentOption { id: "default".into(), name: "default".into(), description: None },
+                AgentOption { id: "plan".into(), name: "plan".into(), description: None },
+            ],
             ..Default::default()
         })
     }
@@ -283,7 +287,8 @@ impl AgentRunner for NoteActionRunnerImpl {
     async fn title(&self, _s: &str) -> Result<Option<String>, String> {
         Ok(None)
     }
-    async fn set_mode(&self, _s: &str, _m: &str) -> Result<(), String> {
+    async fn set_mode(&self, s: &str, m: &str) -> Result<(), String> {
+        self.log.lock().unwrap().push(format!("mode {s} {m}"));
         Ok(())
     }
     async fn set_model(&self, _s: &str, _m: &str) -> Result<(), String> {
@@ -339,8 +344,9 @@ mod note_action {
         assert_eq!(out, "Resumen.");
         let log = runner.log();
         assert_eq!(log[0], "start tools=0 instructions=true");
-        assert!(log[1].starts_with("prompt interna: Summarize"));
-        assert!(log[1].ends_with("Un párrafo largo."));
+        assert_eq!(log[1], "mode interna plan");
+        assert!(log[2].starts_with("prompt interna: Summarize"));
+        assert!(log[2].ends_with("Un párrafo largo."));
         assert_eq!(log.last().unwrap(), "stop interna");
     }
 

@@ -4,6 +4,9 @@ use crate::domain::agent::{AgentProfileRepository, PromptBlock};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
+/// Modos de agente que no escriben (Claude: `plan`).
+const READ_ONLY_MODES: [&str; 3] = ["plan", "read-only", "readonly"];
+
 /// Plantillas de las acciones: secciones `## <id>` de un Markdown; `instructions` es la de la sesión.
 #[derive(Debug, Default)]
 pub struct NoteActionTemplates(HashMap<String, String>);
@@ -109,6 +112,15 @@ impl<R: AgentProfileRepository, I: AgentInstaller, A: AgentRunner> RunNoteAction
             .await?;
         if let Ok(mut s) = self.runs.sessions.lock() {
             s.insert(command.run_id.clone(), session.id.clone());
+        }
+        // Sin MCP no tiene las herramientas de Synapse, pero el agente conserva las suyas (editar,
+        // terminal): si ofrece un modo de solo lectura, se usa
+        if let Some(mode) = session
+            .modes
+            .iter()
+            .find(|m| READ_ONLY_MODES.contains(&m.id.as_str()))
+        {
+            let _ = self.runner.set_mode(&session.id, &mode.id).await;
         }
         let result = if self.runs.take_cancelled(&command.run_id) {
             Err("cancelled".to_string())
