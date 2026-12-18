@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { EditorView } from '@codemirror/view';
   import { ArchimateViewer } from '@features/archimate-viewer';
   import { listenNativeDrop } from '@shared/lib/native-drop';
   import { openPrompt } from '@shared/ui/prompt-dialog';
@@ -1023,20 +1024,43 @@
     tabHistory.recordVisit(path);
   }
 
-  function selectFromHistory(path: string) {
+  /** Línea del cursor en la pestaña activa (para guardarla en el historial al salir). */
+  function currentCursorLine(): number | undefined {
+    return activeTabPath ? tabSelections[activeTabPath]?.cursorLine : undefined;
+  }
+
+  // Los saltos grandes dentro de un archivo entran en el historial; mientras se cambia de pestaña o se
+  // restaura una posición, los movimientos del cursor no cuentan
+  let jumpSuppressedUntil = 0;
+  const suppressJumps = () => (jumpSuppressedUntil = performance.now() + 600);
+
+  /** Pone el cursor en `line` y la centra, esperando a que el editor de la pestaña esté montado. */
+  function restoreLine(path: string, line: number, tries = 20) {
+    suppressJumps();
+    const view = (markdownViewers[path]?.getView?.() ?? codeEditors[path]?.getView?.()) as EditorView | null | undefined;
+    if (!view) {
+      if (tries > 0) setTimeout(() => restoreLine(path, line, tries - 1), 50);
+      return;
+    }
+    const target = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
+    view.dispatch({ selection: { anchor: target.from }, effects: EditorView.scrollIntoView(target.from, { y: 'center' }) });
+  }
+
+  function selectFromHistory(path: string, line?: number) {
     const from = activeTabPath;
     if (from && !openTabPaths.includes(path) && (openedInPlace.has(`${from}\n${path}`) || openedInPlace.has(`${path}\n${from}`))) {
       takeTabPlace(from, path);
     }
     selectTab(path);
+    if (line) restoreLine(path, line);
   }
 
   function safeNavigateBack() {
-    tabHistory.navigateBack(selectFromHistory);
+    tabHistory.navigateBack(selectFromHistory, currentCursorLine());
   }
 
   function safeNavigateForward() {
-    tabHistory.navigateForward(selectFromHistory);
+    tabHistory.navigateForward(selectFromHistory, currentCursorLine());
   }
 
   const navigateBack = safeNavigateBack;
@@ -1150,7 +1174,11 @@
   }
 
   function handleSelectionChange(path: string, info: SelectionInfo) {
+    const prev = tabSelections[path]?.cursorLine;
     tabSelections[path] = info;
+    if (path === activeTabPath && prev && performance.now() > jumpSuppressedUntil) {
+      tabHistory.recordJump(path, prev, info.cursorLine);
+    }
   }
 
   function handleChangeMarkdownView(newMode: MarkdownViewMode) {
@@ -1503,6 +1531,7 @@
       return;
     }
     const previousActivePath = activeTabPath;
+    suppressJumps();
 
     if (previousActivePath && previousActivePath !== path) {
       flushPendingSaveForPath(previousActivePath);
@@ -1845,6 +1874,7 @@
     delete excalidrawViewers[path];
     delete pdfViewers[path];
     delete markdownViewers[path];
+    delete codeEditors[path];
     delete recentSaveTimestamps[path];
     // Se conserva tabSelections[path] para preservar la posición del cursor si se reabre
 
@@ -2619,6 +2649,7 @@
   let excalidrawViewers = $state<Record<string, any>>({});
   let pdfViewers = $state<Record<string, any>>({});
   let markdownViewers = $state<Record<string, any>>({});
+  let codeEditors = $state<Record<string, any>>({});
   /** Visores de Word y de hojas de cálculo abiertos, para Ctrl+F. */
   let diagramViewers = $state<Record<string, { triggerSearch: () => boolean } | null>>({});
   let officeViewers = $state<Record<string, { triggerSearch: () => void } | null>>({});
@@ -5671,6 +5702,7 @@
                       {/if}
                     {/if}
                     <CodeEditor
+                      bind:this={codeEditors[tabPath]}
                       {content}
                       readOnly={!paneEditing}
                       vimMode={isVimMode}
