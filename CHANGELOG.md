@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.16] - 2026-12-18
+
 ### Added
 
 - Gantt: done tasks older than the board's “collapse done” days are hidden (a parent with an open child keeps its whole family); a toolbar button shows or hides them again.
@@ -1428,6 +1430,7 @@ No heavy dependencies need to be installed; just download and run:
 > [!NOTE]
 > This is an **Alpha** version. If you find any unexpected behavior or have suggestions, you are welcome to open an issue in the repository.
 
+[1.0.0-beta.16]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.16
 [1.0.0-beta.15]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.15
 [1.0.0-beta.14]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.14
 [1.0.0-beta.13]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.13
