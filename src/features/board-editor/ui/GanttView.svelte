@@ -5,11 +5,16 @@
   import type { BoardTask } from '../model/board.svelte';
   import { addDays, colOf, diffDays, isOff, moveBar, resizeBar, type GanttCalendar } from '../model/gantt';
   import { formatDeps, parseDeps, wouldCycle, type DepType } from '../model/deps';
-  import { buildRows, criticalPath, isMilestone, rollupSpan, snapshotBaseline, spanOf, type Baseline, type GroupBy } from '../model/schedule';
+  import { isOldDone, DEFAULT_ARCHIVE_DAYS } from '../model/archive';
+  import { buildRows, criticalPath, isMilestone, normalizeParents, rollupSpan, withoutClosedFamilies, snapshotBaseline, spanOf, type Baseline, type GroupBy } from '../model/schedule';
   import GanttCalendarSettings from './GanttCalendarSettings.svelte';
 
   interface Props {
     tasks: BoardTask[];
+    /** Cómo se agrupan las filas; se elige en la barra del tablero, a la izquierda de las vistas. */
+    groupBy?: GroupBy;
+    /** Días desde los que una hecha se considera antigua (los mismos del Kanban); 0, nunca. */
+    archiveDays?: number;
     readOnly?: boolean;
     /** El tablero guarda fechas de vencimiento. */
     withDue?: boolean;
@@ -34,7 +39,9 @@
   }
 
   let {
-    tasks,
+    tasks: allTasks,
+    groupBy = 'none',
+    archiveDays = DEFAULT_ARCHIVE_DAYS,
     readOnly = false,
     withDue = false,
     aging = DEFAULT_AGING,
@@ -60,7 +67,7 @@
   const HEADER_HEIGHT = 44;
   let zoom = $state<keyof typeof ZOOMS>('day');
   let dayWidth = $derived(ZOOMS[zoom]);
-  let groupBy = $state<GroupBy>('none');
+
   let collapsed = $state(new Set<string>());
   let showCritical = $state(false);
   const today = new Date().toLocaleDateString('sv-SE');
@@ -68,6 +75,11 @@
   let body = $state<HTMLDivElement>();
 
   let cal: GanttCalendar = $derived({ hideWeekends, holidays: appSettings.ganttHolidays });
+  /** Las hechas hace tiempo se esconden (familias enteras); el botón las vuelve a mostrar. */
+  let hideOld = $state(true);
+  let linked = $derived(normalizeParents(allTasks));
+  let oldCount = $derived(linked.length - withoutClosedFamilies(linked, (task) => isOldDone(task, archiveDays)).length);
+  let tasks = $derived(hideOld ? withoutClosedFamilies(linked, (task) => isOldDone(task, archiveDays)) : linked);
   let byId = $derived(new Map(tasks.map((task) => [task.id, task])));
   let parents = $derived(new Set(tasks.flatMap((task) => (task.parent && task.parent !== task.id ? [task.parent] : []))));
   let timing = $derived(criticalPath(tasks, cal));
@@ -161,9 +173,17 @@
   /** Lo que se puede tocar con el ratón: un resumen se deduce de sus hijas. */
   const movable = (task: BoardTask) => !readOnly && !parents.has(task.id);
 
-  function showToday() {
-    view?.scrollTo({ left: Math.max(0, (colAt(today) - 3) * dayWidth), behavior: 'smooth' });
+  function showToday(behavior: ScrollBehavior = 'smooth') {
+    view?.scrollTo({ left: Math.max(0, (colAt(today) - 3) * dayWidth), behavior });
   }
+
+  // Al abrir, el calendario empieza en hoy y no en la tarea más antigua
+  let opened = false;
+  $effect(() => {
+    if (!view || opened) return;
+    opened = true;
+    requestAnimationFrame(() => showToday('instant'));
+  });
 
   function toggleCollapsed(key: string) {
     const next = new Set(collapsed);
@@ -392,11 +412,11 @@
       {t(`board.gantt.${key as keyof typeof ZOOMS}`)}
     </button>
   {/each}
-  <select bind:value={groupBy} aria-label={t('board.gantt.groupBy')}>
-    <option value="none">{t('board.gantt.groupNone')}</option>
-    <option value="assignee">{t('board.gantt.groupAssignee')}</option>
-    <option value="status">{t('board.gantt.groupStatus')}</option>
-  </select>
+  {#if archiveDays > 0 && (oldCount > 0 || !hideOld)}
+    <button type="button" class:active={hideOld} title={t('board.archive.hint')} onclick={() => (hideOld = !hideOld)}>
+      {hideOld ? t('board.gantt.showOld', { count: oldCount, days: archiveDays }) : t('board.gantt.hideOld', { days: archiveDays })}
+    </button>
+  {/if}
   <button type="button" class:active={showCritical} onclick={() => (showCritical = !showCritical)}>{t('board.gantt.critical')}</button>
   {#if onBaselineChange}
     <button type="button" class:active={!!baseline} disabled={readOnly} onclick={setBaseline}>
@@ -409,7 +429,7 @@
   {/if}
   <button type="button" onclick={exportPng}>{t('board.gantt.exportPng')}</button>
   <button type="button" onclick={() => window.print()}>{t('board.gantt.print')}</button>
-  <button type="button" class="today-btn" onclick={showToday}>{t('board.gantt.today')}</button>
+  <button type="button" class="today-btn" onclick={() => showToday()}>{t('board.gantt.today')}</button>
   <GanttCalendarSettings hideWeekends={hideWeekends} {readOnly} onChange={(on) => onHideWeekendsChange?.(on)} />
 </div>
 <div class="gantt-view" bind:this={view}>
@@ -524,6 +544,7 @@
             data-task={task.id}
             class:milestone
             class:summary
+            class:done={task.status === 'done'}
             class:critical
             class:aging={urgency?.age}
             class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
@@ -823,6 +844,16 @@
     align-items: center;
     padding: 0 6px;
     user-select: none;
+  }
+
+  .gantt-bar.done {
+    opacity: 0.5;
+    filter: grayscale(0.9);
+    border-style: dotted;
+  }
+
+  .gantt-bar.done .gantt-bar-label {
+    text-decoration: line-through;
   }
 
   .gantt-bar.summary {

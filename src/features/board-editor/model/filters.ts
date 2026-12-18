@@ -8,19 +8,22 @@ export interface BoardFilters {
   quick: QuickFilter | null;
   /** Vacío, cualquiera; `@me`, uno mismo. */
   assignee: string;
+  /** Vacío, todos; si no, solo esos tipos (issue, task, change…). */
+  types: string[];
 }
 
-const NONE: BoardFilters = { quick: null, assignee: '' };
+const NONE: BoardFilters = { quick: null, assignee: '', types: [] };
 const BLOCK = /^filters:.*(?:\n[ \t]+.*)*(?:\n|$)/m;
 
 export function readFilters(frontmatter: string | undefined): BoardFilters {
   const block = frontmatter?.match(BLOCK)?.[0];
   if (!block) return NONE;
   try {
-    const { quick, assignee } = parseYaml(block).filters ?? {};
+    const { quick, assignee, types } = parseYaml(block).filters ?? {};
     return {
       quick: QUICK_FILTERS.find((filter) => filter === quick) ?? null,
       assignee: typeof assignee === 'string' ? assignee : '',
+      types: Array.isArray(types) ? types.filter((type): type is string => typeof type === 'string') : [],
     };
   } catch {
     return NONE;
@@ -28,9 +31,9 @@ export function readFilters(frontmatter: string | undefined): BoardFilters {
 }
 
 /** El frontmatter con esos filtros; sin ninguno, sin la clave. */
-export function writeFilters(frontmatter: string | undefined, { quick, assignee }: BoardFilters): string | undefined {
+export function writeFilters(frontmatter: string | undefined, { quick, assignee, types }: BoardFilters): string | undefined {
   const others = (frontmatter ?? '').replace(BLOCK, '').trimEnd();
-  const chosen = { ...(quick && { quick }), ...(assignee && { assignee }) };
+  const chosen = { ...(quick && { quick }), ...(assignee && { assignee }), ...(types.length && { types }) };
   const block = Object.keys(chosen).length ? stringifyYaml({ filters: chosen }, { lineWidth: 0 }).trimEnd() : '';
   return [others, block].filter(Boolean).join('\n') || undefined;
 }

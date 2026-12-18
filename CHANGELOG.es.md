@@ -11,9 +11,12 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Gantt: las hechas con más días de los que fija el tablero para plegarlas se esconden (un padre con alguna hija abierta conserva toda su familia); un botón de la barra las muestra u oculta.
+- Tableros: un filtro por tipo de selección múltiple (issue, task, change…) junto a los filtros rápidos; vale para todas las vistas y se recuerda con el tablero. Un padre cuyos hijos quedan filtrados muestra sus propias fechas en el Gantt.
+- Gantt: las tareas hechas se dibujan atenuadas, en gris y con el título tachado, para distinguirlas de las abiertas.
 - Tableros Kanban: la columna Hecho pliega las tareas terminadas hace más de 14 días en una sección colapsada bajo una línea separadora («N con más de 14 d»); al pulsarla se despliega. Los días se configuran en el diálogo de ajustes del tablero (⚙ junto a los botones del proveedor), en una pestaña «General» junto a la del proveedor (0 lo desactiva).
-- Kanban: un botón de copiar en cada tarjeta y en la cabecera de cada columna deja en el portapapeles líneas como `* task in_progress (#id1000): Título (10%)`, y también una lista HTML con viñetas, «tipo estado» en negrita y la referencia enlazada a la tarea si tiene dirección; la columna Hecho copia solo las tarjetas visibles, no las antiguas plegadas.
-- Kanban: «Agrupar por» pasa a la barra, a la izquierda del selector Tabla | Kanban | Gantt.
+- Kanban: un botón de copiar en cada tarjeta y en la cabecera de cada columna deja en el portapapeles líneas como `* task in_progress (#id1000): Título (10%)`, y también una lista HTML con viñetas, cada línea con el icono del tipo al inicio (📋, 🪲, 🎯) si lo tiene, «tipo estado» en negrita y la referencia enlazada a la tarea si tiene dirección; la columna Hecho copia solo las tarjetas visibles, no las antiguas plegadas.
+- Kanban y Gantt: «Agrupar por» pasa a la barra, a la izquierda del selector Tabla | Kanban | Gantt.
 - Los tableros con proveedor de tareas las traen solos cada 10 minutos mientras están abiertos. El reloj vive en el backend; tras un fallo espera cada vez más (hasta una hora), y si el tablero está ocupado (otra sincronización, una revisión o sus ajustes abiertos) lo deja para la siguiente vuelta. Lo que trae cambios, y el primer fallo de una racha, queda en el historial de notificaciones; lo que no trae nada, no.
 - Barra de estado: un indicador de tareas programadas, que no se ve si no hay ninguna. Muestra cuántas hay, gira mientras una se ejecuta y se pone en rojo si alguna falló; al hacer clic lista cada tarea con su última y próxima ejecución, y botones para ejecutarla ya, pausarla o abrir su tablero.
 - Notas Markdown: al seleccionar texto aparece una barra flotante con acciones de IA (Resumir, Más simple, Más formal, Corregir). Usan el agente ACP configurado en un chat propio, que no aparece entre las conversaciones: un botón ✨ flota sobre el editor mientras el agente trabaja y avisa de los resultados nuevos; al pulsarlo se abre el chat en una ventana flotante, y al minimizarla vuelve el botón. Cada acción empieza una sesión limpia sin las herramientas de Synapse (en modo de solo lectura si el agente lo tiene) y deja a la vista las anteriores; se puede seguir hablando con el agente o usar las sugerencias (Más corto, Más formal, Otra versión). La nota solo cambia al elegir Reemplazar (se deshace con Ctrl+Z) o Insertar debajo, o se copia el resultado; «Ver cambios» muestra el diff. Sin agente, el chat enlaza con los ajustes de agentes.
@@ -30,6 +33,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Gantt: las hijas de una tarea del proveedor cuelgan ahora, sangradas, de su padre, con barra resumen y flecha para plegar. Su padre se guarda como referencia (`AB#12`) y nunca se emparejaba con el id de la tarea.
+- Gantt: al abrirse, el calendario empieza en hoy y no en la tarea más antigua.
 - Tableros: el panel de ajustes del proveedor se abre a la derecha, bajo el botón que lo abre.
 - Gantt: el doble clic en una barra abre el mismo detalle de la tarea que el Kanban, y Enter también.
 - Gantt: las barras llegan hasta la fecha de vencimiento; al arrastrar una se mueven inicio y vencimiento juntos, se guarda una vez al soltar y el eje de fechas ya no se desplaza.

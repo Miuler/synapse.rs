@@ -248,3 +248,41 @@ export function snapshotBaseline(tasks: readonly BoardTask[], cal: GanttCalendar
     return [task.id, [span.start, span.finish]];
   }));
 }
+
+/**
+ * El `parent` de una tarea de proveedor llega como referencia (`AB#12`) y las tareas se identifican por
+ * su id (`ado-12`): se reescribe a ese id para que cada hija cuelgue de su padre. Lo que no se encuentra queda igual.
+ */
+export function normalizeParents(tasks: readonly BoardTask[]): BoardTask[] {
+  const byRef = new Map<string, string>();
+  for (const task of tasks) {
+    byRef.set(task.id, task.id);
+    if (task.key) byRef.set(task.key, task.id);
+  }
+  return tasks.map((task) => {
+    const id = task.parent ? byRef.get(task.parent) : undefined;
+    return id && id !== task.parent ? { ...task, parent: id } : task;
+  });
+}
+
+/** Sin las familias enteras ya cerradas (un padre y todo lo que cuelga de él): un padre con algo abierto se queda con todas sus hijas. */
+export function withoutClosedFamilies(tasks: readonly BoardTask[], closed: (task: BoardTask) => boolean): BoardTask[] {
+  const ids = new Set(tasks.map((task) => task.id));
+  const kids = new Map<string, BoardTask[]>();
+  const roots: BoardTask[] = [];
+  for (const task of tasks) {
+    if (task.parent && task.parent !== task.id && ids.has(task.parent)) kids.set(task.parent, [...(kids.get(task.parent) ?? []), task]);
+    else roots.push(task);
+  }
+  const hidden = new Set<string>();
+  const family = (task: BoardTask, seen = new Set<string>()): BoardTask[] => {
+    if (seen.has(task.id)) return [];
+    seen.add(task.id);
+    return [task, ...(kids.get(task.id) ?? []).flatMap((kid) => family(kid, seen))];
+  };
+  for (const root of roots) {
+    const members = family(root);
+    if (members.every(closed)) for (const member of members) hidden.add(member.id);
+  }
+  return tasks.filter((task) => !hidden.has(task.id));
+}

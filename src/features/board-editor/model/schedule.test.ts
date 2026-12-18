@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { BoardTask } from './board.svelte';
 import { readGantt, writeGantt, type GanttCalendar } from './gantt';
-import { buildRows, criticalPath, cascade, snapshotBaseline } from './schedule';
+import { buildRows, criticalPath, cascade, normalizeParents, snapshotBaseline, withoutClosedFamilies } from './schedule';
 
 // 2026-03-02 es lunes
 const task = (id: string, start: string, duration: number, extra: Partial<BoardTask> = {}) =>
@@ -101,4 +101,26 @@ test('los ajustes del Gantt se leen y escriben sin perder el resto del frontmatt
   expect(readGantt(writeGantt('title: x', settings))).toEqual(settings);
   expect(writeGantt('title: x', { hideWeekends: false })).toBe('title: x');
   expect(writeGantt(undefined, { hideWeekends: false })).toBeUndefined();
+});
+
+const at = (id: string, extra: Partial<BoardTask> = {}) => task(id, '2026-01-05', 3, extra);
+
+test('el padre dado como referencia se reescribe al id de la tarea', () => {
+  const issue = at('ado-10', { key: 'AB#10' });
+  const kid = at('ado-11', { parent: 'AB#10' });
+  const lost = at('ado-12', { parent: 'AB#99' });
+  expect(normalizeParents([issue, kid, lost]).map((t) => t.parent)).toEqual([undefined, 'ado-10', 'AB#99']);
+  const rows = buildRows(normalizeParents([issue, kid]), 'none', new Set(), (k) => k);
+  expect(rows.map((r) => (r.kind === 'task' ? `${r.task.id}:${r.depth}` : ''))).toEqual(['ado-10:0', 'ado-11:1']);
+});
+
+test('solo se esconden las familias enteras cerradas', () => {
+  const parent = at('P', { status: 'done' });
+  const closedKid = at('K', { status: 'done', parent: 'P' });
+  const openKid = at('O', { status: 'todo', parent: 'P' });
+  const loose = at('L', { status: 'done' });
+  const closed = (t: BoardTask) => t.status === 'done';
+  const ids = (list: BoardTask[]) => list.map((t) => t.id);
+  expect(ids(withoutClosedFamilies([parent, closedKid, loose], closed))).toEqual([]);
+  expect(ids(withoutClosedFamilies([parent, closedKid, openKid, loose], closed))).toEqual(['P', 'K', 'O']);
 });

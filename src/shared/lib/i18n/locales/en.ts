@@ -279,6 +279,8 @@ export const en = {
       week: 'Weeks',
       month: 'Months',
       today: 'Today',
+      showOld: 'Show {count} done > {days} d',
+      hideOld: 'Hide done > {days} d',
       resize: 'Drag to change the duration',
       calendar: 'Calendar',
       hideWeekends: 'Hide weekends',
@@ -349,7 +351,8 @@ export const en = {
     lanes: {
       by: 'Group by',
     },
-    settings: { general: 'General' },
+    typeFilter: { clear: 'Clear' },
+    settings: { general: 'General', title: 'Board settings' },
     copy: { card: 'Copy card', column: 'Copy column', done: 'Copied' },
     columns: {
       task: 'Task',

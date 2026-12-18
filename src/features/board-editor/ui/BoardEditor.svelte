@@ -121,6 +121,7 @@
     }
   }
   // «raw» solo se mira: no se guarda como vista del tablero
+  let ganttGroup = $state<'none' | 'assignee' | 'status'>('none');
   let lanesBy = $state<'none' | 'assignee' | 'type' | 'priority'>('none');
   let activeView = $state<BoardViewMode | 'raw' | null>(null);
   let currentView = $derived(activeView ?? doc.defaultView);
@@ -136,6 +137,14 @@
   let filters = $derived(chosenFilters ?? readFilters(doc.extraFrontmatter));
   let quickFilter = $derived(filters.quick);
   let assigneeFilter = $derived(filters.assignee);
+  let typeFilter = $derived(filters.types);
+  /** Los tipos que hay en el tablero, más los elegidos aunque ya no existan. */
+  let taskTypes = $derived(
+    [...new Set([...doc.tasks.map((task) => task.type?.trim()), ...typeFilter].filter((type): type is string => Boolean(type)))].sort(),
+  );
+  function toggleType(type: string) {
+    setFilters({ types: typeFilter.includes(type) ? typeFilter.filter((other) => other !== type) : [...typeFilter, type] });
+  }
 
   function setFilters(patch: Partial<BoardFilters>) {
     chosenFilters = { ...filters, ...patch };
@@ -190,6 +199,7 @@
     const sourceAssignee = doc.source?.assignee?.trim();
     const meTarget = (sourceAssignee && sourceAssignee !== '@me' ? sourceAssignee : resolvedMe)?.toLowerCase() ?? null;
     return doc.tasks.filter((task) => {
+      if (typeFilter.length && !typeFilter.includes(task.type?.trim() ?? '')) return false;
       if (assigneeFilter) {
         const current = task.assignee?.trim() ?? '';
         if (assigneeFilter === '@me') {
@@ -502,6 +512,14 @@
           <option value="priority">{t('board.group.priority')}</option>
         </select>
       </label>
+    {:else if currentView === 'gantt'}
+      <label class="board-group">
+        <select aria-label={t('board.gantt.groupBy')} title={t('board.gantt.groupBy')} bind:value={ganttGroup}>
+          <option value="none">{t('board.gantt.groupNone')}</option>
+          <option value="assignee">{t('board.gantt.groupAssignee')}</option>
+          <option value="status">{t('board.gantt.groupStatus')}</option>
+        </select>
+      </label>
     {/if}
     <div class="view-switcher">
       <button
@@ -584,6 +602,24 @@
             <option value={person}>{person}</option>
           {/each}
         </select>
+        {#if taskTypes.length}
+          <details class="type-filter">
+            <summary class="quick-filter-select" class:active={typeFilter.length > 0}>
+              {t('board.type')}{typeFilter.length ? ` (${typeFilter.length})` : ''}
+            </summary>
+            <div class="type-list">
+              {#each taskTypes as type (type)}
+                <label>
+                  <input type="checkbox" checked={typeFilter.includes(type)} onchange={() => toggleType(type)} />
+                  {type}
+                </label>
+              {/each}
+              {#if typeFilter.length}
+                <button type="button" class="type-clear" onclick={() => setFilters({ types: [] })}>{t('board.typeFilter.clear')}</button>
+              {/if}
+            </div>
+          </details>
+        {/if}
       </div>
     {/if}
 
@@ -682,6 +718,8 @@
         </div>
       {:else}
         <GanttView
+          groupBy={ganttGroup}
+          {archiveDays}
           {readOnly}
           withDue={folder}
           {aging}
@@ -933,6 +971,49 @@
     background: color-mix(in srgb, var(--accent) 16%, transparent);
     border-color: var(--accent);
     color: var(--text-primary);
+  }
+
+  .type-filter {
+    position: relative;
+  }
+
+  .type-filter summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .type-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 150px;
+    padding: 8px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+    font-size: 12px;
+  }
+
+  .type-list label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .type-clear {
+    margin-top: 4px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
   }
 
   .quick-filter-select {

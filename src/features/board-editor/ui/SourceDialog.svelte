@@ -211,9 +211,8 @@
 
 <div bind:this={panel} class="issues-dialog source-panel synapse-dialog" role="dialog" aria-modal="false" aria-labelledby="source-panel-title">
   <h2 id="source-panel-title" class="issues-title">
-    {isNew ? t('issues.source.newTitle') : t('issues.settingsTitle', { provider: provider.name })}
+    {t('board.settings.title')}
   </h2>
-  <p class="note assistant-note">{t('issues.assistant.notice')}</p>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" aria-selected={tab === 'general'} class:active={tab === 'general'} onclick={() => (tab = 'general')}>{t('board.settings.general')}</button>
     <button type="button" role="tab" aria-selected={tab === 'source'} class:active={tab === 'source'} onclick={() => (tab = 'source')}>{provider.name}</button>
@@ -234,6 +233,7 @@
       <p class="note">{t('board.archive.hint')}</p>
     </div>
     <div class="tab-body" class:gone={tab !== 'source'}>
+      <p class="note assistant-note">{isNew ? t('issues.source.newTitle') : t('issues.settingsTitle', { provider: provider.name })}. {t('issues.assistant.notice')}</p>
     {#if own.length}
       <label>
         {t('issues.source.connection')}

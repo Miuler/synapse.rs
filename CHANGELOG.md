@@ -11,9 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Gantt: done tasks older than the board's “collapse done” days are hidden (a parent with an open child keeps its whole family); a toolbar button shows or hides them again.
+- Boards: a multi-select type filter (issue, task, change…) next to the quick filters; it applies to every view and is remembered with the board. Parents whose children are filtered out show their own dates in the Gantt.
+- Gantt: done tasks are drawn faded, grey and with a struck-through title, so they stand apart from the open ones.
 - Kanban boards: the Done column folds tasks finished more than 14 days ago into a collapsed section below a divider (“N older than 14 d”); click it to expand. The number of days is set in the board's settings dialog (⚙ next to the provider buttons), in a new “General” tab next to the provider tab (0 turns it off).
-- Kanban: a copy button on each card and on each column header puts lines like `* task in_progress (#id1000): Title (10%)` on the clipboard, also as an HTML bullet list with “type status” in bold (references show `ADO#n` instead of `AB#n`) and the reference linked to the task when it has an address; the Done column copies only the visible cards, not the folded old ones.
-- Kanban: “Group by” moved to the toolbar, to the left of the Table | Kanban | Gantt switcher.
+- Kanban: a copy button on each card and on each column header puts lines like `* task in_progress (#id1000): Title (10%)` on the clipboard, also as an HTML bullet list, each line starting with the type icon (📋, 🪲, 🎯) when the type has one, with “type status” in bold (references show `ADO#n` instead of `AB#n`) and the reference linked to the task when it has an address; the Done column copies only the visible cards, not the folded old ones.
+- Kanban and Gantt: “Group by” moved to the toolbar, to the left of the Table | Kanban | Gantt switcher.
 - Boards with an issue provider pull their tasks on their own every 10 minutes while they are open. The timer runs in the backend; after a failure it waits longer each time (up to one hour), and a busy board (another sync, a review or its settings open) is skipped until the next round. Pulls that bring changes, and the first failure of a streak, go to the notifications history; pulls with no changes do not.
 - Status bar: a scheduled-tasks indicator, hidden when there are none. It shows how many there are, spins while one runs and turns red if one failed; clicking it lists each task with its last and next run, and buttons to run it now, pause it or open its board.
 - Markdown notes: selecting text shows a floating bar with AI actions (Summarize, Simpler, More formal, Fix). They run through your configured ACP agent in a chat of their own, which is not listed among the conversations: a ✨ button floats over the editor while the agent works and marks new results; clicking it opens the chat in a floating window, and minimizing it brings back the button. Each action starts a clean session without Synapse tools (read-only mode when the agent has one) and keeps earlier actions visible; you can keep talking to the agent or use the suggestions (Shorter, More formal, Another version). The note only changes when you choose Replace (undo with Ctrl+Z) or Insert below, or copy the result; “Show changes” shows the diff. Without an agent, the chat links to the agent settings.
@@ -30,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Gantt: children of a provider task now hang indented under their parent, with a summary bar and a fold arrow. Their parent is stored as a reference (`AB#12`) and was never matched to the task id.
+- Gantt: on opening, the calendar starts at today instead of at the oldest task.
 - Boards: the provider settings panel opens on the right, under the button that opens it.
 - Gantt: double-clicking a bar opens the same task detail as the Kanban, and Enter does too.
 - Gantt: bars reach the due date; dragging one moves start and due date together, saves once on release and no longer shifts the time axis.

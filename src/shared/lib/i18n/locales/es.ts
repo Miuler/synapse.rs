@@ -280,6 +280,8 @@ export const es: TranslationSchema = {
       week: 'Semanas',
       month: 'Meses',
       today: 'Hoy',
+      showOld: 'Mostrar {count} hechas > {days} d',
+      hideOld: 'Ocultar hechas > {days} d',
       resize: 'Arrastra para cambiar la duración',
       calendar: 'Calendario',
       hideWeekends: 'Ocultar fines de semana',
@@ -350,7 +352,8 @@ export const es: TranslationSchema = {
     lanes: {
       by: 'Agrupar por',
     },
-    settings: { general: 'General' },
+    typeFilter: { clear: 'Quitar' },
+    settings: { general: 'General', title: 'Ajustes del tablero' },
     copy: { card: 'Copiar tarjeta', column: 'Copiar columna', done: 'Copiado' },
     columns: {
       task: 'Tarea',
