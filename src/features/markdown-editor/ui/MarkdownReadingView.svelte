@@ -1686,7 +1686,7 @@
   }
 
   :global(.markdown-body pre) {
-    background-color: var(--bg-secondary, #f6f8fa);
+    background-color: var(--code-block-bg, var(--bg-secondary, #f6f8fa));
     border-radius: 6px;
     padding: 16px;
     overflow: auto;
@@ -1697,11 +1697,12 @@
   :global(.markdown-body code) {
     font-family: var(--code-font, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace);
     font-size: 90%;
-    padding: 0;
+    padding: 0.1em 0.3em;
     margin: 0;
-    background-color: transparent;
+    /* Sutil: un velo del color del texto (más claro en tema oscuro); el editor usa la misma variable */
+    background-color: var(--code-inline-bg, color-mix(in srgb, var(--text-primary, #1f2328) 7%, transparent));
     border: none;
-    border-radius: 0;
+    border-radius: 4px;
   }
 
   :global(.markdown-body pre code) {

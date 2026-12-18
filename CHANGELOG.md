@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Markdown: code blocks and inline code in live edit mode now share the reading-mode look (background, rounded corners, font size); inline code gets a subtle tint in both modes, driven by the `--code-block-bg` and `--code-inline-bg` variables.
 - Markdown: in live edit mode, heading numbers now match reading mode (same size, font and color as the title, dimmed), and level 1–2 headings get the same underline.
 - Boards: the new-comment field in a task's detail is now a multi-line Markdown editor with the same helpers; Enter sends the comment and Shift+Enter starts a new line.
 - Boards: editing a task's description, a comment or a history entry now has the same Markdown helpers as notes: the floating formatting bar on the selection and the «Insert» menu on a right click over a blank line (table, quote, code block, task list, divider).

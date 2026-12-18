@@ -149,6 +149,22 @@ const theme = EditorView.baseTheme({
     borderBottom: '1px solid var(--border-primary, #d0d7de)',
     paddingBottom: '0.2em',
   },
+  // Código: mismas variables que la vista de lectura (--code-block-bg, --code-inline-bg)
+  '.cm-line.cm-md-codeblock': {
+    backgroundColor: 'var(--code-block-bg, var(--bg-secondary, #f6f8fa))',
+    fontFamily: 'var(--code-font, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace)',
+    fontSize: '0.9em',
+    paddingLeft: '10px',
+    paddingRight: '10px',
+  },
+  '.cm-line.cm-md-codeblock-first': { borderTopLeftRadius: '6px', borderTopRightRadius: '6px', paddingTop: '6px' },
+  '.cm-line.cm-md-codeblock-last': { borderBottomLeftRadius: '6px', borderBottomRightRadius: '6px', paddingBottom: '6px' },
+  '.cm-md-code-inline': {
+    backgroundColor: 'var(--code-inline-bg, color-mix(in srgb, var(--text-primary, #1f2328) 7%, transparent))',
+    borderRadius: '4px',
+    padding: '0.1em 0.3em',
+    fontSize: '0.9em',
+  },
   '.cm-md-bullet': { fontWeight: 'bold' },
   '.cm-md-rule': {
     display: 'inline-block',
@@ -167,6 +183,20 @@ function headingLines(view: EditorView) {
       enter(node) {
         const m = /^ATXHeading([12])$/.exec(node.name);
         if (m) out.push(Decoration.line({ class: `cm-md-h${m[1]}` }).range(view.state.doc.lineAt(node.from).from));
+        if (node.name === 'InlineCode') out.push(Decoration.mark({ class: 'cm-md-code-inline' }).range(node.from, node.to));
+        if (node.name === 'FencedCode') {
+          const doc = view.state.doc;
+          const first = doc.lineAt(node.from);
+          const lang = /^\s*(?:`{3,}|~{3,})\s*([\w-]*)/.exec(first.text)?.[1].toLowerCase() ?? '';
+          // Los diagramas tienen su propio widget
+          if (/^(mermaid|mermair|mermai|merman|d2)$/.test(lang)) return false;
+          const last = doc.lineAt(node.to);
+          for (let n = first.number; n <= last.number; n++) {
+            const cls = ['cm-md-codeblock', n === first.number ? 'cm-md-codeblock-first' : '', n === last.number ? 'cm-md-codeblock-last' : ''];
+            out.push(Decoration.line({ class: cls.filter(Boolean).join(' ') }).range(doc.line(n).from));
+          }
+          return false;
+        }
       },
     });
   }
