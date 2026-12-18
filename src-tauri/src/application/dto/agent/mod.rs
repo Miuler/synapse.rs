@@ -129,16 +129,13 @@ pub struct GetAgentQuotaQuery {
     pub max_age_ms: i64,
 }
 
-pub struct RunNoteActionCommand {
-    /// Id que elige la interfaz para poder cancelar la acción mientras corre.
-    pub run_id: String,
+pub struct StartNoteAiSessionCommand {
     pub agent_id: String,
     pub cwd: String,
+}
+
+pub struct BuildNoteAiPromptQuery {
     /// Id de la plantilla (`summarize`, `fix`, …).
     pub action: String,
     pub text: String,
-}
-
-pub struct CancelNoteActionCommand {
-    pub run_id: String,
 }

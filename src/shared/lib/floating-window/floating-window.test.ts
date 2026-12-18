@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { placeWindow } from './aside-window';
+import { placeWindow } from './index';
 
 const viewport = { w: 1200, h: 800 };
 

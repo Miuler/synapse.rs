@@ -81,9 +81,6 @@ impl AgentRunner for MockAgentRunnerImpl {
     async fn prompt(&self, _session_id: &str, _blocks: Vec<PromptBlock>) -> Result<String, String> {
         Ok("end_turn".into())
     }
-    async fn prompt_text(&self, _session_id: &str, _blocks: Vec<PromptBlock>) -> Result<String, String> {
-        Ok(String::new())
-    }
     async fn cancel(&self, _session_id: &str) -> Result<(), String> {
         Ok(())
     }
@@ -214,178 +211,115 @@ async fn rechaza_un_mensaje_vacio() {
     assert!(r.is_err());
 }
 
-/// Runner falso para las acciones de nota: guarda lo que recibe y responde `reply`.
-#[derive(Clone)]
-struct NoteActionRunnerImpl {
-    log: Arc<Mutex<Vec<String>>>,
-    reply: Arc<Mutex<Result<String, String>>>,
-}
-
-impl NoteActionRunnerImpl {
-    fn replying(reply: Result<&str, &str>) -> Self {
-        Self {
-            log: Arc::default(),
-            reply: Arc::new(Mutex::new(reply.map(str::to_string).map_err(str::to_string))),
-        }
-    }
-    fn log(&self) -> Vec<String> {
-        self.log.lock().unwrap().clone()
-    }
-}
-
-impl AgentRunner for NoteActionRunnerImpl {
-    async fn start(
-        &self,
-        agent_id: &str,
-        _launch: AgentLaunch,
-        cwd: &str,
-        tools: Vec<ToolServer>,
-        instructions: Option<String>,
-        _resume: Option<String>,
-        _fork: bool,
-    ) -> Result<AgentSession, String> {
-        self.log.lock().unwrap().push(format!(
-            "start tools={} instructions={}",
-            tools.len(),
-            instructions.unwrap_or_default().contains("ONLY the resulting text")
-        ));
-        Ok(AgentSession {
-            id: "interna".into(),
-            agent_id: agent_id.into(),
-            cwd: cwd.into(),
-            modes: vec![
-                AgentOption { id: "default".into(), name: "default".into(), description: None },
-                AgentOption { id: "plan".into(), name: "plan".into(), description: None },
-            ],
-            ..Default::default()
-        })
-    }
-    async fn prompt(&self, _s: &str, _b: Vec<PromptBlock>) -> Result<String, String> {
-        unreachable!("las acciones de nota usan prompt_text")
-    }
-    async fn prompt_text(&self, session_id: &str, blocks: Vec<PromptBlock>) -> Result<String, String> {
-        for b in blocks {
-            if let PromptBlock::Text { text } = b {
-                self.log.lock().unwrap().push(format!("prompt {session_id}: {text}"));
-            }
-        }
-        self.reply.lock().unwrap().clone()
-    }
-    async fn cancel(&self, session_id: &str) -> Result<(), String> {
-        self.log.lock().unwrap().push(format!("cancel {session_id}"));
-        Ok(())
-    }
-    async fn respond_permission(&self, _s: &str, _r: &str, _d: PermissionDecision) -> Result<(), String> {
-        Ok(())
-    }
-    async fn respond_elicitation(&self, _s: &str, _r: &str, _d: ElicitationDecision) -> Result<(), String> {
-        Ok(())
-    }
-    async fn set_title(&self, _s: &str, title: &str) -> Result<String, String> {
-        Ok(title.to_string())
-    }
-    async fn title(&self, _s: &str) -> Result<Option<String>, String> {
-        Ok(None)
-    }
-    async fn set_mode(&self, s: &str, m: &str) -> Result<(), String> {
-        self.log.lock().unwrap().push(format!("mode {s} {m}"));
-        Ok(())
-    }
-    async fn set_model(&self, _s: &str, _m: &str) -> Result<(), String> {
-        Ok(())
-    }
-    async fn set_option(&self, _s: &str, _o: &str, _v: &str) -> Result<AgentConfig, String> {
-        Ok(Default::default())
-    }
-    async fn stop(&self, session_id: &str) -> Result<(), String> {
-        self.log.lock().unwrap().push(format!("stop {session_id}"));
-        Ok(())
-    }
-    fn set_process_limit(&self, _agent_id: &str, _limit: usize) {}
-}
-
-mod note_action {
+mod note_ai {
     use super::*;
-    use crate::application::use_case::run_note_action_use_case::*;
+    use crate::application::use_case::build_note_ai_prompt_use_case::*;
+    use crate::application::use_case::start_note_ai_session_use_case::*;
 
     const TEMPLATES: &str = include_str!("../../../prompts/note-actions.md");
 
-    fn use_case(
-        runner: NoteActionRunnerImpl,
-        runs: Arc<NoteActionRuns>,
-    ) -> RunNoteActionUseCase<InMemoryAgentProfileRepositoryImpl, MockAgentInstallerImpl, NoteActionRunnerImpl>
-    {
-        RunNoteActionUseCase::new(
+    fn templates() -> Arc<NoteActionTemplates> {
+        Arc::new(NoteActionTemplates::parse(TEMPLATES))
+    }
+
+    /// Runner falso: anota con qué se abre la sesión y qué modo se pide; ofrece `default` y `plan`.
+    #[derive(Clone, Default)]
+    struct NoteAiRunnerImpl(Arc<Mutex<Vec<String>>>);
+
+    impl AgentRunner for NoteAiRunnerImpl {
+        async fn start(
+            &self,
+            agent_id: &str,
+            _launch: AgentLaunch,
+            cwd: &str,
+            tools: Vec<ToolServer>,
+            instructions: Option<String>,
+            _resume: Option<String>,
+            _fork: bool,
+        ) -> Result<AgentSession, String> {
+            self.0.lock().unwrap().push(format!(
+                "start tools={} instructions={}",
+                tools.len(),
+                instructions.unwrap_or_default().contains("ONLY the resulting text")
+            ));
+            let mode = |id: &str| AgentOption { id: id.into(), name: id.into(), description: None };
+            Ok(AgentSession {
+                id: "nota".into(),
+                agent_id: agent_id.into(),
+                cwd: cwd.into(),
+                modes: vec![mode("default"), mode("plan")],
+                current_mode: Some("default".into()),
+                ..Default::default()
+            })
+        }
+        async fn prompt(&self, _s: &str, _b: Vec<PromptBlock>) -> Result<String, String> {
+            Ok("end_turn".into())
+        }
+        async fn cancel(&self, _s: &str) -> Result<(), String> {
+            Ok(())
+        }
+        async fn respond_permission(&self, _s: &str, _r: &str, _d: PermissionDecision) -> Result<(), String> {
+            Ok(())
+        }
+        async fn respond_elicitation(&self, _s: &str, _r: &str, _d: ElicitationDecision) -> Result<(), String> {
+            Ok(())
+        }
+        async fn set_title(&self, _s: &str, title: &str) -> Result<String, String> {
+            Ok(title.to_string())
+        }
+        async fn title(&self, _s: &str) -> Result<Option<String>, String> {
+            Ok(None)
+        }
+        async fn set_mode(&self, s: &str, m: &str) -> Result<(), String> {
+            self.0.lock().unwrap().push(format!("mode {s} {m}"));
+            Ok(())
+        }
+        async fn set_model(&self, _s: &str, _m: &str) -> Result<(), String> {
+            Ok(())
+        }
+        async fn set_option(&self, _s: &str, _o: &str, _v: &str) -> Result<AgentConfig, String> {
+            Ok(Default::default())
+        }
+        async fn stop(&self, _s: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn set_process_limit(&self, _agent_id: &str, _limit: usize) {}
+    }
+
+    #[tokio::test]
+    async fn abre_la_sesion_sin_herramientas_con_indicaciones_y_en_modo_de_solo_lectura() {
+        let runner = NoteAiRunnerImpl::default();
+        let session = StartNoteAiSessionUseCase::new(
             InMemoryAgentProfileRepositoryImpl::default(),
             MockAgentInstallerImpl::default(),
-            runner,
-            Arc::new(NoteActionTemplates::parse(TEMPLATES)),
-            runs,
+            runner.clone(),
+            templates(),
         )
-    }
-
-    fn command(action: &str, text: &str) -> RunNoteActionCommand {
-        RunNoteActionCommand {
-            run_id: "r1".into(),
+        .execute(StartNoteAiSessionCommand {
             agent_id: "claude-acp".into(),
             cwd: "/boveda".into(),
+        })
+        .await
+        .unwrap();
+        assert_eq!(session.current_mode.as_deref(), Some("plan"));
+        assert_eq!(
+            *runner.0.lock().unwrap(),
+            ["start tools=0 instructions=true", "mode nota plan"]
+        );
+    }
+
+    #[test]
+    fn rellena_la_plantilla_y_rechaza_acciones_desconocidas_o_texto_vacio() {
+        let uc = BuildNoteAiPromptUseCase::new(templates());
+        let query = |action: &str, text: &str| BuildNoteAiPromptQuery {
             action: action.into(),
             text: text.into(),
-        }
-    }
-
-    #[tokio::test]
-    async fn resume_en_una_sesion_interna_sin_herramientas_y_la_cierra() {
-        let runner = NoteActionRunnerImpl::replying(Ok("Resumen."));
-        let out = use_case(runner.clone(), Arc::default())
-            .execute(command("summarize", "Un párrafo largo."))
-            .await
-            .unwrap();
-        assert_eq!(out, "Resumen.");
-        let log = runner.log();
-        assert_eq!(log[0], "start tools=0 instructions=true");
-        assert_eq!(log[1], "mode interna plan");
-        assert!(log[2].starts_with("prompt interna: Summarize"));
-        assert!(log[2].ends_with("Un párrafo largo."));
-        assert_eq!(log.last().unwrap(), "stop interna");
-    }
-
-    #[tokio::test]
-    async fn rechaza_acciones_desconocidas_y_texto_vacio_sin_abrir_sesion() {
-        let runner = NoteActionRunnerImpl::replying(Ok("x"));
-        let uc = use_case(runner.clone(), Arc::default());
-        assert!(uc.execute(command("translate", "hola")).await.is_err());
-        assert!(uc.execute(command("instructions", "hola")).await.is_err());
-        assert!(uc.execute(command("fix", "   ")).await.is_err());
-        assert!(runner.log().is_empty());
-    }
-
-    #[tokio::test]
-    async fn cierra_la_sesion_aunque_el_agente_falle_o_no_responda_nada() {
-        let runner = NoteActionRunnerImpl::replying(Err("cancelled"));
-        let err = use_case(runner.clone(), Arc::default())
-            .execute(command("fix", "hola"))
-            .await
-            .unwrap_err();
-        assert_eq!(err, "cancelled");
-        assert_eq!(runner.log().last().unwrap(), "stop interna");
-
-        let runner = NoteActionRunnerImpl::replying(Ok(""));
-        assert!(use_case(runner.clone(), Arc::default()).execute(command("fix", "hola")).await.is_err());
-        assert_eq!(runner.log().last().unwrap(), "stop interna");
-    }
-
-    #[tokio::test]
-    async fn cancelar_antes_de_tener_sesion_evita_enviar_el_prompt() {
-        let runner = NoteActionRunnerImpl::replying(Ok("x"));
-        let runs: Arc<NoteActionRuns> = Arc::default();
-        CancelNoteActionUseCase::new(runner.clone(), runs.clone())
-            .execute(CancelNoteActionCommand { run_id: "r1".into() })
-            .await
-            .unwrap();
-        let err = use_case(runner.clone(), runs).execute(command("fix", "hola")).await.unwrap_err();
-        assert_eq!(err, "cancelled");
-        assert!(!runner.log().iter().any(|l| l.starts_with("prompt")));
-        assert_eq!(runner.log().last().unwrap(), "stop interna");
+        };
+        let prompt = uc.execute(query("summarize", "Un párrafo largo.")).unwrap();
+        assert!(prompt.starts_with("Summarize"));
+        assert!(prompt.ends_with("Un párrafo largo."));
+        assert!(uc.execute(query("translate", "hola")).is_err());
+        assert!(uc.execute(query("instructions", "hola")).is_err());
+        assert!(uc.execute(query("fix", "   ")).is_err());
     }
 }

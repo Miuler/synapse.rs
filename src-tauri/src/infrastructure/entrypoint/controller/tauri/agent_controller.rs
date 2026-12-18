@@ -225,35 +225,30 @@ pub async fn agent_start_session(
     started
 }
 
-/// Acción de IA sobre el texto de una nota; devuelve el resultado sin tocar la nota. Usa una
-/// sesión interna del agente, que no aparece entre las conversaciones.
+/// Sesión del chat de IA de la nota (una por acción): sin el MCP de Synapse ni token de sesión, y
+/// la interfaz no la lista entre las conversaciones.
 #[tauri::command]
-pub async fn note_ai_run(
+pub async fn note_ai_start_session(
     state: State<'_, AgentState>,
-    run_id: String,
     agent_id: String,
     cwd: String,
+) -> Result<AgentSession, String> {
+    state
+        .start_note_ai_session
+        .execute(StartNoteAiSessionCommand { agent_id, cwd })
+        .await
+}
+
+/// Mensaje para el agente de una acción de IA sobre el texto de la nota (plantilla rellena).
+#[tauri::command]
+pub fn note_ai_prompt(
+    state: State<'_, AgentState>,
     action: String,
     text: String,
 ) -> Result<String, String> {
     state
-        .run_note_action
-        .execute(RunNoteActionCommand {
-            run_id,
-            agent_id,
-            cwd,
-            action,
-            text,
-        })
-        .await
-}
-
-#[tauri::command]
-pub async fn note_ai_cancel(state: State<'_, AgentState>, run_id: String) -> Result<(), String> {
-    state
-        .cancel_note_action
-        .execute(CancelNoteActionCommand { run_id })
-        .await
+        .build_note_ai_prompt
+        .execute(BuildNoteAiPromptQuery { action, text })
 }
 
 #[tauri::command]

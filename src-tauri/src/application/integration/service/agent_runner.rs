@@ -28,14 +28,6 @@ pub trait AgentRunner: Send + Sync {
         blocks: Vec<PromptBlock>,
     ) -> impl Future<Output = Result<String, String>> + Send;
 
-    /// Como `prompt`, pero para una sesión interna: el turno no llega a la interfaz y se devuelve
-    /// el texto que respondió el agente. Los permisos que pida se rechazan solos.
-    fn prompt_text(
-        &self,
-        session_id: &str,
-        blocks: Vec<PromptBlock>,
-    ) -> impl Future<Output = Result<String, String>> + Send;
-
     /// Cancela el turno en curso de la sesión.
     fn cancel(&self, session_id: &str) -> impl Future<Output = Result<(), String>> + Send;
 

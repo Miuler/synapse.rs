@@ -18,8 +18,8 @@
   import {LogViewerDialog} from "@widgets/log-viewer";
   import {AcpPanel} from "@widgets/acp-panel";
   import {McpConfirm} from "@widgets/mcp-confirm";
-  import {captureSelection} from "@features/acp-chat";
-  import { NoteAiSelectionToolbar, NoteAiPreview, NoteAiMenu, noteAi, type NoteAiAction } from "@features/note-ai";
+  import {captureSelection, AcpChat} from "@features/acp-chat";
+  import { NoteAiSelectionToolbar, NoteAiMenu, NoteAiWindow, NoteAiStar, noteAi, type NoteAiAction } from "@features/note-ai";
   import {agentStore} from "@entities/acp-agent";
   import {WelcomeScreen} from "@widgets/welcome-screen";
   import {VaultExplorer, listenDiagramRenderRequests} from "@features/vault-explorer";
@@ -374,7 +374,7 @@
       showWorkspaceToast(t('noteAi.noEditor'));
       return;
     }
-    void noteAi.run(view, action, cwd, true);
+    void noteAi.run(view, action, cwd, true, rel?.split('/').pop() ?? '');
   }
 
   function openAgentSettings() {
@@ -5572,7 +5572,7 @@
                       isMarkdown={true}
                     />
                     {#if paneEditing && !isStandaloneMode && appSettings.lastOpenedFolder}
-                      <NoteAiSelectionToolbar getView={() => markdownViewers[tabPath]?.getView()} cwd={appSettings.lastOpenedFolder} />
+                      <NoteAiSelectionToolbar getView={() => markdownViewers[tabPath]?.getView()} cwd={appSettings.lastOpenedFolder} note={tabPath.split('/').pop() ?? tabPath} />
                     {/if}
                   </div>
                 {:else if tabFile.startsWith(AGENT_IMAGE_TAB_PREFIX)}
@@ -5925,6 +5925,7 @@
       onOpenCommandPalette={() => (isPaletteOpen = true)}
       onChangeEncoding={handleChangeEncoding}
     />
+    <NoteAiStar />
   </main>
 
   {#if (isAgentPanelOpen || agentPanelMounted) && !isDetachedWindow && !showWelcomeScreen}
@@ -5976,7 +5977,19 @@
     onSelectHit={handleSelectFullTextHit}
   />
 
-  <NoteAiPreview onConfigureAgent={openAgentSettings} />
+  {#if noteAi.open}
+    <NoteAiWindow onConfigureAgent={openAgentSettings}>
+      {#if agentStore.noteChat}
+        <AcpChat
+          cwd={appSettings.lastOpenedFolder ?? null}
+          onOpenSettings={openAgentSettings}
+          onOpenNote={openFromAgentChat}
+          onOutsideFile={openOutsideFileFromAgent}
+          conv={agentStore.noteChat}
+        />
+      {/if}
+    </NoteAiWindow>
+  {/if}
   <SettingsPanel
     bind:open={isSettingsOpen}
     bind:section={settingsSection}
@@ -6086,6 +6099,7 @@
   }
 
   .main-workspace {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;

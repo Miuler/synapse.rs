@@ -5,7 +5,9 @@
   import { t } from '@shared/lib/i18n';
   import { GitFork, Loader2, Minus, Trash2 } from 'lucide-svelte';
   import { onMount, type Snippet } from 'svelte';
-  import { loadWindow, placeWindow, saveWindow, type WindowBox } from '../lib/aside-window';
+  import { loadWindow, placeWindow, saveWindow, type WindowBox } from '@shared/lib/floating-window';
+
+  const WINDOW_KEY = 'synapse.agent.aside.window';
 
   interface Props {
     /** Las preguntas aparte de la conversación y la que está a la vista. */
@@ -39,13 +41,13 @@
   };
 
   onMount(() => {
-    box = placeWindow(loadWindow(), chatRect(), viewport());
+    box = placeWindow(loadWindow(WINDOW_KEY), chatRect(), viewport());
     // El tamaño que se cambie desde la esquina se recuerda
     const resized = new ResizeObserver(() => {
       // Con el panel oculto mide 0: no es un tamaño elegido
       if (!el?.offsetWidth || !box || (el.offsetWidth === box.w && el.offsetHeight === box.h)) return;
       box = { ...box, w: el.offsetWidth, h: el.offsetHeight };
-      saveWindow(box);
+      saveWindow(WINDOW_KEY, box);
     });
     resized.observe(el!);
     const fit = () => box && (box = placeWindow(box, chatRect(), viewport()));
@@ -65,7 +67,7 @@
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      if (box) saveWindow(box);
+      if (box) saveWindow(WINDOW_KEY, box);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);

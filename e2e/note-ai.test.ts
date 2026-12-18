@@ -1,6 +1,6 @@
-// Acciones de IA de la nota: sin agente avisan y enlazan con los ajustes; con un agente falso, la
-// barra de la selección muestra el resultado en vista previa sin tocar la nota, Reemplazar se
-// deshace con Ctrl+Z, cancelar deja la nota igual y ninguna acción crea una conversación.
+// Chat de IA de la nota: sin agente avisa y enlaza con los ajustes; con un agente falso, una acción
+// hace aparecer la estrellita, el resultado se ve en el chat sin tocar la nota, Reemplazar se deshace
+// con Ctrl+Z, las sugerencias siguen en la misma sesión y cada acción nueva abre otra limpia.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -14,28 +14,28 @@ const NOTE = '# Nota\n\nPárrafo largo que hay que resumir.\n\nLENTO párrafo.\n
 
 const lines = () =>
   s.browser.execute(() => [...document.querySelectorAll('.cm-content .cm-line')].map((l) => l.textContent)) as Promise<string[]>;
-const phase = () =>
-  s.browser.execute(() => document.querySelector('[data-testid="note-ai-dialog"]')?.getAttribute('data-phase') ?? 'idle') as Promise<string>;
-const dialog = () =>
-  s.browser.execute(() => document.querySelector('[data-testid="note-ai-dialog"]')?.textContent?.trim() ?? '(sin diálogo)') as Promise<string>;
-/** Espera la fase `want` del diálogo; si no llega, el error dice qué muestra. */
-async function waitPhase(want: string, timeout = 20_000) {
+const body = async () => (await lines()).slice(1);
+/** Ejecuta `body` con el `agentStore` de la app. */
+const withStore = <T = unknown>(fn: string) =>
+  s.browser.execute(async (code) => {
+    const st = (window as unknown as { __synapseAgentStore?: unknown }).__synapseAgentStore;
+    return new Function('st', `return (async () => { ${code} })()`)(st);
+  }, fn) as Promise<T>;
+const starState = () =>
+  s.browser.execute(() => document.querySelector('[data-testid="note-ai-star"]')?.getAttribute('data-state') ?? 'none') as Promise<string>;
+const chatTexts = () =>
+  s.browser.execute(() =>
+    [...document.querySelectorAll('[data-testid="note-ai-window"] .acp-agent-wrap')].map((e) => (e.textContent ?? '').split('\n')[0].trim()),
+  ) as Promise<string[]>;
+
+async function waitFor(check: () => Promise<boolean>, what: string, timeout = 15_000) {
   try {
-    await s.browser.waitUntil(async () => (await phase()) === want, { timeout });
+    await s.browser.waitUntil(check, { timeout });
   } catch {
-    throw new Error(`no llegó la fase ${want}: ${await phase()} — ${await dialog()}`);
+    const items = await withStore<string>('return JSON.stringify(st.noteChat?.items.map((i) => [i.type, i.text]) ?? null)').catch(() => '?');
+    throw new Error(`${what}. Chat: ${JSON.stringify(await chatTexts())} · items: ${items}`);
   }
 }
-/** Ejecuta `fn` con el `agentStore` de la app (módulo ya cargado por Vite). */
-const withStore = (fn: string) =>
-  s.browser.execute(async (body) => {
-    const agentStore = (window as unknown as { __synapseAgentStore?: unknown }).__synapseAgentStore;
-    return new Function('st', `return (async () => { ${body} })()`)(agentStore);
-  }, fn);
-const conversations = () =>
-  s.browser.execute(
-    () => (window as unknown as { __synapseAgentStore: { conversations: unknown[] } }).__synapseAgentStore.conversations.length,
-  ) as Promise<number>;
 
 /** Selecciona la línea `index` del editor con el teclado (la barra aparece al soltar las teclas). */
 async function selectLine(index: number) {
@@ -56,11 +56,12 @@ beforeAll(async () => {
   await paneReady(s);
   await s.browser.$('.markdown-reading-wrapper').waitForExist({ timeout: 10_000 });
   await s.browser.keys(['F2']);
-  await s.browser.waitUntil(
+  await waitFor(
     async () => (await s.browser.execute(() => { const c = document.querySelector('.cm-content') as HTMLElement | null; return !!c && c.offsetParent !== null; })) as boolean,
-    { timeout: 10_000, timeoutMsg: 'no se abrió el editor' },
+    'no se abrió el editor',
+    10_000,
   );
-  base = (await lines()).slice(1);
+  base = await body();
 }, 120_000);
 
 afterAll(() => s?.close());
@@ -76,79 +77,90 @@ it('sin agente avisa y el enlace abre los ajustes de agentes', async () => {
   `);
   await selectLine(2);
   await clickAction('summarize');
-  await waitPhase('no-agent', 15_000);
+  await s.browser.$('[data-testid="note-ai-no-agent"]').waitForExist({ timeout: 15_000, timeoutMsg: 'no aparece el aviso sin agente' });
   await s.browser.$('[data-testid="note-ai-configure"]').click();
   await s.browser.$('.agent-form').waitForExist({ timeout: 5_000, timeoutMsg: 'no se abrieron los ajustes de agentes' });
   await withStore('delete st.refresh;');
 
-  // Registrar el agente falso para el resto de pruebas
   await s.browser.$('input[placeholder="Identificador (mi-agente)"]').setValue('nota-ia');
   await s.browser.$('input[placeholder="Nombre"]').setValue('Agente de notas');
   await s.browser.$('input[placeholder="Comando (ruta o nombre en el PATH)"]').setValue(process.execPath);
   await s.browser.$('input[placeholder="Argumentos separados por espacios"]').setValue(FAKE_AGENT);
   await s.browser.$('.agent-form button[type="submit"]').click();
-  await s.browser.waitUntil(
+  await waitFor(
     async () => (await s.browser.execute(() => [...document.querySelectorAll('.agent-row .row-label')].some((e) => e.textContent?.startsWith('Agente de notas')))) as boolean,
-    { timeout: 5_000, timeoutMsg: 'el agente no aparece en Ajustes' },
+    'el agente no aparece en Ajustes',
+    5_000,
   );
   await s.browser.keys('Escape');
+  // Esta máquina puede tener otro agente instalado de verdad: el falso queda como predeterminado
   await withStore("st.setDefaultAgent('nota-ia');");
-  expect((await lines()).slice(1)).toEqual(base);
+  expect(await body()).toEqual(base);
+  expect(await starState()).toBe('none');
 }, 60_000);
 
-it('Resumir muestra la vista previa sin tocar la nota; Reemplazar se deshace con Ctrl+Z', async () => {
+it('una acción enciende la estrellita; el chat muestra el resultado y la nota no cambia hasta Reemplazar', async () => {
   await selectLine(2);
   await clickAction('summarize');
-  await waitPhase('preview', 20_000);
-  expect(await s.browser.$('[data-testid="note-ai-diff"] .added').getText()).toContain('Resumen breve.');
-  // Hasta confirmar, ni el editor ni el archivo cambian
-  expect((await lines())[2]).toBe('Párrafo largo que hay que resumir.');
+  await waitFor(async () => (await starState()) === 'unseen', 'la estrellita no avisa del resultado');
+  expect(await body()).toEqual(base);
   expect(readFileSync(join(s.vault, 'nota.md'), 'utf8')).toBe(NOTE);
+  // Sesión sin herramientas y fuera de las conversaciones
+  expect(await withStore<string>('return st.noteChat.session.id')).toMatch(/-mcp0$/);
+  expect(await withStore<number>('return st.conversations.length')).toBe(0);
+
+  await s.browser.$('[data-testid="note-ai-star"] .star').click();
+  await s.browser.$('[data-testid="note-ai-window"]').waitForExist({ timeout: 5_000 });
+  expect(await starState()).toBe('none');
+  await waitFor(async () => (await chatTexts()).some((t) => t.includes('Resumen breve.')), 'el chat no muestra la respuesta');
+  await s.browser.$('[data-testid="note-ai-toggle-diff"]').click();
+  expect(await s.browser.$('[data-testid="note-ai-diff"] .added').getText()).toContain('Resumen breve.');
 
   await s.browser.$('[data-testid="note-ai-replace"]').click();
-  await s.browser.waitUntil(async () => (await lines())[2] === 'Resumen breve.', { timeout: 5_000, timeoutMsg: 'no se reemplazó' });
-  expect(await phase()).toBe('idle');
+  await waitFor(async () => (await lines())[2] === 'Resumen breve.', 'no se reemplazó', 5_000);
   await s.browser.keys(['Control', 'z']);
-  await s.browser.waitUntil(async () => (await lines())[2] === 'Párrafo largo que hay que resumir.', {
-    timeout: 5_000,
-    timeoutMsg: 'Ctrl+Z no deshizo el reemplazo',
-  });
+  await waitFor(async () => JSON.stringify(await body()) === JSON.stringify(base), 'Ctrl+Z no deshizo el reemplazo', 5_000);
 }, 60_000);
 
-it('Descartar e Insertar debajo', async () => {
+it('una sugerencia sigue en la misma sesión; una acción nueva abre otra limpia y conserva el historial', async () => {
+  const first = await withStore<string>('return st.noteChat.session.id');
+  await s.browser.$('[data-testid="note-ai-result"] button[data-suggestion="shorter"]').click();
+  await waitFor(async () => (await chatTexts()).includes('Corto.'), 'la sugerencia no siguió en la misma sesión');
+  expect(await withStore<string>('return st.noteChat.session.id')).toBe(first);
+
   await selectLine(2);
   await clickAction('fix');
-  await waitPhase('preview', 20_000);
-  await s.browser.$('[data-testid="note-ai-discard"]').click();
-  expect(await phase()).toBe('idle');
-  expect((await lines()).slice(1)).toEqual(base);
+  await waitFor(async () => (await chatTexts()).filter((t) => t === 'Resumen breve.').length === 2, 'la acción nueva no empezó de cero');
+  expect(await withStore<string>('return st.noteChat.session.id')).not.toBe(first);
+  const separators = () => withStore<number>("return st.noteChat.items.filter((i) => i.type === 'info' && i.text.startsWith('✨')).length");
+  expect(await separators()).toBe(2);
 
-  await selectLine(2);
-  await clickAction('simplify');
-  await waitPhase('preview', 20_000);
   await s.browser.$('[data-testid="note-ai-insert"]').click();
-  await s.browser.waitUntil(async () => (await lines())[4] === 'Resumen breve.', { timeout: 5_000, timeoutMsg: 'no se insertó debajo' });
-  expect((await lines())[2]).toBe('Párrafo largo que hay que resumir.');
+  await waitFor(async () => (await lines())[4] === 'Resumen breve.', 'no se insertó debajo', 5_000);
   await s.browser.keys(['Control', 'z']);
-  await s.browser.waitUntil(async () => JSON.stringify((await lines()).slice(1)) === JSON.stringify(base), { timeout: 5_000, timeoutMsg: 'Ctrl+Z no deshizo la inserción' });
+  await waitFor(async () => JSON.stringify(await body()) === JSON.stringify(base), 'Ctrl+Z no deshizo la inserción', 5_000);
+
+  await s.browser.$('[data-testid="note-ai-clear"]').click();
+  expect(await separators()).toBe(1);
+  expect(await chatTexts()).toEqual(['Resumen breve.']);
 }, 60_000);
 
-it('cancelar durante la carga deja la nota intacta', async () => {
+it('parar durante la carga deja la nota intacta', async () => {
   await selectLine(4);
   await clickAction('summarize');
-  await waitPhase('running', 10_000);
-  await s.browser.$('[data-testid="note-ai-cancel"]').click();
-  expect(await phase()).toBe('idle');
-  await s.browser.pause(500);
-  expect((await lines()).slice(1)).toEqual(base);
-  expect(await phase()).toBe('idle');
+  await waitFor(async () => (await withStore<string>('return st.noteChat.status')) === 'working', 'no se ve la carga', 10_000);
+  await s.browser.$('[data-testid="note-ai-window"] .acp-send').click();
+  await waitFor(async () => (await withStore<string>('return st.noteChat.status')) !== 'working', 'no se paró', 10_000);
+  expect(await body()).toEqual(base);
+  expect(await s.browser.$('[data-testid="note-ai-result"]').isExisting()).toBe(false);
 }, 60_000);
 
-it('el botón ✨ resume la nota entera y ninguna acción crea conversaciones', async () => {
-  await s.browser.$('[data-testid="note-ai-button"]').click();
-  await s.browser.$('.note-ai-menu [role="menu"] button[data-action="summarize_note"]').click();
-  await waitPhase('preview', 20_000);
-  await s.browser.$('[data-testid="note-ai-discard"]').click();
-  expect(await conversations()).toBe(0);
-  expect((await lines()).slice(1)).toEqual(base);
+it('minimizar deja la estrellita y la «x» cierra el chat', async () => {
+  await s.browser.$('[data-testid="note-ai-minimize"]').click();
+  await waitFor(async () => (await starState()) !== 'none', 'no queda la estrellita', 5_000);
+  await s.browser.$('[data-testid="note-ai-star"]').moveTo();
+  await s.browser.$('[data-testid="note-ai-star"] .close').click();
+  await waitFor(async () => (await starState()) === 'none', 'la estrellita no se fue', 5_000);
+  expect(await withStore<boolean>('return st.noteChat === null')).toBe(true);
+  expect(await body()).toEqual(base);
 }, 60_000);

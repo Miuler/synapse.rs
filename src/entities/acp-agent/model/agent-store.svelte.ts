@@ -96,6 +96,11 @@ export class Conversation {
   compacting = $state(false);
   /** Número corto (#1, #2…) para nombrarla desde otra conversación. */
   number = 0;
+  /**
+   * Chat de la IA de la nota: no se lista ni se guarda en el historial, no cuenta en la telemetría y,
+   * como una pregunta aparte, no concede permisos ni responde preguntas del agente.
+   */
+  internal = false;
   /** Mensajes de otras conversaciones que esperan a que termine su turno. */
   inbox = $state<InboxMessage[]>([]);
   /** Mensajes del usuario escritos mientras el agente trabajaba: se envían al terminar el turno, en orden. */
@@ -229,6 +234,7 @@ export class Conversation {
 
   /** Guarda la conversación en la bóveda (agrupa cambios seguidos). */
   persist(now = false): void {
+    if (this.internal) return;
     if (this.#parent) return this.#parent.persist(now);
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     this.#saveTimer = null;
@@ -679,7 +685,7 @@ export class Conversation {
       if (!this.#store.isVisible(this)) this.unseen = true;
       this.persist(true);
       const agent = this.agent;
-      if (agent && !this.isAside) {
+      if (agent && !this.isAside && !this.internal) {
         const toolCalls = this.items
           .slice(turnStart)
           .filter((i): i is Extract<ChatItem, { type: 'tool' }> => i.type === 'tool')
@@ -1177,6 +1183,8 @@ export class AgentStore {
   pinned = $state<string | null>(null);
   /** Último agente usado, para «＋ Nueva conversación». */
   lastAgentId = $state<string | null>(null);
+  /** Chat de la IA de la nota (fuera de `conversations`); lo gestiona la feature `note-ai`. */
+  noteChat = $state<Conversation | null>(null);
   /** Agente que atiende las conversaciones que llegan de otra bóveda (por bóveda; `null` = el último usado). */
   incomingAgentId = $state<string | null>(null);
   /** Agente por defecto de todas las bóvedas: el de una bóveda que nunca usó ninguno (p. ej. cuando
@@ -1214,6 +1222,7 @@ export class AgentStore {
   }
 
   #bySession(sessionId: string) {
+    if (this.noteChat?.session?.id === sessionId) return this.noteChat;
     for (const c of this.conversations) {
       if (c.session?.id === sessionId) return c;
       const aside = c.asides.find((a) => a.session?.id === sessionId);
@@ -1344,7 +1353,7 @@ export class AgentStore {
       onPermission: (e) => {
         const c = this.#bySession(e.sessionId);
         if (!c) return;
-        if (c.isAside) return c.rejectPermission(e);
+        if (c.isAside || c.internal) return c.rejectPermission(e);
         c.push({ type: 'permission', request: e, answered: null });
         const item = c.items.at(-1)!;
         if (!this.isVisible(c)) c.unseen = true;
@@ -1361,7 +1370,7 @@ export class AgentStore {
           (e.sessionId ? this.#bySession(e.sessionId) : undefined) ??
           this.conversations.find((x) => x.connection === 'busy');
         if (!c) return;
-        if (c.isAside) {
+        if (c.isAside || c.internal) {
           c.push({ type: 'info', text: t('acp.store.asideAskedInfo', { message: e.message }) });
           void agentApi.respondElicitation(c.session?.id ?? '', e.requestId, 'cancel', null).catch(() => {});
           return;

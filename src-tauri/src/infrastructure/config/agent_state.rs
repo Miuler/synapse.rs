@@ -22,9 +22,10 @@ use crate::application::use_case::save_agent_profile_use_case::SaveAgentProfileU
 use crate::application::use_case::save_agent_transcript_use_case::SaveAgentTranscriptUseCase;
 use crate::application::use_case::send_agent_prompt_use_case::SendAgentPromptUseCase;
 use crate::application::use_case::set_agent_process_limit_use_case::SetAgentProcessLimitUseCase;
-use crate::application::use_case::run_note_action_use_case::{
-    CancelNoteActionUseCase, NoteActionTemplates, RunNoteActionUseCase,
+use crate::application::use_case::build_note_ai_prompt_use_case::{
+    BuildNoteAiPromptUseCase, NoteActionTemplates,
 };
+use crate::application::use_case::start_note_ai_session_use_case::StartNoteAiSessionUseCase;
 use crate::application::use_case::start_agent_session_use_case::StartAgentSessionUseCase;
 use crate::application::use_case::stop_agent_session_use_case::StopAgentSessionUseCase;
 use crate::infrastructure::integration::service::acp::registry::RegistryClient;
@@ -52,9 +53,9 @@ pub struct AgentState {
         StartAgentSessionUseCase<AgentProfileRepositoryImpl, AgentInstallerImpl, AgentRunnerImpl>,
     pub send_agent_prompt: SendAgentPromptUseCase<AgentRunnerImpl>,
     pub cancel_agent_prompt: CancelAgentPromptUseCase<AgentRunnerImpl>,
-    pub run_note_action:
-        RunNoteActionUseCase<AgentProfileRepositoryImpl, AgentInstallerImpl, AgentRunnerImpl>,
-    pub cancel_note_action: CancelNoteActionUseCase<AgentRunnerImpl>,
+    pub start_note_ai_session:
+        StartNoteAiSessionUseCase<AgentProfileRepositoryImpl, AgentInstallerImpl, AgentRunnerImpl>,
+    pub build_note_ai_prompt: BuildNoteAiPromptUseCase,
     pub respond_permission: RespondPermissionUseCase<AgentRunnerImpl>,
     pub respond_elicitation: RespondElicitationUseCase<AgentRunnerImpl>,
     pub change_agent_mode: ChangeAgentModeUseCase<AgentRunnerImpl>,
@@ -91,7 +92,6 @@ impl AgentState {
         let note_templates = Arc::new(NoteActionTemplates::parse(include_str!(
             "../../../prompts/note-actions.md"
         )));
-        let note_runs = Arc::default();
         let telemetry = AgentTelemetryRepositoryImpl::default();
         Self {
             runner: runner.clone(),
@@ -103,14 +103,13 @@ impl AgentState {
             install_agent: InstallAgentUseCase::new(installer.clone()),
             save_agent_profile: SaveAgentProfileUseCase::new(profiles.clone()),
             delete_agent_profile: DeleteAgentProfileUseCase::new(profiles.clone()),
-            run_note_action: RunNoteActionUseCase::new(
+            start_note_ai_session: StartNoteAiSessionUseCase::new(
                 profiles.clone(),
                 installer.clone(),
                 runner.clone(),
-                note_templates,
-                Arc::clone(&note_runs),
+                Arc::clone(&note_templates),
             ),
-            cancel_note_action: CancelNoteActionUseCase::new(runner.clone(), note_runs),
+            build_note_ai_prompt: BuildNoteAiPromptUseCase::new(note_templates),
             start_agent_session: StartAgentSessionUseCase::new(profiles, installer, runner.clone()),
             send_agent_prompt: SendAgentPromptUseCase::new(runner.clone()),
             cancel_agent_prompt: CancelAgentPromptUseCase::new(runner.clone()),

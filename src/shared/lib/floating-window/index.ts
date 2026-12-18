@@ -1,4 +1,5 @@
-// Lugar y tamaño de la ventana de las preguntas aparte, recordados entre arranques.
+// Lugar y tamaño de las ventanas flotantes del agente (preguntas aparte, IA de la nota), recordados
+// entre arranques bajo su clave.
 
 export interface WindowBox {
   x: number;
@@ -7,7 +8,6 @@ export interface WindowBox {
   h: number;
 }
 
-const KEY = 'synapse.agent.aside.window';
 const SIZE = { w: 420, h: 460 };
 /** Lo mínimo que queda a la vista al arrastrarla hacia un borde. */
 const VISIBLE = { w: 120, h: 40 };
@@ -30,18 +30,18 @@ export function placeWindow(
   return { x: clamp(x, viewport.w - VISIBLE.w), y: clamp(y, viewport.h - VISIBLE.h), w, h };
 }
 
-export function loadWindow(): WindowBox | null {
+export function loadWindow(key: string): WindowBox | null {
   try {
-    const box = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const box = JSON.parse(localStorage.getItem(key) ?? 'null');
     return box && [box.x, box.y, box.w, box.h].every(Number.isFinite) ? box : null;
   } catch {
     return null;
   }
 }
 
-export function saveWindow(box: WindowBox) {
+export function saveWindow(key: string, box: WindowBox) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(box));
+    localStorage.setItem(key, JSON.stringify(box));
   } catch {
     /* sin almacenamiento: se recoloca la próxima vez */
   }

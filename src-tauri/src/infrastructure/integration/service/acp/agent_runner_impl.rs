@@ -64,9 +64,6 @@ pub struct AgentRunnerImpl {
     limits: Arc<std::sync::Mutex<HashMap<String, usize>>>,
     /// Catálogo de bóvedas para resolver referencias `@Bóveda:/ruta` en `[Synapse Context]`.
     vault_catalog: Option<Arc<dyn VaultCatalog>>,
-    /// Sesiones internas con un turno en curso y el texto que lleva respondido. Sus eventos no
-    /// salen hacia la interfaz.
-    internal: Arc<std::sync::Mutex<HashMap<String, String>>>,
 }
 
 /// Clave del proceso: el mismo agente, en la misma bóveda y lanzado igual.
@@ -80,18 +77,14 @@ fn process_key(agent_id: &str, cwd: &str, launch: &AgentLaunch) -> String {
 
 impl AgentRunnerImpl {
     pub fn new(sink: AgentEventSink) -> Self {
-        let internal: Arc<std::sync::Mutex<HashMap<String, String>>> = Arc::default();
-        let sessions: Arc<Mutex<HashMap<String, RunningSession>>> = Arc::default();
-        let sink = internal_sink(sink, internal.clone(), sessions.clone());
         Self {
             sink,
             processes: Arc::default(),
-            sessions,
+            sessions: Arc::default(),
             generation: Arc::default(),
             idle_shutdown: IDLE_SHUTDOWN,
             limits: Arc::default(),
             vault_catalog: None,
-            internal,
         }
     }
 
@@ -469,23 +462,6 @@ impl AgentRunner for AgentRunnerImpl {
             .to_string())
     }
 
-    async fn prompt_text(&self, session_id: &str, blocks: Vec<PromptBlock>) -> Result<String, String> {
-        if let Ok(mut map) = self.internal.lock() {
-            map.insert(session_id.to_string(), String::new());
-        }
-        let stop = self.prompt(session_id, blocks).await;
-        let text = self
-            .internal
-            .lock()
-            .ok()
-            .and_then(|mut map| map.remove(session_id))
-            .unwrap_or_default();
-        match stop?.as_str() {
-            "cancelled" => Err("cancelled".into()),
-            _ => Ok(text.trim().to_string()),
-        }
-    }
-
     async fn cancel(&self, session_id: &str) -> Result<(), String> {
         self.conn(session_id)
             .await?
@@ -646,67 +622,6 @@ impl AgentRunner for AgentRunnerImpl {
         }
         Ok(())
     }
-}
-
-/// Envuelve el destino de eventos: los de una sesión interna no salen; se junta el texto de la
-/// respuesta (desde la última herramienta, sin la narración previa) y se rechazan sus permisos y
-/// preguntas, que nadie podría contestar.
-fn internal_sink(
-    outer: AgentEventSink,
-    internal: Arc<std::sync::Mutex<HashMap<String, String>>>,
-    sessions: Arc<Mutex<HashMap<String, RunningSession>>>,
-) -> AgentEventSink {
-    Arc::new(move |name: &str, payload: Value| {
-        let sid = payload.get("sessionId").and_then(Value::as_str).unwrap_or_default();
-        let Ok(mut map) = internal.lock() else {
-            return outer(name, payload);
-        };
-        let Some(buf) = map.get_mut(sid) else {
-            drop(map);
-            return outer(name, payload);
-        };
-        match name {
-            "acp://stream" if payload.get("kind").and_then(Value::as_str) == Some("message") => {
-                buf.push_str(payload.get("text").and_then(Value::as_str).unwrap_or_default());
-            }
-            "acp://tool-call" => buf.clear(),
-            "acp://permission-request" | "acp://elicitation-request" => {
-                let permission = name == "acp://permission-request";
-                let (sid, sessions) = (sid.to_string(), sessions.clone());
-                let request = payload
-                    .get("requestId")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string();
-                // Rechazar la herramienta (no `cancelled`, que en ACP corta el turno entero)
-                let reject = payload
-                    .get("options")
-                    .and_then(Value::as_array)
-                    .and_then(|opts| {
-                        ["reject_once", "reject_always"].iter().find_map(|kind| {
-                            opts.iter()
-                                .find(|o| o.get("kind").and_then(Value::as_str) == Some(kind))
-                                .and_then(|o| o.get("id").cloned())
-                        })
-                    });
-                let outcome = match reject {
-                    Some(id) => json!({"outcome": "selected", "optionId": id}),
-                    None => json!({"outcome": "cancelled"}),
-                };
-                tokio::spawn(async move {
-                    let conn = sessions.lock().await.get(&sid).map(|r| r.conn.clone());
-                    if let Some(conn) = conn {
-                        let _ = if permission {
-                            conn.answer_permission(&request, outcome).await
-                        } else {
-                            conn.answer_elicitation(&request, json!({"action": "cancel"})).await
-                        };
-                    }
-                });
-            }
-            _ => {}
-        }
-    })
 }
 
 /// Páginas de `session/list` que se recorren buscando una sesión.
@@ -1188,71 +1103,6 @@ mod tests {
             .unwrap();
         assert_eq!(perm.1["title"], "Editar nota.md");
         assert_eq!(perm.1["options"][0]["id"], "allow");
-    }
-
-    /// Agente falso para una sesión interna: escribe, pide permiso y, si se lo niegan, termina.
-    async fn fake_internal_agent(io: tokio::io::DuplexStream) {
-        let (r, mut w) = tokio::io::split(io);
-        let mut lines = BufReader::new(r).lines();
-        let mut prompt_id = None;
-        let chunk = |text: &str| {
-            json!({"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses-1",
-                "update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":text}}}})
-        };
-        while let Ok(Some(line)) = lines.next_line().await {
-            let msg: Value = serde_json::from_str(&line).unwrap();
-            let reply = match msg.get("method").and_then(Value::as_str) {
-                Some("initialize") => {
-                    vec![json!({"jsonrpc":"2.0","id":msg["id"],"result":{"protocolVersion":1}})]
-                }
-                Some("session/new") => {
-                    vec![json!({"jsonrpc":"2.0","id":msg["id"],"result":{"sessionId":"ses-1"}})]
-                }
-                Some("session/prompt") => {
-                    prompt_id = Some(msg["id"].clone());
-                    vec![
-                        chunk("Hola"),
-                        json!({"jsonrpc":"2.0","id":"perm-7","method":"session/request_permission","params":{
-                            "sessionId":"ses-1","toolCall":{"toolCallId":"t1","title":"Editar nota.md"},
-                            "options":[{"optionId":"allow","name":"Permitir","kind":"allow_once"},
-                                {"optionId":"deny","name":"Rechazar","kind":"reject_once"}]}}),
-                    ]
-                }
-                None if msg["id"] == "perm-7" => {
-                    assert_eq!(msg["result"]["outcome"]["outcome"], "selected");
-                    assert_eq!(msg["result"]["outcome"]["optionId"], "deny");
-                    vec![
-                        chunk(" mundo\n"),
-                        json!({"jsonrpc":"2.0","id":prompt_id.clone().unwrap(),"result":{"stopReason":"end_turn"}}),
-                    ]
-                }
-                _ => vec![],
-            };
-            for m in reply {
-                w.write_all(format!("{m}\n").as_bytes()).await.unwrap();
-            }
-        }
-    }
-
-    #[tokio::test]
-    async fn una_sesion_interna_devuelve_el_texto_sin_emitir_eventos_y_niega_permisos() {
-        let events: Arc<StdMutex<Vec<(String, Value)>>> = Arc::default();
-        let recorded = events.clone();
-        let runner = AgentRunnerImpl::new(Arc::new(move |name, payload| {
-            recorded.lock().unwrap().push((name.to_string(), payload));
-        }));
-        let (client, agent) = duplex(64 * 1024);
-        tokio::spawn(fake_internal_agent(agent));
-        let (r, w) = tokio::io::split(client);
-        runner.open_with(r, w, "/boveda").await.unwrap();
-
-        let text = runner
-            .prompt_text("ses-1", vec![PromptBlock::Text { text: "resume".into() }])
-            .await
-            .unwrap();
-        assert_eq!(text, "Hola mundo");
-        assert!(events.lock().unwrap().is_empty());
-        assert!(runner.internal.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

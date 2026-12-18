@@ -9,15 +9,17 @@
   interface Props {
     getView: () => EditorView | null | undefined;
     cwd: string;
+    /** Nombre de la nota, para el separador del chat. */
+    note?: string;
   }
-  let { getView, cwd }: Props = $props();
+  let { getView, cwd, note = '' }: Props = $props();
 
   let pos = $state<{ top: number; left: number } | null>(null);
 
   function update() {
     const view = getView();
     const sel = view?.state.selection.main;
-    if (!view || !sel || sel.empty || !view.contentDOM.contains(document.activeElement) || view.state.readOnly || noteAi.phase !== 'idle') {
+    if (!view || !sel || sel.empty || !view.contentDOM.contains(document.activeElement) || view.state.readOnly || noteAi.working) {
       pos = null;
       return;
     }
@@ -28,11 +30,11 @@
   function run(action: NoteAiAction) {
     const view = getView();
     pos = null;
-    if (view) void noteAi.run(view, action, cwd);
+    if (view) void noteAi.run(view, action, cwd, false, note);
   }
 
   $effect(() => {
-    void noteAi.phase;
+    void noteAi.working;
     update();
   });
 

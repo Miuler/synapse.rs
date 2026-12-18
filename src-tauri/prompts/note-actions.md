@@ -1,5 +1,5 @@
 <!--
-Plantillas de las acciones de IA de la nota (RunNoteActionUseCase). Se compilan dentro de la app:
+Plantillas de las acciones de IA de la nota (chat de IA de la nota). Se compilan dentro de la app:
 tras editarlas hay que volver a compilar.
 
 - Cada sección `## <id>` es una acción; `instructions` son las indicaciones de la sesión interna.
