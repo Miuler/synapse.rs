@@ -1,5 +1,6 @@
 import MarkdownViewer from './ui/MarkdownViewer.svelte';
 import NoteProperties from './ui/NoteProperties.svelte';
+import TableInsertButton from './ui/TableInsertButton.svelte';
 export * from './lib/include-resolver';
 export * from './lib/frontmatter-extractor';
 export * from './lib/mermaid-extension';
@@ -12,5 +13,5 @@ export * from './lib/link-resolver';
 export * from './lib/heading-anchor';
 export * from './lib/wikilink-extension';
 export * from './lib/image-paste';
-export { MarkdownViewer, NoteProperties };
+export { MarkdownViewer, NoteProperties, TableInsertButton };
 export { default as HeadingOutline } from './ui/HeadingOutline.svelte';

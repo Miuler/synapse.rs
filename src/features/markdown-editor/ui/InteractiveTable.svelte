@@ -728,7 +728,8 @@
 
   .interactive-table {
     width: 100%;
-    table-layout: fixed;
+    /* Auto: las columnas se reparten según el contenido, como en el render. */
+    table-layout: auto;
     border-collapse: collapse;
     font-family: var(--main-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
     font-size: 13.5px;

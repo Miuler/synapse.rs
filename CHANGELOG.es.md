@@ -9,6 +9,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- Notas Markdown: al seleccionar texto, la barra flotante muestra botones de formato (negrita, cursiva, tachado, títulos 1–3, cita, código, resaltado, enlace) que ponen o quitan la sintaxis Markdown por ti; también aparecen sin agente de IA configurado. Un botón nuevo «Agregar tabla» en la cabecera de la nota abre una cuadrícula de filas × columnas (también con flechas y Enter) e inserta la tabla en el cursor.
+
 ## [1.0.0-beta.16] - 2026-12-18
 
 ### Añadido

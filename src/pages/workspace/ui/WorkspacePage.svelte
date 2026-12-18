@@ -23,7 +23,7 @@
   import {agentStore} from "@entities/acp-agent";
   import {WelcomeScreen} from "@widgets/welcome-screen";
   import {VaultExplorer, listenDiagramRenderRequests} from "@features/vault-explorer";
-  import {MarkdownViewer, HeadingOutline, splitNavigationTarget, extractHeadingTree, headingPathAt, type HeadingTarget} from "@features/markdown-editor";
+  import {MarkdownViewer, TableInsertButton, HeadingOutline, splitNavigationTarget, extractHeadingTree, headingPathAt, type HeadingTarget} from "@features/markdown-editor";
   import {MermanViewer} from "@features/merman-editor";
   import {MermaidViewer} from "@features/mermaid-editor";
   import {D2Viewer} from "@features/d2-editor";
@@ -5522,6 +5522,9 @@
                         onRun={(action) => runNoteAiAction(tabPath, action)}
                       />
                     {/if}
+                    {#if isMarkdownFile(tabPath) && paneEditing}
+                      <TableInsertButton getView={() => markdownViewers[tabPath]?.getView()} />
+                    {/if}
                     {#if isMarkdownFile(tabPath)}
                       <button
                         type="button"
@@ -5571,8 +5574,8 @@
                       {lockedFiles}
                       isMarkdown={true}
                     />
-                    {#if paneEditing && !isStandaloneMode && appSettings.lastOpenedFolder}
-                      <NoteAiSelectionToolbar getView={() => markdownViewers[tabPath]?.getView()} cwd={appSettings.lastOpenedFolder} note={tabPath.split('/').pop() ?? tabPath} />
+                    {#if paneEditing}
+                      <NoteAiSelectionToolbar getView={() => markdownViewers[tabPath]?.getView()} aiEnabled={!isStandaloneMode && !!appSettings.lastOpenedFolder} cwd={appSettings.lastOpenedFolder} note={tabPath.split('/').pop() ?? tabPath} />
                     {/if}
                   </div>
                 {:else if tabFile.startsWith(AGENT_IMAGE_TAB_PREFIX)}

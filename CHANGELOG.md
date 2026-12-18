@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Añadido
+
+- Markdown notes: selecting text now shows formatting buttons in the floating bar (bold, italic, strikethrough, headings 1–3, quote, code, highlight, link) that add or remove the Markdown syntax for you; they also appear when no AI agent is configured. A new «Add table» button in the note header opens a rows × columns grid (arrow keys and Enter work too) and inserts the table at the cursor.
+
 ## [1.0.0-beta.16] - 2026-12-18
 
 ### Added
