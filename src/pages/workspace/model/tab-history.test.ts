@@ -1,9 +1,16 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { TabHistoryState } from './tab-history.svelte';
 
 // El historial ignora navegaciones a menos de 150 ms de la anterior: el reloj avanza en cada lectura
+// Se restaura al terminar: `bun test` comparte proceso entre archivos y otros tests miden tiempos reales
+const realNow = performance.now;
 let clock = 0;
-performance.now = () => (clock += 1000);
+beforeAll(() => {
+  performance.now = () => (clock += 1000);
+});
+afterAll(() => {
+  performance.now = realNow;
+});
 
 describe('TabHistoryState con posición', () => {
   test('un salto grande se puede deshacer y rehacer a su línea', () => {
@@ -40,5 +47,13 @@ describe('TabHistoryState con posición', () => {
     h.recordVisit('a.md');
     h.recordJump('a.md', 1, 12, 5);
     expect(h.canGoBack).toBe(true);
+  });
+
+  test('un salto en un archivo que aún no está en el historial también se puede deshacer', () => {
+    const h = new TabHistoryState();
+    h.recordJump('a.md', 3, 40, 1);
+    let got: [string, number | undefined] | null = null;
+    h.navigateBack((p, l) => (got = [p, l]), 40);
+    expect(got).toEqual(['a.md', 3]);
   });
 });
