@@ -36,7 +36,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Corregido
 
 - Gantt: las hijas de una tarea del proveedor cuelgan ahora, sangradas, de su padre, con barra resumen y flecha para plegar. Su padre se guarda como referencia (`AB#12`) y nunca se emparejaba con el id de la tarea.
-- Gantt: al abrirse, el calendario empieza en hoy y no en la tarea más antigua.
+- Gantt: al abrirse, el calendario empieza en hoy y no en la tarea más antigua, también al volver desde otra vista (la segunda vez que se abría fallaba por una variable sin declarar y su preparación no llegaba a ejecutarse).
 - Tableros: el panel de ajustes del proveedor se abre a la derecha, bajo el botón que lo abre.
 - Gantt: el doble clic en una barra abre el mismo detalle de la tarea que el Kanban, y Enter también.
 - Gantt: las barras llegan hasta la fecha de vencimiento; al arrastrar una se mueven inicio y vencimiento juntos, se guarda una vez al soltar y el eje de fechas ya no se desplaza.

@@ -72,6 +72,7 @@
   let showCritical = $state(false);
   const today = new Date().toLocaleDateString('sv-SE');
   let view = $state<HTMLDivElement>();
+  let root = $state<HTMLDivElement>();
   let body = $state<HTMLDivElement>();
 
   let cal: GanttCalendar = $derived({ hideWeekends, holidays: appSettings.ganttHolidays });
@@ -117,11 +118,14 @@
   let earliest = $derived(
     [...spans.values(), ...baselineStarts].reduce((min: string, span) => (span.start < min ? span.start : min), today),
   );
+  /** Ancho visible del calendario. */
+  let viewWidth = $state(0);
   let minDate = $derived(drag?.from ?? earliest);
   let totalDays = $derived(
     [...spans.values(), ...baselineStarts].reduce(
       (max, span) => Math.max(max, diffDays(minDate, span.finish) + 4),
-      Math.max(14, diffDays(minDate, today) + 7),
+      // Hoy tiene que poder quedar a la izquierda de la pantalla: sin días de sobra a su derecha no hay por dónde desplazar
+      Math.max(14, diffDays(minDate, today) + 7, diffDays(minDate, today) + Math.ceil(viewWidth / dayWidth)),
     ),
   );
 
@@ -173,16 +177,51 @@
   /** Lo que se puede tocar con el ratón: un resumen se deduce de sus hijas. */
   const movable = (task: BoardTask) => !readOnly && !parents.has(task.id);
 
-  function showToday(behavior: ScrollBehavior = 'smooth') {
-    view?.scrollTo({ left: Math.max(0, (colAt(today) - 3) * dayWidth), behavior });
+  const todayLeft = () => Math.max(0, (colAt(today) - 3) * dayWidth);
+  function showToday() {
+    view?.scrollTo({ left: todayLeft(), behavior: 'smooth' });
+  }
+  /** Sin animación y sin `behavior`: WebKitGTK no acepta el valor `instant` y lanza un error. */
+  function jumpToToday() {
+    if (view) view.scrollLeft = todayLeft();
   }
 
-  // Al abrir, el calendario empieza en hoy y no en la tarea más antigua
+  $effect(() => {
+    const el = view;
+    if (!el) return;
+    const measure = () => (viewWidth = el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+
+  // Al abrir, el calendario empieza en hoy y no en la tarea más antigua. El panel puede no tener aún su tamaño
+  // (al volver de otra vista), y entonces el desplazamiento se queda en 0: se repite mientras el área cambia de
+  // tamaño, hasta que el usuario la toca o pasa un momento.
   let opened = false;
   $effect(() => {
-    if (!view || opened) return;
+    const el = view;
+    if (!el || opened) return;
     opened = true;
-    requestAnimationFrame(() => showToday('instant'));
+    let settled = false;
+    const stop = () => {
+      settled = true;
+      observer.disconnect();
+      for (const type of ['wheel', 'pointerdown', 'keydown'] as const) el.removeEventListener(type, stop);
+    };
+    const observer = new ResizeObserver(() => !settled && jumpToToday());
+    observer.observe(el);
+    for (const type of ['wheel', 'pointerdown', 'keydown'] as const) el.addEventListener(type, stop, { passive: true });
+    requestAnimationFrame(() => !settled && jumpToToday());
+    // El ancho del eje crece cuando se mide el panel: se repite un par de veces más
+    const retries = [60, 200, 500].map((ms) => setTimeout(() => !settled && jumpToToday(), ms));
+    const timer = setTimeout(stop, 1500);
+    return () => {
+      retries.forEach(clearTimeout);
+      clearTimeout(timer);
+      stop();
+    };
   });
 
   function toggleCollapsed(key: string) {

@@ -56,6 +56,8 @@ it('el borde derecho cambia el vencimiento, se amplía el periodo y el doble cli
   await s.browser.$('.gantt-tools [data-zoom="month"]').click();
   expect(await s.browser.execute(() => (document.querySelector('.gantt-bar') as HTMLElement).offsetWidth)).toBe(7 * 7);
   if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/gantt-meses.png`);
+  // El Gantt abre en hoy y la barra es de marzo: se trae a la vista
+  await s.browser.$('.gantt-bar').scrollIntoView({ block: 'center', inline: 'center' });
   await s.browser.$('.gantt-bar').doubleClick();
   await s.browser.$('.task-dialog').waitForExist({ timeout: 10_000 });
 }, 60_000);

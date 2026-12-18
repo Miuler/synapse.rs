@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Gantt: children of a provider task now hang indented under their parent, with a summary bar and a fold arrow. Their parent is stored as a reference (`AB#12`) and was never matched to the task id.
-- Gantt: on opening, the calendar starts at today instead of at the oldest task.
+- Gantt: on opening, the calendar starts at today instead of at the oldest task, also when coming back from another view (the second time the Gantt opened it failed on an undeclared variable and its setup never ran).
 - Boards: the provider settings panel opens on the right, under the button that opens it.
 - Gantt: double-clicking a bar opens the same task detail as the Kanban, and Enter does too.
 - Gantt: bars reach the due date; dragging one moves start and due date together, saves once on release and no longer shifts the time axis.
