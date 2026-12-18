@@ -110,7 +110,7 @@ it('el detalle muestra descripción e histórico, y un comentario va al archivo 
   expect(await s.browser.$('.task-dialog .history').getText()).toContain('Estado: New → To Do');
   expect(await s.browser.$('.task-dialog .detail-assignee input').getValue()).toBe('Ana');
   await s.browser.$('.task-dialog .activity-tab:nth-child(1)').click();
-  await s.browser.$('.task-dialog .comment-form input').click();
+  await s.browser.$('.task-dialog .comment-form .cm-content').click();
   await s.browser.keys('hola');
   await s.browser.keys(['Enter']);
   await until(() => / comment\n  hola\n/.test(read('Equipo.board/ado-1.md')), 'no se guardó el comentario');

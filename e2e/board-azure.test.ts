@@ -329,8 +329,8 @@ it('tras convertir un tablero, «Enviar» manda cada comentario pendiente una so
   await until(() => existsSync(join(s.vault, 'convertido.board/ado-7.md')), 'no se convirtió');
   await s.browser.$(`${pane} .card[data-task="ado-7"] .card-title`).waitForExist({ timeout: 15_000 });
   await s.browser.$(`${pane} .card[data-task="ado-7"] .card-title`).doubleClick();
-  await s.browser.$('.task-dialog .comment-form input').waitForExist({ timeout: 10_000 });
-  await s.browser.$('.task-dialog .comment-form input').click();
+  await s.browser.$('.task-dialog .comment-form .cm-content').waitForExist({ timeout: 10_000 });
+  await s.browser.$('.task-dialog .comment-form .cm-content').click();
   await s.browser.keys('nuevo');
   await s.browser.keys(['Enter']);
   await until(() => task().includes('\n  nuevo\n'), 'no se guardó el comentario');

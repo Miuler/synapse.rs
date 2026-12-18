@@ -187,6 +187,8 @@
   /** El editor de la descripción o del comentario que se está editando, para su barra de formato y su menú «Insertar». */
   let cmEditor: CodeEditor | undefined = $state();
   let insertAt = $state<{ x: number; y: number } | null>(null);
+  let commentEditor: CodeEditor | undefined = $state();
+  let commentInsertAt = $state<{ x: number; y: number } | null>(null);
   let tagDraft = $state('');
   let allTags = $derived(
     [...new Set(tasks.flatMap((other) => other.tags ?? []).map((tag) => tag.trim()).filter(Boolean))].sort((a, b) =>
@@ -310,6 +312,15 @@
   function textField(input: HTMLInputElement, key: 'type' | 'assignee') {
     const value = input.value.trim();
     if (value !== (task[key] ?? '')) onUpdate({ [key]: value || undefined });
+  }
+
+  /** Enter envía el comentario; Mayús+Enter baja de línea. Con sugerencias abiertas, Enter las acepta. */
+  function commentKeys(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    if (document.querySelector('.cm-tooltip-autocomplete')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    submit(e);
   }
 
   function submit(e: Event) {
@@ -608,17 +619,39 @@
       {#if activityTab === 'comments'}
       {#if !readOnly}
       <form class="comment-form" onsubmit={submit}>
-        <!-- Con algo escrito, Escape no cierra el diálogo: se perdería -->
-        <input
-          type="text"
-          placeholder={t('board.detail.commentPlaceholder')}
-          bind:value={draft}
+        <!-- Enter envía y Mayús+Enter baja de línea; con algo escrito, Escape no cierra el diálogo: se perdería -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="comment-input"
+          role="presentation"
+          onkeydowncapture={commentKeys}
           onkeydown={(e) => e.key === 'Escape' && draft && e.stopPropagation()}
-        />
+          oncontextmenu={(e) => {
+            const view = commentEditor?.getView();
+            if (view && placeCursorOnBlankLine(view, e)) commentInsertAt = { x: e.clientX, y: e.clientY };
+          }}
+        >
+          {#if !draft}<span class="comment-placeholder">{t('board.detail.commentPlaceholder')}</span>{/if}
+          <CodeEditor
+            bind:this={commentEditor}
+            content={draft}
+            mode="markdown"
+            livePreview={true}
+            showGutter={false}
+            softWrap={true}
+            isActive={false}
+            onChange={(value) => (draft = value)}
+            onRun={() => submit(new Event('submit'))}
+          />
+        </div>
         <button type="submit" aria-label={t('board.detail.send')}>
           <Send size={14} />
         </button>
       </form>
+      <FormatToolbar getView={() => commentEditor?.getView()} />
+      {#if commentInsertAt && commentEditor?.getView()}
+        <InsertMenu view={commentEditor.getView()!} x={commentInsertAt.x} y={commentInsertAt.y} onClose={() => (commentInsertAt = null)} />
+      {/if}
       {/if}
       <div class="comments-list">
         {#if comments.length === 0}
@@ -1047,7 +1080,7 @@
     flex-shrink: 0;
   }
 
-  input:not(.comment-form input),
+  input,
   .detail-due :global(.date-field input),
   .detail-start :global(.date-field input),
   select,
@@ -1604,19 +1637,34 @@
     gap: 6px;
   }
 
-  .comment-form input {
+  .comment-input {
+    position: relative;
     flex: 1;
+    min-width: 0;
+    min-height: 34px;
+    max-height: 30vh;
+    overflow: auto;
     background: var(--bg-primary);
     border: 1px solid var(--border-primary);
     border-radius: 6px;
-    padding: 8px 10px;
-    color: var(--text-primary);
     font-size: 12px;
-    outline: none;
   }
 
-  .comment-form input:focus {
+  .comment-input:focus-within {
     border-color: var(--accent);
+  }
+
+  .comment-input :global(.cm-editor) {
+    height: auto;
+    background: transparent;
+  }
+
+  .comment-placeholder {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    pointer-events: none;
+    color: var(--text-secondary);
   }
 
   .comment-form button {

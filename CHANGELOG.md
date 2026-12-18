@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards: the new-comment field in a task's detail is now a multi-line Markdown editor with the same helpers; Enter sends the comment and Shift+Enter starts a new line.
 - Boards: editing a task's description, a comment or a history entry now has the same Markdown helpers as notes: the floating formatting bar on the selection and the «Insert» menu on a right click over a blank line (table, quote, code block, task list, divider).
 - Markdown notes: the «Insert» menu can also add tasks from a board. «Issue link…» picks the board and then the task (search by number or title, arrows and Enter) and writes `[[Board.board/id]]`; «Issues from a board…» shows a form with the view, state, type and assignee filters (with the board's own values), grouping, sort and limit, and writes the finished `board` block.
 - Markdown notes: right-clicking a blank line opens an «Insert» menu (table with a rows × columns grid, note link, quote, code block, task list, divider); on text the usual menu stays. «Note link» opens the link suggestions (notes and tasks) navigable with arrows and Enter.

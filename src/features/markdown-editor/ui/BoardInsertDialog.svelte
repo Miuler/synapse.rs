@@ -113,6 +113,7 @@
   <div
     class="board-insert"
     role="dialog"
+    tabindex="-1"
     aria-label={mode === 'task' ? t('markdownFormat.issueTitle') : t('markdownFormat.issuesTitle')}
     data-testid="board-insert-dialog"
     onclick={(e) => e.stopPropagation()}

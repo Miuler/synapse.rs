@@ -1531,6 +1531,7 @@
   {/if}
   <div
     class="editor-container"
+    role="presentation"
     class:hidden={!isMarkdown || viewMode === 'reading'}
     bind:this={containerRef}
     oncontextmenu={handleEditorContextMenu}

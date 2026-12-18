@@ -170,7 +170,7 @@ it('el doble clic abre el diálogo de la tarea sin moverla, y Escape lo cierra',
   expect(await columns()).toEqual(before);
 
   // Con un comentario a medio escribir, Escape no cierra; al enviarlo se guarda
-  const input = s.browser.$('.task-dialog .comment-form input');
+  const input = s.browser.$('.task-dialog .comment-form .cm-content');
   await input.click();
   await s.browser.keys('Hola');
   await s.browser.keys(['Escape']);
