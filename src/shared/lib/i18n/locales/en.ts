@@ -306,6 +306,7 @@ export const en = {
     search: 'Search tasks…',
     chooseColumns: 'Columns',
     reference: 'Reference',
+    archive: { old: '{count} older than {days} d', setting: 'Collapse done tasks older than (days)', short: 'Done older than', hint: '0 never collapses them.' },
     urgency: { settings: 'Urgency colors', legend: 'Started tasks get redder the longer they go without progress: no state change and no comment from their assignee.', from: 'Starts after (days)', to: 'Full red after (days)', purple: 'Overdue, or without a start or due date.', noStart: 'No start', stuck: 'No progress {days} d', overdue: 'Overdue {days} d', soon: 'Due in {days} d', today: 'Due today', none: 'No end' },
     newMenu: 'New board (.board.md)',
     newKind: 'Task board (Kanban, Gantt)',
@@ -346,8 +347,9 @@ export const en = {
       deleteDescription: 'The {count} selected tasks will be removed from the board. This cannot be undone.',
     },
     lanes: {
-      by: 'Lanes by',
+      by: 'Group by',
     },
+    copy: { card: 'Copy card', column: 'Copy column', done: 'Copied' },
     columns: {
       task: 'Task',
       status: 'Status',

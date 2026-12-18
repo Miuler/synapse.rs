@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ResizeHandle } from '@shared/ui/resize-handle';
   import { tick } from 'svelte';
-  import { Calendar, MessageSquare, Plus } from 'lucide-svelte';
+  import { Calendar, Copy, MessageSquare, Plus } from 'lucide-svelte';
+  import { tasksText } from '../model/copy';
   import { t } from '@shared/lib/i18n';
   import Avatar from './Avatar.svelte';
   import type { IssueSource } from '../model/issue-sync';
@@ -9,12 +10,17 @@
   import { DEFAULT_AGING, urgencyOf, urgencyTags, urgencyTitle, type Aging } from '../model/urgency';
   import { clampColumnWidth, COLUMN_WIDTH, type BoardColumn, type BoardTask } from '../model/board.svelte';
   import { groupTasks, type GroupBy } from '../model/grouping';
+  type LaneBy = Exclude<GroupBy, 'status'>;
+  import { DEFAULT_ARCHIVE_DAYS, isOldDone } from '../model/archive';
 
   interface Props {
     /** El tablero guarda fechas de vencimiento. */
     withDue?: boolean;
     /** Los días desde los que se tiñe una tarea. */
     aging?: Aging;
+    /** Días desde los que una tarea hecha va a la sección colapsada; 0, nunca. */
+    archiveDays?: number;
+    lanesBy?: LaneBy;
     /** De dónde salen las tareas: con él se piden los avatares. */
     source?: IssueSource;
     tasks: BoardTask[];
@@ -36,7 +42,7 @@
   }
 
   let {
-    tasks, columns, withDue = false, aging = DEFAULT_AGING, source, readOnly = false, outside, fields, widths, onResizeColumn, onMoveTask, onOpenTask, onAddTask, onSelectComments,
+    tasks, columns, withDue = false, aging = DEFAULT_AGING, archiveDays = DEFAULT_ARCHIVE_DAYS, lanesBy = 'none', source, readOnly = false, outside, fields, widths, onResizeColumn, onMoveTask, onOpenTask, onAddTask, onSelectComments,
   }: Props = $props();
 
   // Arrastre con eventos de puntero: el de HTML5 no llega a soltar en el webview (Tauri atiende el
@@ -199,11 +205,25 @@
     if (!(e.target as HTMLElement).closest('button, a')) onOpenTask(id);
   }
 
+  /** Columnas con la sección de antiguas desplegada. */
+  let openOld = $state<Set<string>>(new Set());
+  function toggleOld(id: string) {
+    const next = new Set(openOld);
+    if (!next.delete(id)) next.add(id);
+    openOld = next;
+  }
+
+  let copied = $state<string | null>(null);
+  async function copyText(key: string, list: BoardTask[]) {
+    if (!list.length) return;
+    await navigator.clipboard?.writeText(tasksText(list)).catch(() => {});
+    copied = key;
+    setTimeout(() => copied === key && (copied = null), 1200);
+  }
+
   const leaf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
   // Calles: una fila de columnas por valor del campo. La tarjeta solo cae en columnas de su calle
-  type LaneBy = Exclude<GroupBy, 'status'>;
-  let lanesBy = $state<LaneBy>('none');
   let lanes = $derived(
     groupTasks(tasks, lanesBy, {
       unassigned: t('board.group.unassigned'),
@@ -217,6 +237,132 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (drag = resize = null)} />
 
+{#snippet card(task: BoardTask)}
+    {@const showIteration = fields.includes('iteration') && task.iteration}
+    {@const showArea = fields.includes('area') && task.area}
+    {@const showParent = fields.includes('parent') && task.parent}
+    {@const showDue = fields.includes('dueDate') && task.dueDate}
+    {@const inState = task.status !== 'done' ? daysInState(task.stateChangedAt) : undefined}
+    {@const urgency = urgencyOf(task, withDue, aging)}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="card"
+      class:aging={urgency?.age}
+      class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
+      style:--age={urgency?.age ? `${Math.round(urgency.age * 30)}%` : null}
+      title={urgencyTitle(urgency)}
+      class:dragging={drag?.moving && drag.id === task.id}
+      class:drop-before={drag?.moving && drag.over?.before === task.id}
+      role="listitem"
+      tabindex={0}
+      data-task={task.id}
+      onpointerdown={(e) => startDrag(e, task)}
+      onpointermove={moveDrag}
+      onpointerup={endDrag}
+      onpointercancel={() => (drag = null)}
+      onkeydown={(e) => onCardKey(e, task)}
+      ondblclick={(e) => openOnDoubleClick(e, task.id)}
+    >
+      <div class="card-top">
+        <div class="card-top-left">
+          {#if task.url}
+            <a
+              class="card-id card-link"
+              href={task.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t('board.openInProvider')}
+            >{(fields.includes('key') && task.key) || task.id}</a>
+          {:else}
+            <span class="card-id">{(fields.includes('key') && task.key) || task.id}</span>
+          {/if}
+          {#if fields.includes('priority') && task.priority}
+            <span
+              class="priority-badge"
+              class:priority-high={task.priority === '1' || task.priority === '2'}
+              title="{t('board.priority')}: {task.priority}"
+            >P{task.priority}</span>
+          {/if}
+          {#if fields.includes('estimate') && task.estimate}
+            <span class="estimate-badge" title="{t('board.estimate')}: {task.estimate}">{task.estimate} pt</span>
+          {/if}
+        </div>
+        {#if outside.has(task.id)}<span class="outside-badge">{t('issues.outside')}</span>{/if}
+        {#if task.dependsOn !== '-'}
+          <span class="dep-badge">↳ {task.dependsOn}</span>
+        {/if}
+      </div>
+      <div class="card-title" data-icon={typeIcon(task.type)}>{task.title}</div>
+      {#if urgencyTags(urgency).length}
+        <div class="card-tags">{#each urgencyTags(urgency) as tag (tag.label)}<span class="urgency-tag {tag.kind}">{tag.label}</span>{/each}</div>
+      {/if}
+      {#if (fields.includes('type') && task.type) || (fields.includes('severity') && task.severity)}
+        <div class="card-data">
+          <div class="card-data-badges">
+            {#if fields.includes('type') && task.type}<span class="card-type">{task.type}</span>{/if}
+            {#if fields.includes('severity') && task.severity}<span class="card-severity">{task.severity}</span>{/if}
+          </div>
+        </div>
+      {/if}
+      {#if showIteration || showArea || showParent || showDue || inState !== undefined}
+        <div class="card-meta">
+          {#if showIteration}
+            <span class="meta-item" title="{t('board.iteration')}: {task.iteration}">{leaf(task.iteration!)}</span>
+          {/if}
+          {#if showArea}
+            <span class="meta-item" title="{t('board.area')}: {task.area}">{leaf(task.area!)}</span>
+          {/if}
+          {#if showParent}
+            <span class="meta-item" title="{t('board.parent')}: {task.parent}">↑ {task.parent}</span>
+          {/if}
+          {#if showDue}
+            <span class="meta-item meta-due" title="{t('board.dueDate')}: {task.dueDate}">
+              <Calendar size={10} />
+              <span>{task.dueDate}</span>
+            </span>
+          {/if}
+          {#if inState !== undefined}
+            <span class="meta-item" title={t('board.daysInState', { days: inState })}>{inState}d</span>
+          {/if}
+        </div>
+      {/if}
+      {#if fields.includes('tags') && task.tags?.length}
+        <div class="card-tags">
+          {#each task.tags as tag (tag)}
+            <span class="tag-chip">{tag}</span>
+          {/each}
+        </div>
+      {/if}
+      <div class="progress-bar">
+        <div class="progress-fill" style="width: {task.progress}%"></div>
+      </div>
+      <div class="card-footer">
+        <span class="dates">{task.start} · {task.duration}d</span>
+        <div class="card-people">
+          <button
+            type="button"
+            class="comment-btn"
+            title={copied === task.id ? t('board.copy.done') : t('board.copy.card')}
+            aria-label={t('board.copy.card')}
+            onclick={() => copyText(task.id, [task])}
+          >
+            <Copy size={12} />
+          </button>
+          <button type="button" class="comment-btn" onclick={() => onSelectComments(task.id)}>
+            <MessageSquare size={12} />
+            <span>{task.comments.length}</span>
+          </button>
+          {#if fields.includes('assignee') && task.assignee}
+            <span class="card-assignee" title="{t('board.assignee')}: {task.assignee}">
+              <Avatar name={task.assignee} url={task.assigneeAvatar} {source} />
+              <span class="sr-only">{task.assignee}</span>
+            </span>
+          {/if}
+        </div>
+      </div>
+    </div>
+{/snippet}
+
 {#snippet lane(laneTasks: BoardTask[], laneKey: string, laneLabel: string | null)}
   <div class="lane">
     {#if laneLabel !== null}
@@ -225,6 +371,10 @@
     <div class="lane-cols">
   {#each columns as col (col.id)}
     {@const colTasks = laneTasks.filter((t) => t.status === col.id)}
+    {@const oldTasks = col.id === 'done' ? colTasks.filter((t) => isOldDone(t, archiveDays)) : []}
+    {@const recentTasks = oldTasks.length ? colTasks.filter((t) => !oldTasks.includes(t)) : colTasks}
+    {@const oldKey = `${laneKey}|${col.id}`}
+    {@const oldOpen = openOld.has(oldKey) || (drag?.moving && drag.over?.column === col.id)}
     {@const dropHere = drag?.moving && drag.over?.column === col.id ? drag.over : null}
     {@const width = resize?.id === col.id ? resize.width : widths[col.id]}
     {@const wipExceeded = col.wipLimit !== undefined && col.wipLimit > 0 && colTasks.length > col.wipLimit}
@@ -243,125 +393,33 @@
         <span class="col-count" class:wip-exceeded={wipExceeded}>
           {colTasks.length}{col.wipLimit ? ` / ${col.wipLimit}` : ''}
         </span>
+        <button
+          type="button"
+          class="comment-btn col-copy"
+          title={copied === oldKey ? t('board.copy.done') : t('board.copy.column')}
+          aria-label={t('board.copy.column')}
+          onclick={() => copyText(oldKey, oldOpen ? colTasks : recentTasks)}
+        >
+          <Copy size={12} />
+        </button>
       </div>
 
       <div class="col-cards" class:drop-end={dropHere && dropHere.before === null}>
-        {#each colTasks as task (task.id)}
-          {@const showIteration = fields.includes('iteration') && task.iteration}
-          {@const showArea = fields.includes('area') && task.area}
-          {@const showParent = fields.includes('parent') && task.parent}
-          {@const showDue = fields.includes('dueDate') && task.dueDate}
-          {@const inState = task.status !== 'done' ? daysInState(task.stateChangedAt) : undefined}
-          {@const urgency = urgencyOf(task, withDue, aging)}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-          <div
-            class="card"
-            class:aging={urgency?.age}
-            class:due-alert={urgency?.due === 'overdue' || urgency?.due === 'none' || urgency?.noStart}
-            style:--age={urgency?.age ? `${Math.round(urgency.age * 30)}%` : null}
-            title={urgencyTitle(urgency)}
-            class:dragging={drag?.moving && drag.id === task.id}
-            class:drop-before={dropHere?.before === task.id}
-            role="listitem"
-            tabindex={0}
-            data-task={task.id}
-            onpointerdown={(e) => startDrag(e, task)}
-            onpointermove={moveDrag}
-            onpointerup={endDrag}
-            onpointercancel={() => (drag = null)}
-            onkeydown={(e) => onCardKey(e, task)}
-            ondblclick={(e) => openOnDoubleClick(e, task.id)}
-          >
-            <div class="card-top">
-              <div class="card-top-left">
-                {#if task.url}
-                  <a
-                    class="card-id card-link"
-                    href={task.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={t('board.openInProvider')}
-                  >{(fields.includes('key') && task.key) || task.id}</a>
-                {:else}
-                  <span class="card-id">{(fields.includes('key') && task.key) || task.id}</span>
-                {/if}
-                {#if fields.includes('priority') && task.priority}
-                  <span
-                    class="priority-badge"
-                    class:priority-high={task.priority === '1' || task.priority === '2'}
-                    title="{t('board.priority')}: {task.priority}"
-                  >P{task.priority}</span>
-                {/if}
-                {#if fields.includes('estimate') && task.estimate}
-                  <span class="estimate-badge" title="{t('board.estimate')}: {task.estimate}">{task.estimate} pt</span>
-                {/if}
-              </div>
-              {#if outside.has(task.id)}<span class="outside-badge">{t('issues.outside')}</span>{/if}
-              {#if task.dependsOn !== '-'}
-                <span class="dep-badge">↳ {task.dependsOn}</span>
-              {/if}
-            </div>
-            <div class="card-title" data-icon={typeIcon(task.type)}>{task.title}</div>
-            {#if urgencyTags(urgency).length}
-              <div class="card-tags">{#each urgencyTags(urgency) as tag (tag.label)}<span class="urgency-tag {tag.kind}">{tag.label}</span>{/each}</div>
-            {/if}
-            {#if (fields.includes('type') && task.type) || (fields.includes('severity') && task.severity)}
-              <div class="card-data">
-                <div class="card-data-badges">
-                  {#if fields.includes('type') && task.type}<span class="card-type">{task.type}</span>{/if}
-                  {#if fields.includes('severity') && task.severity}<span class="card-severity">{task.severity}</span>{/if}
-                </div>
-              </div>
-            {/if}
-            {#if showIteration || showArea || showParent || showDue || inState !== undefined}
-              <div class="card-meta">
-                {#if showIteration}
-                  <span class="meta-item" title="{t('board.iteration')}: {task.iteration}">{leaf(task.iteration!)}</span>
-                {/if}
-                {#if showArea}
-                  <span class="meta-item" title="{t('board.area')}: {task.area}">{leaf(task.area!)}</span>
-                {/if}
-                {#if showParent}
-                  <span class="meta-item" title="{t('board.parent')}: {task.parent}">↑ {task.parent}</span>
-                {/if}
-                {#if showDue}
-                  <span class="meta-item meta-due" title="{t('board.dueDate')}: {task.dueDate}">
-                    <Calendar size={10} />
-                    <span>{task.dueDate}</span>
-                  </span>
-                {/if}
-                {#if inState !== undefined}
-                  <span class="meta-item" title={t('board.daysInState', { days: inState })}>{inState}d</span>
-                {/if}
-              </div>
-            {/if}
-            {#if fields.includes('tags') && task.tags?.length}
-              <div class="card-tags">
-                {#each task.tags as tag (tag)}
-                  <span class="tag-chip">{tag}</span>
-                {/each}
-              </div>
-            {/if}
-            <div class="progress-bar">
-              <div class="progress-fill" style="width: {task.progress}%"></div>
-            </div>
-            <div class="card-footer">
-              <span class="dates">{task.start} · {task.duration}d</span>
-              <div class="card-people">
-                <button type="button" class="comment-btn" onclick={() => onSelectComments(task.id)}>
-                  <MessageSquare size={12} />
-                  <span>{task.comments.length}</span>
-                </button>
-                {#if fields.includes('assignee') && task.assignee}
-                  <span class="card-assignee" title="{t('board.assignee')}: {task.assignee}">
-                    <Avatar name={task.assignee} url={task.assigneeAvatar} {source} />
-                    <span class="sr-only">{task.assignee}</span>
-                  </span>
-                {/if}
-              </div>
-            </div>
-          </div>
+        {#each recentTasks as task (task.id)}
+          {@render card(task)}
         {/each}
+        {#if oldTasks.length}
+          <button type="button" class="old-toggle" aria-expanded={oldOpen} onclick={() => toggleOld(oldKey)}>
+            <span class="old-line"></span>
+            <span class="old-label">{oldOpen ? '▾' : '▸'} {t('board.archive.old', { count: oldTasks.length, days: archiveDays })}</span>
+            <span class="old-line"></span>
+          </button>
+          {#if oldOpen}
+            {#each oldTasks as task (task.id)}
+              {@render card(task)}
+            {/each}
+          {/if}
+        {/if}
       </div>
 
       {#if !readOnly}
@@ -396,17 +454,6 @@
 {/snippet}
 
 <div class="kanban-wrap">
-  <div class="kanban-tools">
-    <label>
-      {t('board.lanes.by')}
-      <select bind:value={lanesBy}>
-        <option value="none">{t('board.group.none')}</option>
-        <option value="assignee">{t('board.group.assignee')}</option>
-        <option value="type">{t('board.group.type')}</option>
-        <option value="priority">{t('board.group.priority')}</option>
-      </select>
-    </label>
-  </div>
   <div class="kanban-view" bind:this={root}>
     {#if lanesBy === 'none'}
       {@render lane(tasks, '', null)}
@@ -435,22 +482,8 @@
     min-height: 0;
   }
 
-  .kanban-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px 0;
-    font-size: 12px;
-    color: var(--text-secondary);
-  }
-
-  .kanban-tools select {
-    margin-left: 6px;
-    border: 1px solid var(--border-primary);
-    border-radius: 6px;
-    padding: 3px 6px;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
+  .col-copy {
+    margin-left: auto;
   }
 
   .kanban-view {
@@ -829,6 +862,28 @@
   .comment-btn:hover {
     background: var(--bg-tertiary);
     color: var(--text-primary);
+  }
+
+  .old-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .old-toggle:hover {
+    color: var(--text-primary);
+  }
+
+  .old-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-primary);
   }
 
   .add-card-btn {

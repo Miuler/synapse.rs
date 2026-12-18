@@ -307,6 +307,7 @@ export const es: TranslationSchema = {
     search: 'Buscar en las tareas…',
     chooseColumns: 'Columnas',
     reference: 'Referencia',
+    archive: { old: '{count} con más de {days} d', setting: 'Plegar hechas con más de (días)', short: 'Hechas con más de', hint: '0 no las pliega nunca.' },
     urgency: { settings: 'Colores de urgencia', legend: 'Las tareas empezadas se ven más rojas cuanto más llevan sin avanzar: sin cambiar de estado ni recibir un comentario de su responsable.', from: 'Empieza a los (días)', to: 'Rojo máximo a los (días)', purple: 'Vencida, o sin fecha de inicio o de vencimiento.', noStart: 'Sin inicio', stuck: 'Sin avance {days} d', overdue: 'Vencida hace {days} d', soon: 'Vence en {days} d', today: 'Vence hoy', none: 'Sin fin' },
     newMenu: 'Nuevo tablero (.board.md)',
     newKind: 'Tablero de tareas (Kanban, Gantt)',
@@ -347,8 +348,9 @@ export const es: TranslationSchema = {
       deleteDescription: 'Se quitarán del tablero las {count} tareas seleccionadas. Esto no se puede deshacer.',
     },
     lanes: {
-      by: 'Calles por',
+      by: 'Agrupar por',
     },
+    copy: { card: 'Copiar tarjeta', column: 'Copiar columna', done: 'Copiado' },
     columns: {
       task: 'Tarea',
       status: 'Estado',

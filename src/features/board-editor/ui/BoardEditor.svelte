@@ -38,6 +38,7 @@
   import { matchesSearch } from '../model/search';
   import { TABLE_COLUMNS, tableColumns, toggleColumn, type TableColumnKey } from '../model/table-columns';
   import AgingSettings from './AgingSettings.svelte';
+  import { readArchiveDays, validArchiveDays, writeArchiveDays } from '../model/archive';
   import { isUndated, readAging, writeAging } from '../model/urgency';
   import { readGantt, writeGantt } from '../model/gantt';
   import { cascade } from '../model/schedule';
@@ -120,10 +121,12 @@
     }
   }
   // «raw» solo se mira: no se guarda como vista del tablero
+  let lanesBy = $state<'none' | 'assignee' | 'type' | 'priority'>('none');
   let activeView = $state<BoardViewMode | 'raw' | null>(null);
   let currentView = $derived(activeView ?? doc.defaultView);
   // El orden de la tabla es solo para mirar: dura lo que la pestaña
   let aging = $derived(readAging(doc.extraFrontmatter));
+  let archiveDays = $derived(readArchiveDays(doc.extraFrontmatter));
   // Los fines de semana ocultos del Gantt son de este tablero; los feriados son generales
   let gantt = $derived(readGantt(doc.extraFrontmatter));
   let hideWeekends = $derived(gantt.hideWeekends);
@@ -490,6 +493,17 @@
 
 <div class="board-editor" inert={converting}>
   <header class="board-toolbar">
+    {#if currentView === 'kanban'}
+      <label class="board-group">
+        {t('board.lanes.by')}
+        <select bind:value={lanesBy}>
+          <option value="none">{t('board.group.none')}</option>
+          <option value="assignee">{t('board.group.assignee')}</option>
+          <option value="type">{t('board.group.type')}</option>
+          <option value="priority">{t('board.group.priority')}</option>
+        </select>
+      </label>
+    {/if}
     <div class="view-switcher">
       <button
         type="button"
@@ -604,6 +618,24 @@
       {readOnly}
       onChange={(next) => write({ ...doc, extraFrontmatter: writeAging(doc.extraFrontmatter, next) })}
     />
+    {#if currentView === 'kanban'}
+      <label class="board-group" title={t('board.archive.hint')}>
+        {t('board.archive.short')}
+        <input
+          type="number"
+          min="0"
+          class="board-days"
+          disabled={readOnly}
+          value={archiveDays}
+          onchange={(e) => {
+            const days = validArchiveDays(e.currentTarget.valueAsNumber);
+            if (days === null) e.currentTarget.value = String(archiveDays);
+            else write({ ...doc, extraFrontmatter: writeArchiveDays(doc.extraFrontmatter, days) });
+          }}
+        />
+        d
+      </label>
+    {/if}
     <IssueSync bind:this={issues} {path} read={() => doc} write={save} {isNew} {readOnly} readTask={folder && store ? (id) => store!.readTask(id) : undefined} />
   </header>
 
@@ -646,6 +678,8 @@
         />
       {:else if currentView === 'kanban'}
         <KanbanView
+          {archiveDays}
+          {lanesBy}
           source={doc.source}
           withDue={folder}
           {aging}
@@ -817,6 +851,27 @@
   .view-switcher button.active {
     background: var(--accent);
     color: white;
+  }
+
+  .board-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .board-group select,
+  .board-days {
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    padding: 3px 6px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+  }
+
+  .board-days {
+    width: 52px;
   }
 
   .board-search {

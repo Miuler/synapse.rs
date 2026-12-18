@@ -1,7 +1,7 @@
 <!-- La leyenda de los colores de urgencia y, al pulsarla, los días del tablero -->
 <script lang="ts">
   import { t } from '@shared/lib/i18n';
-  import { validAging, type Aging } from '../model/urgency';
+    import { validAging, type Aging } from '../model/urgency';
 
   interface Props {
     aging: Aging;
