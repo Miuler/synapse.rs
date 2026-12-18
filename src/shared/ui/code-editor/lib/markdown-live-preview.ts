@@ -7,15 +7,18 @@ const HEADING_RE = /^(#{1,6})\s+/;
 const FENCE_RE = /^(`{3,}|~{3,})/;
 
 class HeadingNumberWidget extends WidgetType {
-  constructor(readonly label: string) {
+  constructor(
+    readonly label: string,
+    readonly level: number,
+  ) {
     super();
   }
   eq(other: HeadingNumberWidget) {
-    return other.label === this.label;
+    return other.label === this.label && other.level === this.level;
   }
   toDOM() {
     const span = document.createElement('span');
-    span.className = 'cm-heading-number';
+    span.className = `cm-heading-number cm-heading-number-${this.level}`;
     span.textContent = this.label;
     return span;
   }
@@ -58,7 +61,7 @@ function buildNumberedHeadingDecorations(view: EditorView): DecorationSet {
     counters[h.level - 1] += 1;
     for (let j = h.level; j < 6; j++) counters[j] = 0;
     const label = `${counters.slice(minLevel - 1, h.level).join('.')}. `;
-    builder.add(h.pos, h.pos, Decoration.widget({ widget: new HeadingNumberWidget(label), side: -1 }));
+    builder.add(h.pos, h.pos, Decoration.widget({ widget: new HeadingNumberWidget(label, h.level), side: -1 }));
   }
 
   return builder.finish();
@@ -81,11 +84,47 @@ export function markdownNumberedHeadingsExtension() {
       { decorations: (v) => v.decorations },
     ),
     EditorView.baseTheme({
+      // Como en lectura: mismo tamaño y color que el título, atenuado
       '.cm-heading-number': {
-        color: 'var(--accent)',
-        opacity: '0.78',
-        fontWeight: '700',
+        opacity: '0.55',
+        fontVariantNumeric: 'tabular-nums',
         userSelect: 'none',
+      },
+      '.cm-heading-number-1': {
+        fontFamily: 'var(--h1-font, inherit)',
+        fontSize: 'var(--h1-size, 1.8em)',
+        fontWeight: 'var(--h1-weight, 700)',
+        color: 'var(--h1-color, var(--text-primary, #1f2328))',
+      },
+      '.cm-heading-number-2': {
+        fontFamily: 'var(--h2-font, inherit)',
+        fontSize: 'var(--h2-size, 1.45em)',
+        fontWeight: 'var(--h2-weight, 700)',
+        color: 'var(--h2-color, var(--text-primary, #1f2328))',
+      },
+      '.cm-heading-number-3': {
+        fontFamily: 'var(--h3-font, inherit)',
+        fontSize: 'var(--h3-size, 1.25em)',
+        fontWeight: 'var(--h3-weight, 600)',
+        color: 'var(--h3-color, var(--text-primary, #1f2328))',
+      },
+      '.cm-heading-number-4': {
+        fontFamily: 'var(--h4-font, inherit)',
+        fontSize: 'var(--h4-size, 1em)',
+        fontWeight: 'var(--h4-weight, 600)',
+        color: 'var(--h4-color, var(--text-primary, #1f2328))',
+      },
+      '.cm-heading-number-5': {
+        fontFamily: 'var(--h5-font, inherit)',
+        fontSize: 'var(--h5-size, 1em)',
+        fontWeight: 'var(--h5-weight, 600)',
+        color: 'var(--h5-color, var(--text-primary, #1f2328))',
+      },
+      '.cm-heading-number-6': {
+        fontFamily: 'var(--h6-font, inherit)',
+        fontSize: 'var(--h6-size, 1em)',
+        fontWeight: 'var(--h6-weight, 600)',
+        color: 'var(--h6-color, var(--text-primary, #1f2328))',
       },
     }),
   ];

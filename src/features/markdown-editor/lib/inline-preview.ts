@@ -144,6 +144,11 @@ const theme = EditorView.baseTheme({
     borderLeft: '3px solid var(--border-primary, #d0d7de)',
     paddingLeft: '12px',
   },
+  // Como en lectura: los títulos 1 y 2 llevan una línea debajo
+  '.cm-line.cm-md-h1, .cm-line.cm-md-h2': {
+    borderBottom: '1px solid var(--border-primary, #d0d7de)',
+    paddingBottom: '0.2em',
+  },
   '.cm-md-bullet': { fontWeight: 'bold' },
   '.cm-md-rule': {
     display: 'inline-block',
@@ -153,9 +158,24 @@ const theme = EditorView.baseTheme({
   },
 });
 
+function headingLines(view: EditorView) {
+  const out: ReturnType<Decoration['range']>[] = [];
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(view.state).iterate({
+      from,
+      to,
+      enter(node) {
+        const m = /^ATXHeading([12])$/.exec(node.name);
+        if (m) out.push(Decoration.line({ class: `cm-md-h${m[1]}` }).range(view.state.doc.lineAt(node.from).from));
+      },
+    });
+  }
+  return out;
+}
+
 function build(view: EditorView): DecorationSet {
   return Decoration.set(
-    hiddenMarks(view.state, view.visibleRanges).map((r) =>
+    [...headingLines(view), ...hiddenMarks(view.state, view.visibleRanges).map((r) =>
       r.hang
         ? Decoration.line({
             class: 'cm-md-hang',
@@ -166,7 +186,7 @@ function build(view: EditorView): DecorationSet {
         : Decoration.replace(
             r.rule ? { widget: new RuleWidget() } : r.bullet ? { widget: new BulletWidget(r.bullet) } : {},
           ).range(r.from, r.to),
-    ),
+    )],
     true,
   );
 }

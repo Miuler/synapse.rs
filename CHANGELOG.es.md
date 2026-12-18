@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Markdown: en modo edición en vivo, la numeración de los títulos coincide con la de lectura (mismo tamaño, fuente y color que el título, atenuada) y los títulos de nivel 1–2 llevan la misma línea inferior.
 - Tableros: el campo de comentario nuevo en el detalle de una tarea es ahora un editor Markdown de varias líneas con las mismas ayudas; Enter envía el comentario y Mayús+Enter baja de línea.
 - Tableros: al editar la descripción de una tarea, un comentario o una entrada del historial hay las mismas ayudas de Markdown que en las notas: la barra flotante de formato sobre la selección y el menú «Insertar» con el clic derecho en una línea en blanco (tabla, cita, bloque de código, lista de tareas, separador).
 - Notas Markdown: el menú «Insertar» también añade tareas de un tablero. «Enlace a un issue…» elige el tablero y luego la tarea (búsqueda por número o título, flechas y Enter) y escribe `[[Tablero.board/id]]`; «Issues de un tablero…» muestra un formulario con la vista, los filtros de estado, tipo y asignado (con los valores del propio tablero), agrupación, orden y límite, y escribe el bloque `board` ya hecho.
