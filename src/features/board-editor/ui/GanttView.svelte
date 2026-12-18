@@ -242,7 +242,32 @@
     startDrag(e, resize ? 'resize' : 'move', task.id);
   }
 
+  // Arrastrar sobre una zona vacía desplaza el diagrama (horizontal y vertical).
+  let pan: { x: number; y: number; left: number; top: number } | null = null;
+
+  function onPanDown(e: PointerEvent) {
+    if (e.button !== 0 || !view || drag) return;
+    const el = e.target as Element;
+    if (el.closest('.gantt-bar, .gantt-row-label, .gantt-group-label, button, input, select, a, .progress-handle, .link-handle')) return;
+    const r = view.getBoundingClientRect();
+    if (e.clientX - r.left >= view.clientWidth || e.clientY - r.top >= view.clientHeight) return; // barras de scroll
+    pan = { x: e.clientX, y: e.clientY, left: view.scrollLeft, top: view.scrollTop };
+    view.classList.add('panning');
+  }
+
+  function onPanMove(e: PointerEvent) {
+    if (!pan || !view) return;
+    view.scrollLeft = pan.left - (e.clientX - pan.x);
+    view.scrollTop = pan.top - (e.clientY - pan.y);
+  }
+
+  function endPan() {
+    pan = null;
+    view?.classList.remove('panning');
+  }
+
   function onPointerMove(e: PointerEvent) {
+    onPanMove(e);
     if (!drag) return;
     drag.pointerX = e.clientX;
     drag.pointerY = e.clientY;
@@ -442,7 +467,7 @@
   }
 </script>
 
-<svelte:window onpointermove={onPointerMove} onpointerup={onPointerUp} onpointercancel={() => (drag = null)} />
+<svelte:window onpointermove={onPointerMove} onpointerup={() => { endPan(); onPointerUp(); }} onpointercancel={() => { endPan(); drag = null; }} />
 
 <div class="gantt" bind:this={root} onkeydown={onRootKey} role="application" aria-label={t('board.gantt.title')}>
 <div class="gantt-tools">
@@ -471,7 +496,7 @@
   <button type="button" class="today-btn" onclick={() => showToday()}>{t('board.gantt.today')}</button>
   <GanttCalendarSettings hideWeekends={hideWeekends} {readOnly} onChange={(on) => onHideWeekendsChange?.(on)} />
 </div>
-<div class="gantt-view" bind:this={view}>
+<div class="gantt-view" bind:this={view} onpointerdown={onPanDown} role="presentation">
   <div class="gantt-sidebar">
     <div class="gantt-header-cell">{t('board.columns.task')}</div>
     {#each rows as row (row.kind === 'group' ? `g:${row.key}` : row.task.id)}
@@ -682,6 +707,12 @@
     min-height: 0;
     overflow: auto;
     font-size: 12px;
+    cursor: grab;
+  }
+
+  .gantt-view:global(.panning) {
+    cursor: grabbing;
+    user-select: none;
   }
 
   .gantt-sidebar {

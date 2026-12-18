@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- **Gantt**: arrastrar sobre cualquier zona vacía desplaza el diagrama en horizontal y vertical.
 - Chat del agente: con Claude Code, cambiar de modelo en una conversación que ya tiene mensajes pide confirmación y avisa de que se pierde la caché del prompt y los siguientes mensajes pueden costar más (la terminal de Claude Code ya lo avisaba).
 - Espacio de trabajo: ahora se recuerda por bóveda si el panel del explorador está visible u oculto (el del agente ya se recordaba), de modo que una bóveda donde lo ocultaste no se abre con él visible solo porque en otra estaba abierto.
 - Tableros: nuevo filtro «Estado» junto a «Tipo» en los filtros rápidos: elige una o varias columnas para ver solo sus tareas; se recuerda con los demás filtros del tablero.
