@@ -1147,6 +1147,7 @@
             : openTabPaths[0];
 
           activeTabPath = targetActive;
+          recordTabVisit(targetActive);
           const isTargetDrawing = isDrawingTab(targetActive);
           const isTargetLocked = unsavedChanges.isLocked(targetActive);
           const activeMode = (isTargetDrawing || isTargetLocked) ? "reading" : (openedNotes[targetActive]?.viewMode || "reading");
@@ -5588,7 +5589,9 @@
                       bind:this={markdownViewers[tabPath]}
                       onHeadingLineChange={(line) => (headingLines[tabPath] = line)}
                       onHeadingJump={(from, to) => {
-                        if (tabPath === activeTabPath && performance.now() > jumpSuppressedUntil) tabHistory.recordJump(tabPath, from, to, 5);
+                        if (tabPath !== activeTabPath || performance.now() <= jumpSuppressedUntil) return;
+                        tabHistory.recordJump(tabPath, from, to, 1);
+                        suppressJumps();
                       }}
                       {content}
                       filePath={tabFile}

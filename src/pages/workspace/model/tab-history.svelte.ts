@@ -35,8 +35,9 @@ export class TabHistoryState {
    */
   recordJump(path: string, from: number, to: number, minLines = JUMP_MIN_LINES) {
     if (this.isNavigating || !path || Math.abs(to - from) < minLines) return;
-    if (this.history[this.currentIndex]?.path !== path) return;
-    this.setCurrentLine(from);
+    // El archivo puede no estar aún en el historial (pestaña restaurada al arrancar): se añade en `from`
+    if (this.history[this.currentIndex]?.path !== path) this.pushEntry({ path, line: from });
+    else this.setCurrentLine(from);
     this.pushEntry({ path, line: to });
   }
 

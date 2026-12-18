@@ -73,7 +73,7 @@
     onSelectionChange?: (info: SelectionInfo) => void;
     /** Línea (base 0) del título en el que está la parte de arriba de la vista; -1 antes del primero. */
     onHeadingLineChange?: (line: number) => void;
-    /** Salto a un título (índice, enlace `#ancla`): líneas del archivo (base 1) de origen y destino. Solo en lectura. */
+    /** Salto a un título (índice, enlace `#ancla`): líneas del archivo (base 1) de origen y destino. */
     onHeadingJump?: (from: number, to: number) => void;
     /** Contenido base de Git (HEAD) para mostrar indicadores de líneas nuevas/modificadas en el gutter. */
     gitBaseContent?: string | null;
@@ -512,13 +512,11 @@
     const target = scrollToHeading;
     if (target) {
       tick().then(() => {
-        const reading = viewMode === 'reading';
-        const from = reading ? currentHeadingLine() + 1 || 1 : 0;
+        // Se avisa antes de mover: al editar, el cambio de cursor que sigue ya no cuenta como otro salto
+        const from = getPosition();
+        const i = findHeadingLine(flatHeadings.map((h) => h.raw), target.text);
+        if (from && i !== -1) onHeadingJump?.(from, flatHeadings[i].line + 1);
         goToHeading(target.text);
-        if (reading && onHeadingJump) {
-          const i = findHeadingLine(flatHeadings.map((h) => h.raw), target.text);
-          if (i !== -1) onHeadingJump(from, flatHeadings[i].line + 1);
-        }
       });
     }
   });
