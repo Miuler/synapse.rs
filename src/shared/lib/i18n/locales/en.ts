@@ -2360,6 +2360,7 @@ export const en = {
       thinking: 'Thinking…',
       optsAria: 'Agent model, effort, and mode',
       modelMenuHead: 'Model',
+      confirmModelSwitchCache: 'Switching models mid-conversation loses the prompt cache, so the next messages may cost more. Switch anyway?',
       effortMenuHead: 'Effort',
       modeMenuHead: 'Mode',
       contextTitle: 'Model context window: {used} of {size} tokens ({compactUsed} / {compactSize}){costPart}',

@@ -2361,6 +2361,7 @@ export const es: TranslationSchema = {
       thinking: 'Pensando…',
       optsAria: 'Modelo, esfuerzo y modo del agente',
       modelMenuHead: 'Modelo',
+      confirmModelSwitchCache: 'Cambiar de modelo a mitad de la conversación pierde la caché del prompt y los siguientes mensajes pueden costar más. ¿Cambiar de todos modos?',
       effortMenuHead: 'Esfuerzo',
       modeMenuHead: 'Modo',
       contextTitle: 'Ventana de contexto del modelo: {used} de {size} tokens ({compactUsed} / {compactSize}){costPart}',

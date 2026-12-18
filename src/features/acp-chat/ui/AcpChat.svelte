@@ -1104,6 +1104,13 @@
                       class="acp-opts-model-btn"
                       class:selected={m.id === conv.currentModel}
                       onclick={(e) => {
+                        // Claude Code avisa de que cambiar de modelo a media conversación pierde la caché del prompt
+                        const losesCache =
+                          conv.session?.agent_id === 'claude-acp' && m.id !== conv.currentModel && conv.items.length > 0;
+                        if (losesCache && !window.confirm(t('acp.chat.confirmModelSwitchCache'))) {
+                          optsOpen = false;
+                          return;
+                        }
                         conv.setModel(m.id);
                         if (hasEfforts) {
                           e.stopPropagation();

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Agent chat: when using Claude Code, switching models in a conversation that already has messages now asks for confirmation, warning that the prompt cache is lost and the next messages may cost more (Claude Code's own terminal already warned about this).
 - Workspace: whether the file explorer panel is shown or hidden is now remembered per vault (the agent panel already was), so a vault where you hid it no longer opens with it visible just because another vault had it open.
 - Boards: new «Status» filter next to «Type» in the quick filters: pick one or more columns to show only their tasks; it is remembered with the board's other filters.
 - Notifications: the bell now logs every issue pull and send with detail: which tasks arrived or changed (and what changed in each), and which tasks were updated or created in the provider and in which fields (status, title, comments…), plus any errors.
