@@ -267,6 +267,8 @@ pub fn run() {
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_save_profile,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_delete_profile,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_start_session,
+            infrastructure::entrypoint::controller::tauri::agent_controller::note_ai_run,
+            infrastructure::entrypoint::controller::tauri::agent_controller::note_ai_cancel,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_send_prompt,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_quota,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_cancel_prompt,

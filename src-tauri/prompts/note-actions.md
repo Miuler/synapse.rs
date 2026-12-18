@@ -1,0 +1,54 @@
+<!--
+Plantillas de las acciones de IA de la nota (RunNoteActionUseCase). Se compilan dentro de la app:
+tras editarlas hay que volver a compilar.
+
+- Cada sección `## <id>` es una acción; `instructions` son las indicaciones de la sesión interna.
+- `{{text}}` se sustituye por el texto seleccionado o por la nota entera.
+- Los id de las acciones los usa la interfaz: no los cambies sin cambiar `NoteAiAction` en
+  src/features/note-ai/model/types.ts.
+-->
+
+## instructions
+
+You are a text tool inside a notes app. Return ONLY the resulting text, ready to paste into the note:
+no preamble, no explanations, no quotes around it and no code fences. Keep the language of the
+original text and keep its Markdown (links, lists, emphasis) when it still makes sense. Do not use
+tools, do not read or edit files.
+
+## summarize
+
+Summarize the following text in a few sentences, keeping the key facts.
+
+{{text}}
+
+## simplify
+
+Rewrite the following text so it is simpler and easier to read. Keep the meaning.
+
+{{text}}
+
+## formalize
+
+Rewrite the following text in a more formal, professional tone. Keep the meaning.
+
+{{text}}
+
+## fix
+
+Fix spelling, grammar and punctuation in the following text. Change nothing else.
+
+{{text}}
+
+## summarize_note
+
+Summarize the following note as a short Markdown bullet list with its main points.
+
+{{text}}
+
+## extract_actions
+
+Extract the agreements, decisions and tasks from the following note as a Markdown list. Write tasks
+as `- [ ] task (owner, date)` when the owner or date are stated. If there are none, answer exactly:
+`- No agreements or tasks found.`
+
+{{text}}

@@ -128,3 +128,17 @@ pub struct GetAgentQuotaQuery {
     pub agent_id: String,
     pub max_age_ms: i64,
 }
+
+pub struct RunNoteActionCommand {
+    /// Id que elige la interfaz para poder cancelar la acción mientras corre.
+    pub run_id: String,
+    pub agent_id: String,
+    pub cwd: String,
+    /// Id de la plantilla (`summarize`, `fix`, …).
+    pub action: String,
+    pub text: String,
+}
+
+pub struct CancelNoteActionCommand {
+    pub run_id: String,
+}
