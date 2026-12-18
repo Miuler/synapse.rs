@@ -3,15 +3,13 @@
   import type { EditorView } from '@codemirror/view';
   import { Table2 } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
+  import TableGrid from './TableGrid.svelte';
   import { applyFormat, insertTable } from '@shared/lib/markdown-format';
 
   interface Props {
     getView: () => EditorView | null | undefined;
   }
   let { getView }: Props = $props();
-
-  const MAX_ROWS = 8;
-  const MAX_COLS = 8;
 
   let open = $state(false);
   let rows = $state(3);
@@ -32,6 +30,8 @@
     open = true;
   }
 
+  let grid: TableGrid | undefined = $state();
+
   function insert() {
     const view = getView();
     open = false;
@@ -41,15 +41,8 @@
 
   function onKey(e: KeyboardEvent) {
     if (!open) return;
-    const step: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-    if (step[e.key]) {
-      e.preventDefault();
-      rows = Math.min(MAX_ROWS, Math.max(1, rows + step[e.key][0]));
-      cols = Math.min(MAX_COLS, Math.max(1, cols + step[e.key][1]));
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      insert();
-    } else if (e.key === 'Escape') {
+    if (grid?.handleKey(e)) return;
+    if (e.key === 'Escape') {
       e.preventDefault();
       open = false;
     }
@@ -92,24 +85,7 @@
     style:left="{pos.left}px"
     onkeydown={onKey}
   >
-    <div class="grid" style:grid-template-columns="repeat({MAX_COLS}, 20px)">
-      {#each Array.from({ length: MAX_ROWS * MAX_COLS }, (_, i) => i) as i (i)}
-        {@const r = Math.floor(i / MAX_COLS) + 1}
-        {@const c = (i % MAX_COLS) + 1}
-        <button
-          type="button"
-          class="cell"
-          class:on={r <= rows && c <= cols}
-          aria-label={t('markdownFormat.tableSize', { rows: r, cols: c })}
-          onmouseenter={() => {
-            rows = r;
-            cols = c;
-          }}
-          onclick={insert}
-        ></button>
-      {/each}
-    </div>
-    <div class="size">{t('markdownFormat.tableSize', { rows, cols })}</div>
+    <TableGrid bind:this={grid} bind:rows bind:cols onPick={(r, c) => { rows = r; cols = c; insert(); }} />
   </div>
 {/if}
 
@@ -123,29 +99,5 @@
     border-radius: 6px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
     outline: none;
-  }
-  .grid {
-    display: grid;
-    gap: 2px;
-  }
-  .cell {
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    background: transparent;
-    border: 1px solid var(--border-primary);
-    border-radius: 2px;
-    cursor: pointer;
-  }
-  .cell.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    opacity: 0.8;
-  }
-  .size {
-    margin-top: 6px;
-    font-size: 12px;
-    text-align: center;
-    color: var(--text-secondary);
   }
 </style>

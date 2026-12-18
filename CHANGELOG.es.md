@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Notas Markdown: el clic derecho sobre una línea en blanco abre un menú «Insertar» (tabla con cuadrícula de filas × columnas, enlace a nota, cita, bloque de código, lista de tareas, separador); sobre el texto sigue el menú de siempre. «Enlace a nota» abre las sugerencias de enlaces (notas y tareas) con flechas y Enter.
 - Notas Markdown: al seleccionar texto, la barra flotante muestra botones de formato (negrita, cursiva, tachado, títulos 1–3, cita, código, resaltado, enlace) que ponen o quitan la sintaxis Markdown por ti; también aparecen sin agente de IA configurado. Un botón nuevo «Agregar tabla» en la cabecera de la nota abre una cuadrícula de filas × columnas (también con flechas y Enter) e inserta la tabla en el cursor.
 
 ### Corregido

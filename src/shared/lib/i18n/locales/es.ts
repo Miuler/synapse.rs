@@ -2825,6 +2825,12 @@ export const es: TranslationSchema = {
     peerInboxError: 'Error al procesar mensaje entrante de otra instancia',
   },
   markdownFormat: {
+    insert: 'Insertar',
+    table: 'Tabla…',
+    note: 'Enlace a nota',
+    codeBlock: 'Bloque de código',
+    taskList: 'Lista de tareas',
+    divider: 'Separador',
     toolbar: 'Formato y acciones de IA sobre la selección',
     addTable: 'Agregar tabla',
     tableSize: '{rows} × {cols}',

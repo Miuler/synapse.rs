@@ -2824,6 +2824,12 @@ export const en = {
     peerInboxError: 'Error processing incoming peer message',
   },
   markdownFormat: {
+    insert: 'Insert',
+    table: 'Table…',
+    note: 'Note link',
+    codeBlock: 'Code block',
+    taskList: 'Task list',
+    divider: 'Divider',
     toolbar: 'Formatting and AI actions on the selection',
     addTable: 'Add table',
     tableSize: '{rows} × {cols}',

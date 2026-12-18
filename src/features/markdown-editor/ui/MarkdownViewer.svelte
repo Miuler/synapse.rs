@@ -34,6 +34,7 @@
   import { calloutLiveExtension } from '../lib/callout-extension';
   import MarkdownReadingView from './MarkdownReadingView.svelte';
   import NoteProperties from './NoteProperties.svelte';
+  import InsertMenu from './InsertMenu.svelte';
   import { extractFrontmatterAndBody, replaceFrontmatter } from '../lib/frontmatter-extractor';
   import { appSettings } from '@entities/settings';
   import { useWallpaper } from '@entities/settings';
@@ -128,6 +129,20 @@
     if (editorView) {
       openSearchPanel(editorView as any);
     }
+  }
+
+  /** Menú «Insertar»: solo al pulsar el botón derecho en una línea en blanco; en el texto sigue el menú nativo. */
+  let insertMenu = $state<{ x: number; y: number } | null>(null);
+
+  function handleEditorContextMenu(event: MouseEvent) {
+    if (!isMarkdown || !editorView || editorView.state.readOnly) return;
+    const pos = editorView.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (pos === null) return;
+    const line = editorView.state.doc.lineAt(pos);
+    if (line.text.trim() !== '') return;
+    event.preventDefault();
+    editorView.dispatch({ selection: { anchor: line.to } });
+    insertMenu = { x: event.clientX, y: event.clientY };
   }
 
   export function getView(): EditorView | null {
@@ -1521,7 +1536,11 @@
     class="editor-container"
     class:hidden={!isMarkdown || viewMode === 'reading'}
     bind:this={containerRef}
+    oncontextmenu={handleEditorContextMenu}
   ></div>
+  {#if insertMenu && editorView}
+    <InsertMenu view={editorView} x={insertMenu.x} y={insertMenu.y} onClose={() => (insertMenu = null)} />
+  {/if}
   {#if !isMarkdown}
     <pre class="plain-text">{content}</pre>
   {/if}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { buildTable, insertTable, makeLink, toggleHeading, toggleInline, toggleQuote, type FormatEdit } from './index';
+import { buildTable, insertCodeBlock, insertDivider, insertTable, toggleTaskList, makeLink, toggleHeading, toggleInline, toggleQuote, type FormatEdit } from './index';
 
 const apply = (doc: string, e: FormatEdit) => doc.slice(0, e.from) + e.insert + doc.slice(e.to);
 
@@ -85,5 +85,27 @@ describe('tablas', () => {
   it('selecciona el primer encabezado', () => {
     const e = insertTable('', 0, 1, 1);
     expect(apply('', e).slice(e.selFrom, e.selTo)).toBe('Column 1');
+  });
+});
+
+describe('bloques', () => {
+  it('bloque de código vacío con el cursor dentro', () => {
+    const e = insertCodeBlock('', 0, 0, 'ts');
+    expect(apply('', e)).toBe('```ts\n```');
+    expect(e.selFrom).toBe(6);
+  });
+  it('envuelve la selección y respeta la línea', () => {
+    const doc = 'a b';
+    const out = apply(doc, insertCodeBlock(doc, 2, 3));
+    expect(out).toBe('a \n```\nb\n```');
+  });
+  it('lista de tareas: pone, convierte viñetas y quita', () => {
+    expect(apply('a\nb', toggleTaskList('a\nb', 0, 3))).toBe('- [ ] a\n- [ ] b');
+    expect(apply('- a', toggleTaskList('- a', 0, 3))).toBe('- [ ] a');
+    expect(apply('- [x] a', toggleTaskList('- [x] a', 0, 7))).toBe('a');
+  });
+  it('separador debajo de la línea o en la línea vacía', () => {
+    expect(apply('hola', insertDivider('hola', 1))).toBe('hola\n\n---\n');
+    expect(apply('a\n\nb', insertDivider('a\n\nb', 2))).toBe('a\n---\n\nb');
   });
 });

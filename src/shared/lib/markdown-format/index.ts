@@ -112,6 +112,41 @@ export function insertTable(doc: string, pos: number, rows: number, cols: number
   return { from: at, to: lineIsBlank ? lineEnd : at, insert, selFrom, selTo: selFrom + 'Column 1'.length };
 }
 
+/** Envuelve la selección en un bloque de código (valla de tres tildes); sin selección, deja el cursor dentro. */
+export function insertCodeBlock(doc: string, from: number, to: number, lang = ''): FormatEdit {
+  const sel = doc.slice(from, to);
+  const before = from > 0 && doc[from - 1] !== '\n' ? '\n' : '';
+  const after = to < doc.length && doc[to] !== '\n' ? '\n' : '';
+  const open = '```' + lang + '\n';
+  const body = sel && !sel.endsWith('\n') ? sel + '\n' : sel;
+  const selFrom = from + before.length + open.length;
+  return { from, to, insert: before + open + body + '```' + after, selFrom, selTo: selFrom + sel.length };
+}
+
+/** Pone o quita la casilla de tarea (`- [ ] `) en las líneas tocadas. */
+export function toggleTaskList(doc: string, from: number, to: number): FormatEdit {
+  const { start, end } = lineBounds(doc, from, to);
+  const lines = doc.slice(start, end).split('\n');
+  const task = /^(\s*)[-*+] \[[ xX]\] /;
+  const all = lines.every((l) => task.test(l));
+  const out = lines.map((l) => (all ? l.replace(task, '$1') : task.test(l) ? l : '- [ ] ' + l.replace(/^(\s*)[-*+] /, '$1')));
+  const insert = out.join('\n');
+  const caret = start + insert.length;
+  return { from: start, to: end, insert, selFrom: lines.length === 1 ? caret : start, selTo: caret };
+}
+
+/** Línea separadora (`---`) debajo de la línea actual, con líneas en blanco alrededor. */
+export function insertDivider(doc: string, pos: number): FormatEdit {
+  const nl = doc.indexOf('\n', pos);
+  const lineEnd = nl === -1 ? doc.length : nl;
+  const lineStart = doc.lastIndexOf('\n', pos - 1) + 1;
+  const blank = doc.slice(lineStart, lineEnd).trim() === '';
+  const at = blank ? lineStart : lineEnd;
+  const insert = (blank ? '' : '\n\n') + '---' + (lineEnd === doc.length ? '\n' : '\n');
+  const caret = at + insert.length;
+  return { from: at, to: blank ? lineEnd : at, insert, selFrom: caret, selTo: caret };
+}
+
 /** Aplica una edición a la vista de CodeMirror y devuelve el foco al editor. */
 export function applyFormat(view: EditorView, edit: FormatEdit): void {
   view.dispatch({
