@@ -17,6 +17,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Corregido
 
 - Editor Markdown: las tablas en modo edición ajustan el ancho de sus columnas al contenido, como la vista renderizada, en vez de repartirlo en partes iguales.
+- Notas Markdown: las listas con viñetas ahora dibujan sus viñetas (• y ◦ si están anidadas) también en modo edición, no solo en lectura; el `-` original se muestra en la línea del cursor.
 
 ## [1.0.0-beta.16] - 2026-12-18
 

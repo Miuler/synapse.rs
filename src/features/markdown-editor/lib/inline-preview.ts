@@ -13,6 +13,8 @@ export interface Range {
   rule?: boolean;
   /** Línea de una cita: no oculta nada, la marca para dibujarle la barra. */
   quote?: boolean;
+  /** Viñeta de lista (`-`, `*`, `+`): en su lugar se dibuja `•` (`◦` si está anidada). */
+  bullet?: 'disc' | 'circle';
 }
 
 const INLINE_MARKS: Record<string, string> = {
@@ -59,6 +61,19 @@ export function hiddenMarks(state: EditorState, visible: readonly Range[]): Rang
           hidden.push({ from: node.from, to: node.to + space });
           return;
         }
+        if (node.name === 'ListMark') {
+          const item = node.parent;
+          const list = item?.parent;
+          if (!item || list?.name !== 'BulletList' || item.getChild('Task')) return;
+          // El cursor en la línea de la viñeta muestra su original
+          const line = state.doc.lineAt(node.from);
+          if (touches(line.from, line.to)) return;
+          if (/^\s\[[ xX]\]/.test(state.doc.sliceString(node.to, node.to + 4))) return;
+          let depth = 0;
+          for (let a = list.parent; a; a = a.parent) if (a.name === 'BulletList') depth++;
+          hidden.push({ from: node.from, to: node.to, bullet: depth % 2 ? 'circle' : 'disc' });
+          return;
+        }
         const mark = INLINE_MARKS[node.name];
         if (mark) {
           if (!touches(node.from, node.to)) {
@@ -87,6 +102,24 @@ export function hiddenMarks(state: EditorState, visible: readonly Range[]): Rang
   return hidden;
 }
 
+class BulletWidget extends WidgetType {
+  constructor(readonly kind: 'disc' | 'circle') {
+    super();
+  }
+  eq(other: BulletWidget) {
+    return other.kind === this.kind;
+  }
+  toDOM() {
+    const bullet = document.createElement('span');
+    bullet.className = 'cm-md-bullet';
+    bullet.textContent = this.kind === 'disc' ? '•' : '◦';
+    return bullet;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
 class RuleWidget extends WidgetType {
   eq() {
     return true;
@@ -107,6 +140,7 @@ const theme = EditorView.baseTheme({
     borderLeft: '3px solid var(--border-primary, #d0d7de)',
     paddingLeft: '12px',
   },
+  '.cm-md-bullet': { fontWeight: 'bold' },
   '.cm-md-rule': {
     display: 'inline-block',
     width: '100%',
@@ -120,7 +154,9 @@ function build(view: EditorView): DecorationSet {
     hiddenMarks(view.state, view.visibleRanges).map((r) =>
       r.quote
         ? Decoration.line({ class: 'cm-md-quote' }).range(r.from)
-        : Decoration.replace(r.rule ? { widget: new RuleWidget() } : {}).range(r.from, r.to),
+        : Decoration.replace(
+            r.rule ? { widget: new RuleWidget() } : r.bullet ? { widget: new BulletWidget(r.bullet) } : {},
+          ).range(r.from, r.to),
     ),
     true,
   );

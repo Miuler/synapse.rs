@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Markdown editor: tables in edit mode now size their columns to their content, like the rendered view, instead of splitting the width into equal parts.
+- Markdown notes: bullet lists now render their bullets (• and ◦ when nested) in edit mode too, not only in reading view; the original `-` shows on the cursor's line.
 
 ## [1.0.0-beta.16] - 2026-12-18
 

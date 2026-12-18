@@ -34,6 +34,15 @@ describe('formato renderizado en vivo', () => {
     expect(shown('> una\n> dos\n\nfin', 3)).toBe('> una\n> dos\n\nfin');
   });
 
+  test('dibuja las viñetas, salvo en la línea del cursor', () => {
+    const rendered = (doc: string, cursor?: number) => {
+      const state = EditorState.create({ doc, selection: { anchor: cursor ?? doc.length }, extensions: [markdown()] });
+      return hiddenMarks(state, [{ from: 0, to: doc.length }]).filter((r) => r.bullet).map((r) => r.bullet);
+    };
+    expect(rendered('- a\n  - b\nfin')).toEqual(['disc', 'circle']);
+    expect(rendered('- a\n  - b\nfin', 1)).toEqual(['circle']);
+  });
+
   test('no toca casillas, enlaces wiki ni bloques de código', () => {
     const doc = '- [ ] a [[b]]\n```\n**c**\n```\nfin';
     expect(shown(doc)).toBe(doc);
