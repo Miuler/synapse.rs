@@ -247,7 +247,9 @@ impl WorkspaceRegistryRepositoryImpl {
     // Restablecer el tamaño del texto al valor por defecto
     "zoom_reset": "Ctrl+0",
     // Marcar o desmarcar la casilla de tarea (- [ ] / - [x]) de la línea del cursor en el editor
-    "toggle_task": "Ctrl+Enter"
+    "toggle_task": "Ctrl+Enter",
+    // Abrir el menú de acciones de IA de la nota activa (resumir, extraer acuerdos o tareas)
+    "note_ai": "Ctrl+Alt+I"
   }
 }
 "#

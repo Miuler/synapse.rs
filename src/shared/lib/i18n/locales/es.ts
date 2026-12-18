@@ -873,6 +873,7 @@ export const es: TranslationSchema = {
       zoom_out: 'Reducir tamaño del texto',
       zoom_reset: 'Restablecer tamaño del texto',
       toggle_task: 'Marcar / desmarcar tarea',
+      note_ai: 'Acciones de IA sobre la nota',
     },
     welcome: {
       new_workspace: 'Nueva bóveda',

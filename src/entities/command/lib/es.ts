@@ -24,6 +24,9 @@ export const categories: Record<keyof typeof enCategories, string> = {
 export const commands: Record<keyof typeof enCommands, CommandText> = {
   'cmd-agent-panel': { name: 'Agente: mostrar u ocultar el panel' },
   'cmd-agent-send-selection': { name: 'Agente: adjuntar la selección al mensaje' },
+  'cmd-note-ai-menu': { name: 'IA: acciones sobre la nota' },
+  'cmd-note-ai-summarize-note': { name: 'IA: resumir la nota' },
+  'cmd-note-ai-extract-actions': { name: 'IA: extraer acuerdos y tareas' },
   'cmd-split-view': { name: 'Dividir panel verticalmente (Split View)' },
   'cmd-new-tab': { name: 'Nueva pestaña vacía' },
   'cmd-next-tab': { name: 'Pestaña siguiente' },

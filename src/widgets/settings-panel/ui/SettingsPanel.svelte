@@ -255,6 +255,7 @@
         zoom_out: t('shortcutLabels.actions.zoom_out'),
         zoom_reset: t('shortcutLabels.actions.zoom_reset'),
         toggle_task: t('shortcutLabels.actions.toggle_task'),
+        note_ai: t('shortcutLabels.actions.note_ai'),
       },
     },
     {

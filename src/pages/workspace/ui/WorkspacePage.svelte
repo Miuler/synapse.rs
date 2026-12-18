@@ -19,7 +19,7 @@
   import {AcpPanel} from "@widgets/acp-panel";
   import {McpConfirm} from "@widgets/mcp-confirm";
   import {captureSelection} from "@features/acp-chat";
-  import { NoteAiSelectionToolbar, NoteAiPreview } from "@features/note-ai";
+  import { NoteAiSelectionToolbar, NoteAiPreview, NoteAiMenu, noteAi, type NoteAiAction } from "@features/note-ai";
   import {agentStore} from "@entities/acp-agent";
   import {WelcomeScreen} from "@widgets/welcome-screen";
   import {VaultExplorer, listenDiagramRenderRequests} from "@features/vault-explorer";
@@ -361,6 +361,20 @@
       endLine: sel.endLine,
     });
     setAgentPanelOpen(true);
+  }
+
+  /** Pestaña con el menú ✨ abierto. */
+  let noteAiMenuTab = $state<string | null>(null);
+
+  /** Acción de IA sobre toda la nota de `rel`; necesita el editor (no el modo lectura). */
+  function runNoteAiAction(rel: string | null, action: NoteAiAction) {
+    const view = rel ? markdownViewers[rel]?.getView() : null;
+    const cwd = appSettings.lastOpenedFolder;
+    if (!view || view.state.readOnly || !cwd || isStandaloneMode) {
+      showWorkspaceToast(t('noteAi.noEditor'));
+      return;
+    }
+    void noteAi.run(view, action, cwd, true);
   }
 
   function openAgentSettings() {
@@ -3926,6 +3940,25 @@
         action: sendSelectionToAgent,
       },
       {
+        id: "cmd-note-ai-menu",
+        category: "agent",
+        shortcut: shortcutsConfig.workspace.note_ai,
+        action: () => {
+          const rel = currentActiveNonGraphPath;
+          if (rel && isMarkdownFile(rel)) noteAiMenuTab = rel;
+        },
+      },
+      {
+        id: "cmd-note-ai-summarize-note",
+        category: "agent",
+        action: () => runNoteAiAction(currentActiveNonGraphPath, "summarize_note"),
+      },
+      {
+        id: "cmd-note-ai-extract-actions",
+        category: "agent",
+        action: () => runNoteAiAction(currentActiveNonGraphPath, "extract_actions"),
+      },
+      {
         id: "cmd-split-view",
         category: "view",
         shortcut: shortcutsConfig.workspace.split_view,
@@ -4894,6 +4927,16 @@
       }
       return;
     }
+    // Atajo `note_ai`: menú ✨ de la nota activa (también antes que el editor)
+    if (matchesShortcut(e, shortcutsConfig.workspace.note_ai)) {
+      const rel = currentActiveNonGraphPath;
+      if (rel && isMarkdownFile(rel) && !isStandaloneMode) {
+        e.preventDefault();
+        e.stopPropagation();
+        noteAiMenuTab = rel;
+      }
+      return;
+    }
     // Ctrl+Alt+A: adjuntar la selección al agente (antes de que el editor consuma la tecla)
     if (e.ctrlKey && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
       e.preventDefault();
@@ -5472,6 +5515,13 @@
                   </span>
                   {/if}
                     <span class="editor-title-spacer"></span>
+                    {#if isMarkdownFile(tabPath) && !isStandaloneMode}
+                      <NoteAiMenu
+                        bind:open={() => noteAiMenuTab === tabPath, (v) => (noteAiMenuTab = v ? tabPath : null)}
+                        shortcut={shortcutsConfig.workspace.note_ai}
+                        onRun={(action) => runNoteAiAction(tabPath, action)}
+                      />
+                    {/if}
                     {#if isMarkdownFile(tabPath)}
                       <button
                         type="button"

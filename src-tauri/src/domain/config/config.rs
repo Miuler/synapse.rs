@@ -168,6 +168,9 @@ pub struct WorkspaceShortcutsConfig {
     /// Marca o desmarca la casilla de tarea (`- [ ]` ↔ `- [x]`) de la línea del cursor
     #[serde(default = "default_ws_toggle_task")]
     pub toggle_task: String,
+    /// Abre el menú de acciones de IA de la nota activa
+    #[serde(default = "default_ws_note_ai")]
+    pub note_ai: String,
 }
 
 fn default_ws_quick_open() -> String {
@@ -261,6 +264,10 @@ fn default_ws_toggle_task() -> String {
     "Ctrl+Enter".to_string()
 }
 
+fn default_ws_note_ai() -> String {
+    "Ctrl+Alt+I".to_string()
+}
+
 impl Default for WorkspaceShortcutsConfig {
     fn default() -> Self {
         Self {
@@ -293,6 +300,7 @@ impl Default for WorkspaceShortcutsConfig {
             zoom_out: default_ws_zoom_out(),
             zoom_reset: default_ws_zoom_reset(),
             toggle_task: default_ws_toggle_task(),
+            note_ai: default_ws_note_ai(),
         }
     }
 }

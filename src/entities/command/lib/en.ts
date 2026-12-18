@@ -23,6 +23,9 @@ export const categories = {
 export const commands = {
   'cmd-agent-panel': { name: 'Agent: Show or hide the panel', keywords: ['toggle', 'chat'] },
   'cmd-agent-send-selection': { name: 'Agent: Attach selection to message', keywords: ['send selection', 'ask'] },
+  'cmd-note-ai-menu': { name: 'AI: Actions on the note', keywords: ['sparkles', 'agent'] },
+  'cmd-note-ai-summarize-note': { name: 'AI: Summarize note', keywords: ['summary', 'agent'] },
+  'cmd-note-ai-extract-actions': { name: 'AI: Extract agreements and tasks', keywords: ['todo', 'action items', 'agent'] },
   'cmd-split-view': { name: 'Split pane vertically (Split View)', keywords: ['side by side'] },
   'cmd-new-tab': { name: 'New empty tab' },
   'cmd-next-tab': { name: 'Next tab' },

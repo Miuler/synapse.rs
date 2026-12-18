@@ -872,6 +872,7 @@ export const en = {
       zoom_out: 'Decrease text size',
       zoom_reset: 'Reset text size',
       toggle_task: 'Check / uncheck task',
+      note_ai: 'AI actions on the note',
     },
     welcome: {
       new_workspace: 'New vault',

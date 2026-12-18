@@ -42,6 +42,8 @@ export interface WorkspaceShortcutsConfig {
   zoom_reset: string;
   /** Marca o desmarca la casilla de tarea de la línea del cursor (editor de Markdown). */
   toggle_task: string;
+  /** Abre el menú de acciones de IA de la nota activa. */
+  note_ai: string;
 }
 
 export interface ShortcutsConfig {
@@ -87,6 +89,7 @@ export const DEFAULT_SHORTCUTS_CONFIG: ShortcutsConfig = {
     zoom_out: 'Ctrl+-',
     zoom_reset: 'Ctrl+0',
     toggle_task: 'Ctrl+Enter',
+    note_ai: 'Ctrl+Alt+I',
   },
 };
 

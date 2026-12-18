@@ -72,6 +72,7 @@
           { label: t('shortcutsPanel.fixed.commentLines'), shortcut: 'Ctrl+/' },
           { label: t('shortcutsPanel.fixed.indent'), shortcut: 'Tab, Shift+Tab' },
           { label: t('shortcutLabels.actions.toggle_task'), shortcut: ws.toggle_task },
+          { label: t('shortcutLabels.actions.note_ai'), shortcut: ws.note_ai },
           { label: t('shortcutLabels.actions.zoom_in'), shortcut: ws.zoom_in },
           { label: t('shortcutLabels.actions.zoom_out'), shortcut: ws.zoom_out },
           { label: t('shortcutLabels.actions.zoom_reset'), shortcut: ws.zoom_reset },
