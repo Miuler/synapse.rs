@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Markdown: fenced code blocks in live edit mode are now syntax-highlighted per language (any language in the fence, loaded on demand), using the same `--syntax-*` theme colors as reading mode.
 - Agent chat: with the input empty, ↑/↓ browse the messages sent in the current conversation (like a shell history); keep pressing to go further back or forward, and the original draft comes back at the end.
 - Markdown: code blocks and inline code in live edit mode now share the reading-mode look (background, rounded corners, font size); inline code gets a subtle tint in both modes, driven by the `--code-block-bg` and `--code-inline-bg` variables.
 - Markdown: in live edit mode, heading numbers now match reading mode (same size, font and color as the title, dimmed), and level 1–2 headings get the same underline.

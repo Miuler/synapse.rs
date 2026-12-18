@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Markdown: los bloques de código con lenguaje en el modo edición en vivo se resaltan por sintaxis (cualquier lenguaje del bloque, cargado bajo demanda) con los mismos colores `--syntax-*` del tema que en lectura.
 - Chat del agente: con la caja vacía, ↑/↓ recorren los mensajes enviados en la conversación actual (como el historial de una terminal); sigue pulsando para ir más atrás o adelante y al final vuelve el borrador original.
 - Markdown: los bloques de código y el código en línea del modo edición en vivo comparten el aspecto de lectura (fondo, esquinas redondeadas, tamaño); el código en línea lleva un tinte sutil en ambos modos, controlado por las variables `--code-block-bg` y `--code-inline-bg`.
 - Markdown: en modo edición en vivo, la numeración de los títulos coincide con la de lectura (mismo tamaño, fuente y color que el título, atenuada) y los títulos de nivel 1–2 llevan la misma línea inferior.

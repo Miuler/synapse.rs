@@ -9,6 +9,7 @@
   import { yamlFrontmatter } from '@codemirror/lang-yaml';
   import { highlightLivePreviewPlugin } from '../lib/highlight-extension';
   import { mermaidLanguageDescription } from 'codemirror-lang-mermaid';
+  import { languages } from '@codemirror/language-data';
   import { syntaxHighlighting, HighlightStyle, foldEffect, unfoldEffect, foldService } from '@codemirror/language';
   import { tags } from '@lezer/highlight';
   import { vim } from '@replit/codemirror-vim';
@@ -555,6 +556,13 @@
     { tag: tags.quote, color: 'var(--text-secondary, #656d76)', fontStyle: 'italic' },
     { tag: tags.keyword, color: 'var(--syntax-keyword, #cf222e)', fontWeight: '600' },
     { tag: tags.comment, color: 'var(--syntax-comment, #6e7781)', fontStyle: 'italic' },
+    // Código dentro de bloques ```lang: las mismas variables --syntax-* que usa la vista de lectura
+    { tag: tags.string, color: 'var(--syntax-string, #0a3069)' },
+    { tag: [tags.number, tags.operator], color: 'var(--syntax-number, #0550ae)' },
+    { tag: [tags.bool, tags.null, tags.atom], color: 'var(--syntax-keyword, #cf222e)' },
+    { tag: [tags.variableName, tags.propertyName, tags.definition(tags.propertyName)], color: 'var(--syntax-variable, #953800)' },
+    { tag: [tags.typeName, tags.className], color: 'var(--syntax-type, #116329)' },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: 'var(--syntax-function, #8250df)' },
     { tag: tags.content, color: 'var(--text-primary, #1f2328)' },
   ]);
 
@@ -1176,7 +1184,7 @@
         gitDiffGutter(gitBaseContent),
         undoRedoExtension(),
         commentExtension(),
-        yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer, Strikethrough] }) }),
+        yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription, ...languages], extensions: [noSetextLezer, Strikethrough] }) }),
         highlightLivePreviewPlugin(),
         wikilinkAutocomplete,
         numberingCompartment.of(numberedHeadings()),
@@ -1381,7 +1389,7 @@
                 gitDiffGutter(gitBaseContent),
                 undoRedoExtension(),
           commentExtension(),
-                yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription], extensions: [noSetextLezer, Strikethrough] }) }),
+                yamlFrontmatter({ content: markdown({ codeLanguages: [mermaidLanguageDescription, ...languages], extensions: [noSetextLezer, Strikethrough] }) }),
           highlightLivePreviewPlugin(),
                 wikilinkAutocomplete,
                 numberingCompartment.of(numberedHeadings()),
