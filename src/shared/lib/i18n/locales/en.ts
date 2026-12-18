@@ -349,6 +349,7 @@ export const en = {
     lanes: {
       by: 'Group by',
     },
+    settings: { general: 'General' },
     copy: { card: 'Copy card', column: 'Copy column', done: 'Copied' },
     columns: {
       task: 'Task',

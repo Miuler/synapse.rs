@@ -38,7 +38,7 @@
   import { matchesSearch } from '../model/search';
   import { TABLE_COLUMNS, tableColumns, toggleColumn, type TableColumnKey } from '../model/table-columns';
   import AgingSettings from './AgingSettings.svelte';
-  import { readArchiveDays, validArchiveDays, writeArchiveDays } from '../model/archive';
+  import { readArchiveDays } from '../model/archive';
   import { isUndated, readAging, writeAging } from '../model/urgency';
   import { readGantt, writeGantt } from '../model/gantt';
   import { cascade } from '../model/schedule';
@@ -495,8 +495,7 @@
   <header class="board-toolbar">
     {#if currentView === 'kanban'}
       <label class="board-group">
-        {t('board.lanes.by')}
-        <select bind:value={lanesBy}>
+        <select aria-label={t('board.lanes.by')} title={t('board.lanes.by')} bind:value={lanesBy}>
           <option value="none">{t('board.group.none')}</option>
           <option value="assignee">{t('board.group.assignee')}</option>
           <option value="type">{t('board.group.type')}</option>
@@ -618,24 +617,6 @@
       {readOnly}
       onChange={(next) => write({ ...doc, extraFrontmatter: writeAging(doc.extraFrontmatter, next) })}
     />
-    {#if currentView === 'kanban'}
-      <label class="board-group" title={t('board.archive.hint')}>
-        {t('board.archive.short')}
-        <input
-          type="number"
-          min="0"
-          class="board-days"
-          disabled={readOnly}
-          value={archiveDays}
-          onchange={(e) => {
-            const days = validArchiveDays(e.currentTarget.valueAsNumber);
-            if (days === null) e.currentTarget.value = String(archiveDays);
-            else write({ ...doc, extraFrontmatter: writeArchiveDays(doc.extraFrontmatter, days) });
-          }}
-        />
-        d
-      </label>
-    {/if}
     <IssueSync bind:this={issues} {path} read={() => doc} write={save} {isNew} {readOnly} readTask={folder && store ? (id) => store!.readTask(id) : undefined} />
   </header>
 
@@ -862,18 +843,6 @@
   }
 
   .board-group select,
-  .board-days {
-    border: 1px solid var(--border-primary);
-    border-radius: 6px;
-    padding: 3px 6px;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-  }
-
-  .board-days {
-    width: 52px;
-  }
-
   .board-search {
     display: inline-flex;
     align-items: center;

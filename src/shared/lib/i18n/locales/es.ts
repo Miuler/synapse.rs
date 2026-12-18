@@ -350,6 +350,7 @@ export const es: TranslationSchema = {
     lanes: {
       by: 'Agrupar por',
     },
+    settings: { general: 'General' },
     copy: { card: 'Copiar tarjeta', column: 'Copiar columna', done: 'Copiado' },
     columns: {
       task: 'Tarea',

@@ -11,8 +11,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
-- Tableros Kanban: la columna Hecho pliega las tareas terminadas hace más de 14 días en una sección colapsada bajo una línea separadora («N con más de 14 d»); al pulsarla se despliega. Los días son un campo visible en la barra del tablero mientras se está en Kanban (0 lo desactiva).
-- Kanban: un botón de copiar en cada tarjeta y en la cabecera de cada columna deja en el portapapeles líneas como `* task in_progress (#id1000): Título (10%)`; la columna Hecho copia solo las tarjetas visibles, no las antiguas plegadas.
+- Tableros Kanban: la columna Hecho pliega las tareas terminadas hace más de 14 días en una sección colapsada bajo una línea separadora («N con más de 14 d»); al pulsarla se despliega. Los días se configuran en el diálogo de ajustes del tablero (⚙ junto a los botones del proveedor), en una pestaña «General» junto a la del proveedor (0 lo desactiva).
+- Kanban: un botón de copiar en cada tarjeta y en la cabecera de cada columna deja en el portapapeles líneas como `* task in_progress (#id1000): Título (10%)`, y también una lista HTML con viñetas, «tipo estado» en negrita y la referencia enlazada a la tarea si tiene dirección; la columna Hecho copia solo las tarjetas visibles, no las antiguas plegadas.
 - Kanban: «Agrupar por» pasa a la barra, a la izquierda del selector Tabla | Kanban | Gantt.
 - Los tableros con proveedor de tareas las traen solos cada 10 minutos mientras están abiertos. El reloj vive en el backend; tras un fallo espera cada vez más (hasta una hora), y si el tablero está ocupado (otra sincronización, una revisión o sus ajustes abiertos) lo deja para la siguiente vuelta. Lo que trae cambios, y el primer fallo de una racha, queda en el historial de notificaciones; lo que no trae nada, no.
 - Barra de estado: un indicador de tareas programadas, que no se ve si no hay ninguna. Muestra cuántas hay, gira mientras una se ejecuta y se pone en rojo si alguna falló; al hacer clic lista cada tarea con su última y próxima ejecución, y botones para ejecutarla ya, pausarla o abrir su tablero.

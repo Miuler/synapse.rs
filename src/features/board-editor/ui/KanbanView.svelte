@@ -2,7 +2,8 @@
   import { ResizeHandle } from '@shared/ui/resize-handle';
   import { tick } from 'svelte';
   import { Calendar, Copy, MessageSquare, Plus } from 'lucide-svelte';
-  import { tasksText } from '../model/copy';
+  import { tasksHtml, tasksText } from '../model/copy';
+  import { writeRichClipboard } from '@shared/lib/rich-copy';
   import { t } from '@shared/lib/i18n';
   import Avatar from './Avatar.svelte';
   import type { IssueSource } from '../model/issue-sync';
@@ -216,7 +217,7 @@
   let copied = $state<string | null>(null);
   async function copyText(key: string, list: BoardTask[]) {
     if (!list.length) return;
-    await navigator.clipboard?.writeText(tasksText(list)).catch(() => {});
+    await writeRichClipboard({ html: tasksHtml(list), text: tasksText(list) });
     copied = key;
     setTimeout(() => copied === key && (copied = null), 1200);
   }

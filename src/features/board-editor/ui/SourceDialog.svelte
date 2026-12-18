@@ -14,6 +14,7 @@
   import { fetchIssues, filterQuery, filterValues } from '../api/issues.api';
   import type { Connection } from '../api/connections.api';
   import { usesFilter, type Criterion, type IssueFilter, type IssueProvider, type IssueSource } from '../model/issue-sync';
+  import { validArchiveDays } from '../model/archive';
   import { openConfigDraft, type DraftChange, type QueryMode, type SourceDraft } from '../model/config-draft';
 
   interface Props {
@@ -25,11 +26,13 @@
     /** Recién creado el tablero: cancelar lo deja solo local. */
     isNew?: boolean;
     errorText: (error: unknown) => string;
-    onSave: (source: IssueSource) => void;
+    /** Días desde los que las hechas se pliegan en el Kanban; 0, nunca. */
+    archiveDays: number;
+    onSave: (source: IssueSource, archiveDays: number) => void;
     onClose: () => void;
   }
 
-  let { source, columns, provider, connections, isNew = false, errorText, onSave, onClose }: Props = $props();
+  let { source, columns, provider, connections, isNew = false, errorText, archiveDays, onSave, onClose }: Props = $props();
 
   // El panel edita una copia de lo que había al abrirlo
   const initial = untrack(() => source);
@@ -50,6 +53,8 @@
   let marks = $state<Record<string, boolean>>({});
   let tokenField = $state<ReturnType<typeof AzureTokenField>>();
   let panel = $state<HTMLDivElement>();
+  let tab = $state<'general' | 'source'>(untrack(() => isNew) ? 'source' : 'general');
+  let days = $state(untrack(() => archiveDays));
   let error = $state('');
   let saving = $state(false);
   /** El origen listo para guardar, a la espera de confirmar que se desvinculan las tareas. */
@@ -153,6 +158,11 @@
       // El token no va en el tablero; si no se puede guardar, el diálogo sigue abierto con el motivo
       if (tokenField && !(await tokenField.save())) return;
       // Lo que no se edita aquí (vínculos, fechas) es lo que el tablero tenga ahora
+      if (!scope.trim()) {
+        tab = 'source';
+        error = t('issues.projectUrl');
+        return;
+      }
       const next: IssueSource = { ...$state.snapshot(source), provider: provider.id, connection, scope: scope.trim() };
       const optional = { issue_type: issueType.trim(), assignee: assignee.trim() };
       for (const key of ['issue_type', 'assignee'] as const) {
@@ -184,7 +194,7 @@
         unlinking = next;
         return;
       }
-      onSave(next);
+      onSave(next, days);
     } catch (cause) {
       error = errorText(cause);
     } finally {
@@ -204,7 +214,26 @@
     {isNew ? t('issues.source.newTitle') : t('issues.settingsTitle', { provider: provider.name })}
   </h2>
   <p class="note assistant-note">{t('issues.assistant.notice')}</p>
-  <form class="source-form" onsubmit={save}>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" aria-selected={tab === 'general'} class:active={tab === 'general'} onclick={() => (tab = 'general')}>{t('board.settings.general')}</button>
+    <button type="button" role="tab" aria-selected={tab === 'source'} class:active={tab === 'source'} onclick={() => (tab = 'source')}>{provider.name}</button>
+  </div>
+  <form class="source-form" onsubmit={save} novalidate>
+    <div class="tab-body" class:gone={tab !== 'general'}>
+      <label title={t('board.archive.hint')}>
+        {t('board.archive.setting')}
+        <input
+          type="number"
+          min="0"
+          bind:value={days}
+          onchange={(e) => {
+            if (validArchiveDays(e.currentTarget.valueAsNumber) === null) days = archiveDays;
+          }}
+        />
+      </label>
+      <p class="note">{t('board.archive.hint')}</p>
+    </div>
+    <div class="tab-body" class:gone={tab !== 'source'}>
     {#if own.length}
       <label>
         {t('issues.source.connection')}
@@ -310,6 +339,8 @@
       {/if}
     {/key}
 
+    </div>
+
     {#if error}<p class="note error" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="cancel" onclick={onClose}>
@@ -332,7 +363,7 @@
     unlinking = null;
     if (!next) return;
     delete next.links;
-    onSave(next);
+    onSave(next, days);
   }}
   onCancel={() => (unlinking = null)}
 />
@@ -379,6 +410,36 @@
     border-radius: 999px;
     background: var(--accent);
     color: white;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border-primary);
+  }
+
+  .tabs button {
+    padding: 6px 12px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .tabs button.active {
+    color: var(--text-primary);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .tab-body.gone {
+    display: none;
   }
 
   .source-form {

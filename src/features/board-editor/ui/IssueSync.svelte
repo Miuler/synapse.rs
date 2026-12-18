@@ -4,6 +4,7 @@
   import { CloudDownload, CloudUpload, Settings2, X } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
   import SourceDialog from './SourceDialog.svelte';
+  import { readArchiveDays, writeArchiveDays } from '../model/archive';
   import { notificationStore } from '@shared/lib/notifications';
   import { schedulerStore } from '@shared/lib/scheduler';
   import { azureToken } from '../api/azure-devops.api';
@@ -94,8 +95,9 @@
     }
   }
 
-  function saveSource(source: IssueSource) {
-    write({ ...read(), source });
+  function saveSource(source: IssueSource, archiveDays: number) {
+    const doc = read();
+    write({ ...doc, source, extraFrontmatter: writeArchiveDays(doc.extraFrontmatter, archiveDays) });
     editing = null;
     messages = [];
   }
@@ -424,6 +426,7 @@
     connections={editing.connections}
     isNew={editing.isNew}
     {errorText}
+    archiveDays={readArchiveDays(read().extraFrontmatter)}
     onSave={saveSource}
     onClose={() => (editing = null)}
   />
