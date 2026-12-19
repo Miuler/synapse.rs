@@ -159,6 +159,42 @@ it('la etiqueta quitada aquí no vuelve al traer y se envía al proveedor', asyn
   expect(task()).not.toContain('Arquitectura');
 }, 90_000);
 
+it('«Enviar cambios» del detalle revisa la tarea allí mismo y solo envía al confirmar', async () => {
+  writes.length = 0;
+  await s.browser.$('.tab-pane:not(.hidden) .card .card-title').doubleClick();
+  const input = await s.browser.$('.task-dialog .detail-progress input');
+  await input.waitForExist({ timeout: 10_000 });
+  await input.setValue('50');
+  await s.browser.keys('Tab');
+  await until(() => task().includes('- progress: 50%'), 'no se guardó el avance');
+
+  await s.browser.$('.task-dialog .task-push').click();
+  await s.browser.$('.task-dialog .task-push-review').waitForExist({ timeout: 15_000 });
+  expect(await s.browser.$('.task-dialog .task-push-review').getText()).toContain('Avance: 65% → 50%');
+  expect(writes).toEqual([]);
+  // Cancelar no envía nada
+  await s.browser.$('.task-dialog .task-push-review button:not(.primary)').click();
+  await s.browser.pause(500);
+  expect(writes).toEqual([]);
+
+  await s.browser.$('.task-dialog .task-push').click();
+  await s.browser.$('.task-dialog .task-push-confirm').waitForExist({ timeout: 15_000 });
+  await s.browser.$('.task-dialog .task-push-confirm').click();
+  await until(
+    async () => (await s.browser.$('.task-dialog .task-push-result').getText().catch(() => '')).includes('Enviado a'),
+    'no confirmó el envío',
+  );
+  expect(writes).toEqual([[{ op: 'add', path: '/fields/Microsoft.VSTS.Scheduling.RemainingWork', value: 50 }]]);
+  // El diálogo sigue abierto, y ya no queda nada
+  await s.browser.$('.task-dialog .task-push').click();
+  await until(
+    async () => (await s.browser.$('.task-dialog .task-push-result').getText().catch(() => '')).includes('No hay nada que enviar'),
+    'volvió a proponer el avance',
+  );
+  await s.browser.keys('Escape');
+  await s.browser.pause(500);
+}, 90_000);
+
 it('la opción se quita desde la configuración del tablero', async () => {
   await s.browser.$('.issues-settings').click();
   await s.browser.$('.issues-dialog [role="tab"]:nth-child(2)').waitForExist({ timeout: 15_000 });

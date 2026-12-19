@@ -619,6 +619,18 @@ export function autoChanges(plan: PushPlan, ids: string[]): { send: PushChange[]
   return { send, held };
 }
 
+/** Lo pendiente de una sola tarea, para revisarlo y enviarlo desde su detalle. */
+export interface TaskPushPlan {
+  /** `null`: nada que enviar. */
+  change: PushChange | null;
+  /** Avisos de esa tarea: lo que el proveedor no admite, o que ya no existe allí. */
+  notes: string[];
+  /** Nombre del proveedor. */
+  provider: string;
+  /** El avance que tiene ahora en el proveedor, como texto. */
+  remoteProgress: string;
+}
+
 /** Los campos de una tarea existente que se pueden escribir. */
 export interface IssueFields {
   title?: string;

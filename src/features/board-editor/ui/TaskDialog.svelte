@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { DateField } from '@shared/ui/date-field';
-  import { ExternalLink, SquareCheckBig, Send, Pencil, Copy, Check, Hash, ListOrdered } from 'lucide-svelte';
+  import { ExternalLink, SquareCheckBig, Send, Pencil, Copy, Check, Hash, ListOrdered, CloudUpload } from 'lucide-svelte';
   import { ResizableDialog } from '@shared/ui/dialog-resize';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
   import { CodeEditor } from '@shared/ui/code-editor';
@@ -19,7 +19,8 @@
   import { openExternalUrl } from '@shared/lib/external-link';
   import { tasksHtml, tasksText } from '../model/copy';
   import type { BoardColumn, BoardComment, BoardTask } from '../model/board.svelte';
-  import type { IssueLink } from '../model/issue-sync';
+  import { hasChanges, type IssueLink, type PushChange, type TaskPushPlan } from '../model/issue-sync';
+  import ChangeLines from './ChangeLines.svelte';
   import {
     awaitsProviderDescription,
     ownDescription,
@@ -53,12 +54,73 @@
     onSaveEntry: (entry: EntryRef, text: string) => Promise<void>;
     /** Cambiar la descripción de aquí por la del proveedor en el próximo «Traer». */
     onTakeProviderDescription: (previous: string) => Promise<void>;
+    /** Lo pendiente de enviar de esta tarea, leído ahora del proveedor; solo en las vinculadas. */
+    onPlanPush?: () => Promise<TaskPushPlan>;
+    /** Envía lo revisado; devuelve los errores, ya como texto. */
+    onPush?: (change: PushChange) => Promise<string[]>;
   }
 
   let {
     task, tasks, columns, link, links, file, folder, errorText, onClose, onSelectTask, onAddComment, onUpdate,
-    onSaveDescription, onSaveEntry, onTakeProviderDescription, readOnly = false,
+    onSaveDescription, onSaveEntry, onTakeProviderDescription, readOnly = false, onPlanPush, onPush,
   }: Props = $props();
+
+  // «Enviar cambios»: se lee la tarea del proveedor, se revisa aquí mismo y solo se envía al confirmar
+  let pushPlan = $state<TaskPushPlan | null>(null);
+  let pushBusy = $state(false);
+  /** El resultado del último intento: lo enviado, que no había nada, o los errores. */
+  let pushNotes = $state<{ text: string; warning?: boolean }[]>([]);
+  let pushWithDescription = $state(false);
+  let pushWithEdits = $state(false);
+
+  async function planPush() {
+    if (!onPlanPush) return;
+    pushBusy = true;
+    pushNotes = [];
+    pushPlan = null;
+    try {
+      const plan = await onPlanPush();
+      const notes = plan.notes.map((text) => ({ text, warning: true }));
+      if (plan.change) {
+        pushWithDescription = false;
+        pushWithEdits = false;
+        pushPlan = plan;
+        pushNotes = notes;
+      } else {
+        pushNotes = [...notes, { text: t('issues.nothingToSend') }];
+      }
+    } catch (error) {
+      pushNotes = [{ text: errorText(error), warning: true }];
+    } finally {
+      pushBusy = false;
+    }
+  }
+
+  /** Lo que sale: lo que puede perder formato solo si se marcó. */
+  let pushOutgoing = $derived.by(() => {
+    const change = pushPlan?.change;
+    if (!change) return null;
+    const next = { ...change };
+    if (next.description?.lossy && !pushWithDescription) delete next.description;
+    if (!pushWithEdits) delete next.edits;
+    return hasChanges(next) ? next : null;
+  });
+
+  async function confirmPush() {
+    const plan = pushPlan;
+    const change = pushOutgoing;
+    if (!onPush || !plan || !change) return;
+    pushBusy = true;
+    try {
+      const errors = await onPush($state.snapshot(change) as PushChange);
+      pushPlan = null;
+      pushNotes = errors.length
+        ? errors.map((text) => ({ text, warning: true }))
+        : [{ text: t('board.detail.pushSent', { provider: plan.provider }) }];
+    } finally {
+      pushBusy = false;
+    }
+  }
   const formatHandle = (name?: string) => (name ? (name.startsWith('@') ? name : `@${name}`) : undefined);
   const formatDateTime = (iso?: string) => (iso ? iso.replace('T', ' ').replace(/Z$/, '').slice(0, 19) : undefined);
 
@@ -774,6 +836,7 @@
     ></div>
 
     <aside class="task-side" style="width: {sideWidth}px;">
+      <div class="task-side-top">
       <!-- El estado es la insignia: al elegir otro, la tarea cambia de columna -->
       <select
         class="detail-status"
@@ -788,6 +851,50 @@
         {/each}
         {#if !column}<option value={task.status}>{task.status}</option>{/if}
       </select>
+      {#if onPlanPush && onPush && !readOnly}
+        <button type="button" class="task-push" disabled={pushBusy} title={t('board.detail.pushHint')} onclick={planPush}>
+          <CloudUpload size={14} /> {t('board.detail.push')}
+        </button>
+      {/if}
+      </div>
+
+      {#if pushPlan?.change}
+        {@const change = pushPlan.change}
+        <div class="task-push-review">
+          <strong>{t('board.detail.pushTitle', { provider: pushPlan.provider })}</strong>
+          <ChangeLines {change} provider={pushPlan.provider} remoteProgress={pushPlan.remoteProgress} />
+          {#if change.description?.lossy}
+            <label class="task-push-option">
+              <input type="checkbox" bind:checked={pushWithDescription} />
+              <span>
+                <small class="warning">{t('issues.descriptionLossy', { provider: pushPlan.provider })}</small>
+                <small>{t('issues.descriptionChange', { text: change.description.text.slice(0, 200) })}</small>
+              </span>
+            </label>
+          {/if}
+          {#if change.edits}
+            <label class="task-push-option">
+              <input type="checkbox" bind:checked={pushWithEdits} />
+              <span>
+                <small class="warning">{t('issues.commentEdits', { provider: pushPlan.provider })}</small>
+                {#each change.edits as edit (edit.remote)}<small>{t('issues.commentChange', { text: edit.text })}</small>{/each}
+                {#if change.stale}<small class="warning">{t('issues.staleChange', { provider: pushPlan.provider })}</small>{/if}
+              </span>
+            </label>
+          {/if}
+          {#each pushNotes as note (note.text)}<small class:warning={note.warning}>{note.text}</small>{/each}
+          <div class="task-push-actions">
+            <button type="button" disabled={pushBusy} onclick={() => (pushPlan = null)}>{t('common.cancel')}</button>
+            <button type="button" class="primary task-push-confirm" disabled={pushBusy || !pushOutgoing} onclick={confirmPush}>
+              {t('board.detail.pushConfirm')}
+            </button>
+          </div>
+        </div>
+      {:else if pushNotes.length}
+        <div class="task-push-result">
+          {#each pushNotes as note (note.text)}<small class:warning={note.warning}>{note.text}</small>{/each}
+        </div>
+      {/if}
 
       <h3>{t('board.detail.details')}</h3>
       <dl class="details">
@@ -1454,6 +1561,71 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--text-primary);
+  }
+
+  .task-side-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-self: stretch;
+  }
+
+  .task-push {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .task-push-review,
+  .task-push-result {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    font-size: 12px;
+  }
+
+  .task-push-review small,
+  .task-push-result small {
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .task-push-review .warning,
+  .task-push-result .warning {
+    color: var(--warning, #d97706);
+  }
+
+  .task-push-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .task-push-option span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .task-push-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .task-push-actions .primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
   }
 
   .task-side .detail-status {

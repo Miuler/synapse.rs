@@ -23,8 +23,10 @@
     type IssueSource,
     type PushChange,
     type PushPlan,
+    type TaskPushPlan,
   } from '../model/issue-sync';
   import type { BoardDocument } from '../model/board.svelte';
+  import ChangeLines from './ChangeLines.svelte';
 
   interface Props {
     /** El tablero tal como está ahora: se vuelve a leer después de cada llamada. */
@@ -328,6 +330,59 @@
         t('issues.sent', { updated: result.updated, created: result.created, comments: result.comments }),
         ...result.errors.map((e) => `${e.taskId}: ${errorText(e.error)}`),
       ];
+      return result;
+  }
+
+  /** El proveedor declarado del origen del tablero. */
+  async function declaredProvider(source: IssueSource): Promise<IssueProvider> {
+    await loadProviders();
+    const declared = providers.find((p) => p.id === source.provider);
+    if (!declared) throw { kind: 'unknown_provider', detail: source.provider } satisfies IssueError;
+    return declared;
+  }
+
+  /** Lo pendiente de enviar de una tarea vinculada, leído ahora del proveedor: para el detalle. */
+  export async function planTask(taskId: string): Promise<TaskPushPlan> {
+    const source = read().source;
+    const link = source?.links?.[taskId];
+    if (!source?.scope || !link) return { change: null, notes: [], provider: '', remoteProgress: '—' };
+    if (busy || review) return { change: null, notes: [t('issues.busy')], provider: '', remoteProgress: '—' };
+    busy = true;
+    try {
+      const declared = await declaredProvider(source);
+      const { items, editable } = await fetchIssues(source, '', [link.id]);
+      const local: Record<string, string> = {};
+      if (readTask) local[taskId] = (await readTask(taskId)).task.description;
+      const doc = read();
+      if (doc.source?.scope !== source.scope) return { change: null, notes: [], provider: declared.name, remoteProgress: '—' };
+      descriptions = local;
+      const plan = buildPushPlan(doc, declared, items, { descriptions, editable });
+      const change = plan.changes.find((c) => c.taskId === taskId) ?? null;
+      const notes = plan.unsupported.filter((u) => u.taskId === taskId).map(unsupportedText);
+      if (plan.missing.some((m) => m.taskId === taskId)) notes.push(t('issues.missing', { ids: link.id }));
+      return { change, notes, provider: declared.name, remoteProgress: change ? remoteProgressText(change) : '—' };
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** Envía lo revisado de una tarea desde el detalle; devuelve los errores, ya como texto. */
+  export async function sendTask(change: PushChange): Promise<string[]> {
+    const source = read().source;
+    if (!source?.scope) return [];
+    if (busy || review) return [t('issues.busy')];
+    busy = true;
+    try {
+      const declared = await declaredProvider(source);
+      const result = await deliver(source, declared, [change], []);
+      const errors = result.errors.filter((e) => e.taskId === change.taskId).map((e) => errorText(e.error));
+      if (!errors.length) held = held.filter((id) => id !== change.taskId);
+      return errors;
+    } catch (error) {
+      return [errorText(error)];
+    } finally {
+      busy = false;
+    }
   }
 
   // Envío automático: se activa por tablero y en este equipo, no en el archivo, para que un tablero
@@ -480,17 +535,7 @@
                 <input type="checkbox" bind:checked={chosen[change.taskId]} />
                 <span>
                   <strong>#{change.item.id} {taskTitle(change.taskId)}</strong>
-                  {#if change.title !== undefined}<small>{t('issues.titleChange', { from: change.item.title, to: change.title })}</small>{/if}
-                  {#if change.state !== undefined}<small>{t('issues.stateChange', { from: change.item.state.name, to: change.state })}</small>{/if}
-                  {#if change.type !== undefined}<small>{t('issues.typeChange', { from: change.item.type, to: change.type })}</small>{/if}
-                  {#if change.assignee !== undefined}<small>{t('issues.assigneeChange', { from: change.item.assignee?.name || '—', to: change.assignee || '—' })}</small>{/if}
-                  {#if change.startDate !== undefined}<small>{t('issues.startChange', { from: change.item.start_date || '—', to: change.startDate })}</small>{/if}
-                  {#if change.dueDate !== undefined}<small>{t('issues.dueChange', { from: change.item.due_date || '—', to: change.dueDate || '—' })}</small>{/if}
-                  {#if change.tags !== undefined}<small>{t('issues.tagsChange', { from: change.item.labels?.join(', ') || '—', to: change.tags.join(', ') || '—' })}</small>{/if}
-                  {#if change.progress !== undefined}<small>{t('issues.progressChange', { from: remoteProgressText(change), to: `${change.progress}%` })}</small>{/if}
-                  {#if change.description && !change.description.lossy}<small>{t('issues.descriptionChange', { text: change.description.text.slice(0, 200) })}</small>{/if}
-                  {#each change.comments as comment (comment.timestamp)}<small>{t('issues.commentChange', { text: comment.text })}</small>{/each}
-                  {#if change.conflict}<small class="warning">{t('issues.conflictChange', { provider: name })}</small>{/if}
+                  <ChangeLines {change} provider={name} remoteProgress={remoteProgressText(change)} />
                 </span>
               </label>
               {#if change.description?.lossy}

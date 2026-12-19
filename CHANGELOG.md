@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards: the detail of a linked task has a «Send changes» button next to its status. It reads the task from the provider, shows right there what would change (the same lines as «Push», such as «Progress: 70% → 65%») and sends only on «Confirm»; «Cancel» sends nothing, and the dialog stays open with the result. It also sends what «Send on save» held back.
 - Boards: with progress synced through «Remaining Work», changing a task's progress (in the detail, the table or the Gantt) updates its «Remaining work» at once to 100 − progress, and «Pull» keeps it in step with a local progress not yet pushed.
 - Boards: a board synced with Azure DevOps can sync task progress through «Remaining Work» read as the percentage left (progress = 100 − Remaining Work), for processes that label that field «Task % Remaining». It is an option in the board's Azure DevOps settings, off by default; «Pull» brings the progress, «Push» sends it (shown in the review as «Progress: 70% → 80%»), and progress changed on both sides is not overwritten without checking it.
 - Quick open: a folder's `index.md` is now shown with a folder icon, so it stands out as the folder's page.

@@ -800,6 +800,8 @@
           onSaveEntry={(entry, text) => saveEntry(selectedTask!.id, entry, text)}
           onTakeProviderDescription={(previous) =>
             editFile(selectedTask!.id, (file) => takeProviderDescription(file, previous))}
+          onPlanPush={issues && doc.source?.links?.[selectedTask.id] ? () => issues!.planTask(selectedTask!.id) : undefined}
+          onPush={issues ? (change) => issues!.sendTask(change) : undefined}
         />
       {/key}
     {/if}
