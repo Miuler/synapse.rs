@@ -1166,6 +1166,23 @@
     '.cm-md-callout-widget, .cm-board-ref, .cm-mermaid-widget-block': {
       display: 'flow-root',
     },
+    /* Las líneas en blanco del fuente ya separan la cita del resto: sin margen propio queda
+       como en modo lectura, donde esas líneas no existen */
+    '.cm-md-callout-widget .callout': {
+      margin: '0.25em 0',
+    },
+    /* `.cm-content` usa `pre-wrap`: los saltos de línea que deja marked entre las etiquetas
+       del callout se pintarían como líneas vacías arriba y abajo del texto */
+    '.cm-md-callout-widget': {
+      whiteSpace: 'normal',
+    },
+    '.cm-md-callout-widget .callout-content p': {
+      margin: '0 0 1em',
+      lineHeight: '1.6',
+    },
+    '.cm-md-callout-widget .callout-content > :last-child': {
+      marginBottom: '0',
+    },
     '.cm-table-widget-container': {
       display: 'flow-root',
       maxWidth: '100%',

@@ -35,6 +35,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 - Chat del agente: los resaltados `==texto==` y `==🔴texto==` en las respuestas del agente ahora se pintan, y también las citas: el chat usa el mismo render de Markdown compartido que las notas.
 - Chat del agente: el historial de conversaciones cerradas muestra las fechas en estilo ISO (`12-18 23:10`).
+- Markdown: las citas en modo edición ya no tienen líneas vacías de más arriba y abajo del texto; se ven como en modo lectura.
 - Notas Markdown: el botón del índice junto al título ahora es más ancho, con la etiqueta «Índice» y una flecha que se invierte mientras el índice está abierto, para distinguirlo de los botones de icono vecinos.
 
 ### Corregido
