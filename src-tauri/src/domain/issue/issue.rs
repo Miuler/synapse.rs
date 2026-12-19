@@ -157,6 +157,8 @@ pub struct IssueChanges {
     /// Azure DevOps: `Microsoft.VSTS.Scheduling.RemainingWork` (horas, o el % que falta en procesos
     /// que lo usan así).
     pub remaining_work: Option<f64>,
+    /// Todas las etiquetas que deben quedar; vacía, ninguna.
+    pub tags: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

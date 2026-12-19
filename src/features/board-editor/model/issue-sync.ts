@@ -36,6 +36,8 @@ export interface IssueLink {
   dueDate?: string;
   /** Avance que tenía el proveedor en la última sincronización (con `progress_from`). */
   progress?: number;
+  /** Etiquetas que tenía el proveedor en la última sincronización. */
+  tags?: string[];
 }
 
 export type Criterion = 'type' | 'state' | 'assignee' | 'iteration' | 'area' | 'tag';
@@ -216,6 +218,11 @@ export function remoteProgress(source: IssueSource, item: Issue): number | undef
   return Math.min(100, Math.max(0, Math.round(100 - remaining)));
 }
 
+/** «Remaining Work» que corresponde a un avance, si el tablero lo toma de allí. */
+export function remainingFor(source: IssueSource | undefined, progress: number): string | undefined {
+  return source?.progress_from === 'remaining_percent' ? String(100 - progress) : undefined;
+}
+
 /** El filtro por criterios sigue valiendo mientras su consulta no se haya editado a mano. */
 export function usesFilter(source: IssueSource): source is IssueSource & { filter: IssueFilter } {
   return !!source.filter && !!source.query && source.query.trim() === source.filter_query?.trim();
@@ -301,12 +308,28 @@ export function applyPull(
       if (remote !== link[field]) conflict = true;
     }
 
+    // Las etiquetas quitadas o añadidas aquí no vuelven al traer: se envían con «Enviar»
+    const [localTags, remoteTags] = [task.tags ?? [], item.labels ?? []];
+    if (sameSet(localTags, remoteTags) || (link.tags !== undefined && sameSet(localTags, link.tags))) {
+      base.tags = remoteTags;
+    } else {
+      if (task.tags?.length) next.tags = task.tags;
+      else delete next.tags;
+      if (link.tags === undefined || !sameSet(remoteTags, link.tags)) conflict = true;
+    }
+
     // El avance, como los demás: lo cambiado aquí desde la última vez no se pisa
     const progress = remoteProgress(source, item);
     if (progress === undefined) delete base.progress;
     else if (task.progress === progress || task.progress === link.progress || (link.progress === undefined && task.progress === 0)) {
       next.progress = base.progress = progress;
     } else if (progress !== link.progress) conflict = true;
+    // El remanente que se ve sigue al avance que queda aquí, aunque aún no se haya enviado
+    const kept = next.progress ?? task.progress;
+    if (progress !== undefined || kept > 0) {
+      const remaining = remainingFor(source, kept);
+      if (remaining !== undefined) next.remainingWork = remaining;
+    }
 
     const title = cellText(item.title);
     if (task.title === title) base.title = title;
@@ -368,7 +391,14 @@ export function applyPull(
       comments: [],
       ...remoteFields(item),
     });
-    links[id] = { id: item.id, title, state: item.state.name, column: status, ...(progress !== undefined && { progress }) };
+    links[id] = {
+      id: item.id,
+      title,
+      state: item.state.name,
+      column: status,
+      tags: item.labels ?? [],
+      ...(progress !== undefined && { progress }),
+    };
     added++;
   }
 
@@ -389,6 +419,8 @@ export interface PushChange {
   dueDate?: string;
   /** Avance de aquí que se envía (con `progress_from`). */
   progress?: number;
+  /** Todas las etiquetas que deben quedar en el proveedor; solo si cambiaron aquí. */
+  tags?: string[];
   /** Predecesoras que deben quedar en el proveedor (referencias `AB#n`); solo si cambian. */
   predecessors?: string[];
   /** `lossy`: al reescribirla se pierde formato del proveedor, así que solo se envía si se marca. */
@@ -418,7 +450,7 @@ export interface PushPlan {
 
 /** Si un cambio lleva algo que enviar. */
 export const hasChanges = (c: PushChange) =>
-  [c.title, c.state, c.type, c.assignee, c.startDate, c.dueDate, c.progress, c.description].some((v) => v !== undefined) ||
+  [c.title, c.state, c.type, c.assignee, c.startDate, c.dueDate, c.progress, c.tags, c.description].some((v) => v !== undefined) ||
   c.comments.length > 0 ||
   !!c.edits?.length;
 
@@ -517,6 +549,14 @@ export function buildPushPlan(
       change[field] = local;
       change.conflict ||= remote !== previous;
     }
+    {
+      const [local, remote, previous] = [task.tags ?? [], item.labels ?? [], link.tags];
+      // Sin las de la última vez no se sabe quién cambió: se envía, pero para revisarlo
+      if (!sameSet(local, remote) && (previous === undefined || !sameSet(local, previous)) && can('tags')) {
+        change.tags = local;
+        change.conflict ||= previous === undefined || !sameSet(remote, previous);
+      }
+    }
     if (source.progress_from) {
       const [local, remote, previous] = [task.progress, remoteProgress(source, item), link.progress];
       // Sin valor anterior (nunca se trajo uno), se envía si aquí hay avance o allí otro distinto
@@ -592,6 +632,8 @@ export interface IssueFields {
   description?: string;
   /** Azure DevOps: `Microsoft.VSTS.Scheduling.RemainingWork`. */
   remaining_work?: number;
+  /** Todas las que deben quedar; vacío, ninguna. */
+  tags?: string[];
 }
 
 /** Escrituras en el proveedor. */
@@ -658,6 +700,7 @@ export async function runPush(
           predecessors: change.predecessors,
           description: change.description?.text,
           remaining_work: change.progress === undefined ? undefined : 100 - change.progress,
+          tags: change.tags,
         }).filter(([, value]) => value !== undefined),
       );
       if (Object.keys(fields).length) {
@@ -674,6 +717,7 @@ export async function runPush(
         if (change.startDate !== undefined) delete link.start;
         if (change.dueDate !== undefined) delete link.dueDate;
         if (change.progress !== undefined) link.progress = remoteProgress(read().source!, item) ?? change.progress;
+        if (change.tags !== undefined) link.tags = item.labels ?? change.tags;
         // Aquí queda como la guardó el proveedor: si no, parecería cambiada otra vez
         let kept: { text: string; over: string } | undefined;
         if (change.description) {
@@ -683,6 +727,13 @@ export async function runPush(
         }
         save(change.taskId, { ...link }, undefined, kept);
         result.updated++;
+        // El proveedor respondió bien pero no dejó las etiquetas pedidas: que no pase por enviado
+        if (change.tags !== undefined && !sameSet(change.tags, item.labels ?? [])) {
+          result.errors.push({
+            taskId: change.taskId,
+            error: new Error(`tags not applied: sent «${change.tags.join(', ')}», kept «${(item.labels ?? []).join(', ')}»`),
+          });
+        }
       }
       await sendComments(change.taskId, link, change.comments);
       for (const edit of change.edits ?? []) {
@@ -719,6 +770,7 @@ export async function runPush(
         title: cellText(item.title),
         state: item.state.name,
         column: initial,
+        tags: item.labels ?? [],
         ...(description && { description: fingerprint(description) }),
       };
       save(taskId, { ...link });

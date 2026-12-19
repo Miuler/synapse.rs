@@ -65,7 +65,7 @@ describe('Traer', () => {
     expect(result.updated).toBe(1);
     expect(result.conflicts).toEqual([]);
     // Lo local sigue pendiente de enviar
-    expect(result.doc.source!.links!.t2).toEqual(link(2, 'Suyo', 'To Do', 'todo'));
+    expect(result.doc.source!.links!.t2).toEqual({ ...link(2, 'Suyo', 'To Do', 'todo'), tags: [] });
   });
 
   it('si cambió en los dos lados, conserva lo local y avisa', () => {
@@ -73,7 +73,7 @@ describe('Traer', () => {
     const result = applyPull(doc, provider, [item(1, 'Remoto', 'Done')], ['1'], '2026-02-02');
     expect(result.doc.tasks[0]).toMatchObject({ title: 'Local', status: 'doing' });
     expect(result.conflicts).toEqual(['t1']);
-    expect(result.doc.source!.links!.t1).toEqual(link(1, 'Base', 'To Do', 'todo'));
+    expect(result.doc.source!.links!.t1).toEqual({ ...link(1, 'Base', 'To Do', 'todo'), tags: [] });
   });
 
   it('pone cada estado en la columna de su categoría aunque su nombre no se conozca', () => {
@@ -203,7 +203,7 @@ describe('Enviar', () => {
     expect(result).toMatchObject({ created: 1, comments: 1 });
     expect(result.errors.map((e) => e.taskId)).toEqual(['t1']);
     expect(doc.source!.links!.t1.sent).toEqual(['a']);
-    expect(doc.source!.links!.t2).toEqual(link(99, 'Nueva', 'In Progress', 'doing'));
+    expect(doc.source!.links!.t2).toEqual({ ...link(99, 'Nueva', 'In Progress', 'doing'), tags: [] });
     expect(doc.source!.links!.t3).toBeUndefined();
 
     const next = buildPushPlan(doc, provider, [item(1, 'Antes', 'To Do'), item(99, 'Nueva', 'In Progress', 2)]);
@@ -331,5 +331,94 @@ describe('avance con «Remaining Work» como % restante', () => {
   it('si cambió en los dos lados, el envío queda como conflicto', () => {
     const [change] = buildPushPlan(linked(80, { progress: 70 }), provider, [remote(10)], { editable: ['progress'] }).changes;
     expect(change).toMatchObject({ progress: 80, conflict: true });
+  });
+
+  it('al traer, el remanente sigue al avance local pendiente de enviar', () => {
+    const doc = {
+      ...parseBoardMarkdown(''),
+      columns: [{ id: 'todo', label: 'Por hacer', color: '' }],
+      tasks: [{ id: 'a', title: 'T', status: 'todo', start: '2026-03-01', duration: 1, dependsOn: '-', progress: 65, comments: [] }],
+      source: {
+        provider: 'prueba', connection: '', scope: 's', progress_from: 'remaining_percent' as const,
+        links: { a: { id: '1', title: 'T', state: 'To Do', column: 'todo', progress: 70 } },
+      },
+    } as BoardDocument;
+    const pulled = applyPull(doc, provider, [{ ...item(1, 'T', 'To Do'), extra: { remaining_work: '30' } }], ['1'], '2026-03-01');
+    expect(pulled.doc.tasks[0]).toMatchObject({ progress: 65, remainingWork: '35' });
+  });
+});
+
+describe('etiquetas', () => {
+  const remote = (labels: string[], revision = 1): Issue => ({ ...item(1, 'T', 'To Do', revision), labels });
+  const linked = (tags: string[] | undefined, previous?: string[]): BoardDocument => ({
+    ...parseBoardMarkdown(''),
+    columns: [{ id: 'todo', label: 'Por hacer', color: '' }],
+    tasks: [{ id: 'a', title: 'T', status: 'todo', start: '2026-03-01', duration: 1, dependsOn: '-', progress: 0, comments: [], ...(tags && { tags }) }],
+    source: {
+      provider: 'prueba',
+      connection: '',
+      scope: 's',
+      links: { a: { id: '1', title: 'T', state: 'To Do', column: 'todo', ...(previous && { tags: previous }) } },
+    },
+  });
+
+  it('traer no devuelve la quitada aquí y toma las cambiadas solo allí', () => {
+    const kept = applyPull(linked(['APP'], ['APP', 'Arquitectura']), provider, [remote(['APP', 'Arquitectura'])], ['1'], '2026-03-01');
+    expect(kept.doc.tasks[0].tags).toEqual(['APP']);
+    expect(kept.conflicts).toEqual([]);
+    const taken = applyPull(linked(['APP'], ['APP']), provider, [remote(['APP', 'Nueva'])], ['1'], '2026-03-01');
+    expect(taken.doc.tasks[0].tags).toEqual(['APP', 'Nueva']);
+    expect(taken.doc.source!.links!.a.tags).toEqual(['APP', 'Nueva']);
+  });
+
+  it('quitar la última aquí tampoco se pisa', () => {
+    const pulled = applyPull(linked(undefined, ['APP']), provider, [remote(['APP'])], ['1'], '2026-03-01');
+    expect(pulled.doc.tasks[0].tags).toBeUndefined();
+  });
+
+  it('sin las de la última vez, iguales se anotan y distintas se conservan como conflicto', () => {
+    const same = applyPull(linked(['APP']), provider, [remote(['APP'])], ['1'], '2026-03-01');
+    expect(same.doc.source!.links!.a.tags).toEqual(['APP']);
+    const differ = applyPull(linked(['APP']), provider, [remote(['APP', 'Otra'])], ['1'], '2026-03-01');
+    expect(differ.doc.tasks[0].tags).toEqual(['APP']);
+    expect(differ.conflicts).toEqual(['a']);
+  });
+
+  it('enviar manda todas las que quedan y deja el vínculo al día', async () => {
+    let doc = linked(['APP'], ['APP', 'Arquitectura']);
+    const plan = buildPushPlan(doc, provider, [remote(['APP', 'Arquitectura'])], { editable: ['tags'] });
+    expect(plan.changes).toMatchObject([{ taskId: 'a', tags: ['APP'], conflict: false }]);
+    const calls: string[] = [];
+    const writer = {
+      async update(_id: string, revision: string | null, changes: object) {
+        calls.push(JSON.stringify(changes));
+        return remote(['APP'], Number(revision) + 1);
+      },
+    } as unknown as IssueWriter;
+    const save = (taskId: string, saved: IssueLink) => {
+      doc = { ...doc, source: { ...doc.source!, links: { ...doc.source!.links, [taskId]: saved } } };
+    };
+    await runPush(provider, writer, () => doc, save, plan.changes, []);
+    expect(calls).toEqual(['{"tags":["APP"]}']);
+    expect(doc.source!.links!.a.tags).toEqual(['APP']);
+    expect(buildPushPlan(doc, provider, [remote(['APP'], 2)], { editable: ['tags'] }).changes).toEqual([]);
+  });
+
+  it('si el proveedor no deja las enviadas, avisa en vez de darlas por enviadas', async () => {
+    let doc = linked(['APP'], ['APP', 'Arquitectura']);
+    const plan = buildPushPlan(doc, provider, [remote(['APP', 'Arquitectura'])], { editable: ['tags'] });
+    const writer = { update: async () => remote(['APP', 'Arquitectura'], 2) } as unknown as IssueWriter;
+    const save = (taskId: string, saved: IssueLink) => {
+      doc = { ...doc, source: { ...doc.source!, links: { ...doc.source!.links, [taskId]: saved } } };
+    };
+    const result = await runPush(provider, writer, () => doc, save, plan.changes, []);
+    expect(result.errors.map((e) => e.taskId)).toEqual(['a']);
+    expect(String(result.errors[0].error)).toContain('tags not applied');
+  });
+
+  it('el orden no cuenta, y sin las de la última vez el envío se revisa', () => {
+    expect(buildPushPlan(linked(['B', 'A'], ['A', 'B']), provider, [remote(['A', 'B'])], { editable: ['tags'] }).changes).toEqual([]);
+    const [change] = buildPushPlan(linked(['A']), provider, [remote(['A', 'B'])], { editable: ['tags'] }).changes;
+    expect(change).toMatchObject({ tags: ['A'], conflict: true });
   });
 });

@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Tableros: con el avance sincronizado a través de «Remaining Work», cambiar el avance de una tarea (en el detalle, la tabla o el Gantt) actualiza al momento su «Trabajo restante» a 100 − avance, y «Traer» lo mantiene acorde con un avance local aún no enviado.
 - Tableros: un tablero sincronizado con Azure DevOps puede sincronizar el avance de las tareas a través de «Remaining Work» leído como porcentaje restante (avance = 100 − Remaining Work), para procesos que rotulan ese campo «Task % Remaining». Es una opción de la configuración de Azure DevOps del tablero, apagada por defecto; «Traer» trae el avance, «Enviar» lo manda (en la revisión se ve como «Avance: 70% → 80%») y el avance cambiado en los dos lados no se pisa sin marcarlo.
 - Apertura rápida: el `index.md` de una carpeta se muestra ahora con icono de carpeta, para distinguirlo como la página de la carpeta.
 - Markdown: marcas al estilo de Vim: `m` + una letra marca la posición actual y `'` + la letra vuelve a ella (`` ` `` + la letra, a la columna exacta al editar). Funcionan en lectura y en edición con Vim, son las mismas en ambos modos, siguen al texto al editar y duran hasta cerrar la pestaña (no se guardan). Saltar a una marca entra en el historial atrás/adelante.
@@ -44,6 +45,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Tableros con Azure DevOps: las etiquetas quitadas o añadidas en una tarea volvían en el siguiente «Traer» y «Enviar» nunca las mandaba. Ahora «Enviar» manda las etiquetas de la tarea (en la revisión se ve como «Etiquetas: A, B → A») y «Traer» ya no pisa las cambiadas en el tablero; si también cambiaron en Azure DevOps, lo avisa y conserva las del tablero. Las etiquetas se envían con «replace», porque «add» solo las sumaba, y si Azure DevOps responde sin las enviadas se muestra como error.
 - Los enlaces externos (web y correo) no hacían nada en ningún sitio de la app: los de las tarjetas y el detalle de una tarea al proveedor, los de las notas y los de las respuestas del agente. Ahora se abren en el navegador del sistema.
 - Recientes: las notas que solo cambian en disco (tareas del tablero que comentas o mueves de columna, la sincronización de issues, git, el agente) ya no aparecen como recientes; solo lo que abres en una pestaña.
 - Apertura rápida: el diálogo podía quedarse en pantalla tras cerrarse (Escape no hacía nada y Enter seguía abriendo notas debajo); ahora se quita en cuanto se cierra, sin esperar a sus animaciones.

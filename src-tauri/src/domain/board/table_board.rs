@@ -93,6 +93,7 @@ fn source(
                         issue_type: None,
                         assignee: None,
                         progress: None,
+                        tags: None,
                     };
                     links.insert(task, sync);
                 }

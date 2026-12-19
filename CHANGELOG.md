@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards: with progress synced through «Remaining Work», changing a task's progress (in the detail, the table or the Gantt) updates its «Remaining work» at once to 100 − progress, and «Pull» keeps it in step with a local progress not yet pushed.
 - Boards: a board synced with Azure DevOps can sync task progress through «Remaining Work» read as the percentage left (progress = 100 − Remaining Work), for processes that label that field «Task % Remaining». It is an option in the board's Azure DevOps settings, off by default; «Pull» brings the progress, «Push» sends it (shown in the review as «Progress: 70% → 80%»), and progress changed on both sides is not overwritten without checking it.
 - Quick open: a folder's `index.md` is now shown with a folder icon, so it stands out as the folder's page.
 - Markdown: Vim-style marks: `m` + a letter marks the current position and `'` + the letter jumps back to it (`` ` `` + the letter, to the exact column while editing). They work in reading mode and in edit mode with Vim, are shared between both modes, follow the text as you edit, and last until the tab is closed (they are not saved). Jumping to a mark is added to the back/forward history.
@@ -44,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Boards with Azure DevOps: tags removed or added on a task came back on the next «Pull» and «Push» never sent them. «Push» now sends the task's tags (shown in the review as «Tags: A, B → A»), and «Pull» no longer overwrites tags changed on the board; if they also changed in Azure DevOps it reports it and keeps the board's. Tags are sent with «replace», since «add» only appended them, and if Azure DevOps answers without the tags sent it is reported as an error.
 - External links (web and e-mail) did nothing anywhere in the app: the board cards' and task detail's links to the provider, links in notes and in the agent's replies. They now open in the system browser.
 - Recent files: notes that only changed on disk (board tasks you comment on or move between columns, issue sync, git, the agent) no longer show up as recent; only files you open in a tab do.
 - Quick open: the dialog could stay on screen after closing (Escape did nothing and Enter kept opening notes underneath); it is now removed as soon as it closes, without waiting for its animations.

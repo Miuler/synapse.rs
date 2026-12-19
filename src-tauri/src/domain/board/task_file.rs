@@ -56,6 +56,9 @@ pub struct TaskSync {
     /// Avance que tenía el proveedor en la última sincronización.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<u8>,
+    /// Etiquetas que tenía el proveedor en la última sincronización (vacía también cuenta).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -586,6 +589,7 @@ mod tests {
                 issue_type: Some("Bug".into()),
                 assignee: Some(String::new()),
                 progress: Some(70),
+                tags: Some(vec!["APP-TTIB".into()]),
             }),
             extra: vec![("Prioridad".into(), "alta: ya".into()), ("equipo".into(), "".into())],
             description: "  con sangría\n\n# Encabezado\n## Description\n---\n> cita\n> > anidada\n```\n- `x` comment\n```".into(),

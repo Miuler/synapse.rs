@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Table, Kanban, GanttChartSquare, FileCode, Search, Columns3 } from 'lucide-svelte';
   import { untrack } from 'svelte';
+  import { remainingFor } from '../model/issue-sync';
   import { reasonText, t } from '@shared/lib/i18n';
   import { CodeEditor } from '@shared/ui/code-editor';
   import { ConfirmDialog } from '@shared/ui/confirm-dialog';
@@ -263,7 +264,14 @@
       const patch = edits.get(t.id);
       // El avatar era del asignado anterior
       if (!patch) return t;
-      return { ...t, ...patch, ...('assignee' in patch ? { assigneeAvatar: undefined } : {}) };
+      // Con el avance en «Remaining Work», el remanente cambia con él
+      const remaining = patch.progress === undefined ? undefined : remainingFor(doc.source, patch.progress);
+      return {
+        ...t,
+        ...patch,
+        ...('assignee' in patch ? { assigneeAvatar: undefined } : {}),
+        ...(remaining !== undefined && { remainingWork: remaining }),
+      };
     });
     let links = doc.source?.links ?? {};
     let linked = false;

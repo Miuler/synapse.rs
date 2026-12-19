@@ -1279,6 +1279,7 @@ impl IssueProvider for AzureDevOpsClient {
             "title", "state", "assignee", "startDate", "dueDate", "description", "comment", "dependsOn",
             // El avance va en «Remaining Work», si el tablero lo toma de allí
             "progress",
+            "tags",
         ];
         // La referencia solo muestra el cambio de tipo en el servicio en la nube
         if Url::parse(scope.trim()).is_ok_and(|url| is_cloud(&url)) {
@@ -1482,6 +1483,10 @@ impl IssueProvider for AzureDevOpsClient {
             }
             if let Some(markdown) = &changes.description {
                 patch.push(self.description_patch(&project, id, markdown).await?);
+            }
+            if let Some(tags) = &changes.tags {
+                // «add» sobre System.Tags suma a las que hay; «replace» deja solo estas, y vacío las quita
+                patch.push(json!({"op": "replace", "path": "/fields/System.Tags", "value": tags.join("; ")}));
             }
             if let Some(remaining) = changes.remaining_work {
                 patch.push(json!({"op": "add", "path": "/fields/Microsoft.VSTS.Scheduling.RemainingWork", "value": remaining}));
@@ -2442,6 +2447,23 @@ mod tests {
         assert!(sent.contains(r#""path":"/fields/System.AssignedTo","value":"""#), "{sent}");
         assert!(sent.contains(r#""path":"/fields/Microsoft.VSTS.TCM.ReproSteps","value":"<p><strong>ahora</strong> &lt;b&gt;</p>""#), "{sent}");
         assert!(!sent.contains("System.Description"));
+    }
+
+    #[tokio::test]
+    async fn envia_todas_las_etiquetas_y_vacio_las_quita() {
+        for (tags, expected) in [(vec!["APP-TTIB", "Arquitectura"], "APP-TTIB; Arquitectura"), (vec![], "")] {
+            let (origin, requests) = serve_json(vec![r#"{"id":5,"rev":3,"fields":{}}"#]);
+            let changes = IssueChanges {
+                tags: Some(tags.into_iter().map(String::from).collect()),
+                ..Default::default()
+            };
+            client(Some(&origin))
+                .update(&format!("{origin}/org/Proyecto"), "5", Some("2"), &changes)
+                .await
+                .unwrap();
+            let sent = requests.join().unwrap().pop().unwrap();
+            assert!(sent.contains(&format!(r#""op":"replace","path":"/fields/System.Tags","value":"{expected}""#)), "{sent}");
+        }
     }
 
     #[tokio::test]

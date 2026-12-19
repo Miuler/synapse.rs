@@ -1,4 +1,4 @@
-// Con «progress_from: remaining_percent», el avance de un tablero de carpeta viaja con Azure DevOps
+// Etiquetas y avance de un tablero de carpeta con Azure DevOps. Con «progress_from: remaining_percent», el avance de un tablero de carpeta viaja con Azure DevOps
 // en «Remaining Work» como porcentaje restante (avance = 100 − Remaining Work). Azure es de mentira.
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type Session } from './harness';
 
-const item = { id: 7, rev: 1, title: 'Documentar API', state: 'In Progress', remaining: 30 };
+const item = { id: 7, rev: 1, title: 'Documentar API', state: 'In Progress', remaining: 30, tags: 'APP-TTIB; Arquitectura' };
 const writes: unknown[] = [];
 
 const server = Bun.serve({
@@ -22,6 +22,7 @@ const server = Bun.serve({
         'System.State': item.state,
         'System.WorkItemType': 'Task',
         'Microsoft.VSTS.Scheduling.RemainingWork': item.remaining,
+        'System.Tags': item.tags,
       },
     });
     if (request.method === 'GET' && path.endsWith('/comments')) return Response.json({ comments: [] });
@@ -31,7 +32,14 @@ const server = Bun.serve({
     if (path.endsWith('/wit/workitemsbatch')) return Response.json({ value: [workItem()] });
     if (/\/workitems\/7$/.test(path)) {
       writes.push(body.slice(1));
-      for (const op of body) if (op.path === '/fields/Microsoft.VSTS.Scheduling.RemainingWork') item.remaining = op.value;
+      for (const op of body) {
+        if (op.path === '/fields/Microsoft.VSTS.Scheduling.RemainingWork') item.remaining = op.value;
+        // Como Azure DevOps: «add» suma a las que hay y solo «replace» deja las enviadas
+        if (op.path === '/fields/System.Tags') {
+          const all = op.op === 'add' ? [...item.tags.split('; '), ...op.value.split('; ')] : op.value.split('; ');
+          item.tags = [...new Set(all.filter(Boolean))].join('; ');
+        }
+      }
       item.rev++;
       return Response.json(workItem());
     }
@@ -107,6 +115,48 @@ it('el avance cambiado aquí se revisa y se envía como 100 − avance', async (
 
   await s.browser.$('.issues-push').click();
   await until(async () => (await status()).includes('No hay nada que enviar'), 'volvió a proponer el avance');
+}, 90_000);
+
+it('cambiar el avance en el detalle recalcula al momento el trabajo restante', async () => {
+  await s.browser.$('.tab-pane:not(.hidden) .card .card-title').doubleClick();
+  const input = await s.browser.$('.task-dialog .detail-progress input');
+  await input.waitForExist({ timeout: 10_000 });
+  await input.setValue('65');
+  await s.browser.keys('Tab');
+  const remaining = () =>
+    s.browser.execute(() => {
+      const label = [...document.querySelectorAll('.task-dialog dt')].find((dt) => /Trabajo restante|Remaining work/.test(dt.textContent ?? ''));
+      return label?.nextElementSibling?.textContent?.trim() ?? '';
+    }) as Promise<string>;
+  await until(async () => (await remaining()) === '35', 'el trabajo restante no siguió al avance');
+  await until(() => task().includes('- remaining_work: 35'), 'no se guardó el trabajo restante');
+  await s.browser.keys('Escape');
+  await s.browser.pause(500);
+}, 60_000);
+
+it('la etiqueta quitada aquí no vuelve al traer y se envía al proveedor', async () => {
+  await until(() => task().includes('- tags: APP-TTIB, Arquitectura'), 'no se trajeron las etiquetas');
+  writeFileSync(taskPath(), task().replace('- tags: APP-TTIB, Arquitectura', '- tags: APP-TTIB'));
+  await s.browser.pause(2_000);
+  await s.browser.$('.issues-pull').click();
+  await until(async () => (await status()).includes('0 nuevas'), 'no se trajo');
+  expect(task()).toContain('- tags: APP-TTIB\n');
+
+  writes.length = 0;
+  await s.browser.$('.issues-push').click();
+  await s.browser.$('.issues-confirm').waitForExist({ timeout: 15_000 });
+  expect(await s.browser.$('.issues-dialog').getText()).toContain('Etiquetas: APP-TTIB, Arquitectura → APP-TTIB');
+  await s.browser.$('.issues-confirm').click();
+  await until(async () => (await status()).includes('1 actualizadas'), 'no se envió');
+  // El avance de 65 % de la prueba anterior viaja en el mismo envío
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toContainEqual({ op: 'replace', path: '/fields/System.Tags', value: 'APP-TTIB' });
+  expect(item.tags).toBe('APP-TTIB');
+
+  await s.browser.$('.issues-pull').click();
+  await s.browser.pause(1_500);
+  expect(task()).toContain('- tags: APP-TTIB\n');
+  expect(task()).not.toContain('Arquitectura');
 }, 90_000);
 
 it('la opción se quita desde la configuración del tablero', async () => {
