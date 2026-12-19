@@ -259,11 +259,8 @@ pub fn read_note_content(
             }
         }
     };
-    let _ = state.record_note_opened_use_case.execute(
-        crate::application::dto::session::record_note_opened_command::RecordNoteOpenedCommand {
-            relative_path: relative_path.clone(),
-        },
-    );
+    // Leer no es abrir: la interfaz lee notas también por dentro (caché de metadatos al cambiar en
+    // disco, tableros...). Lo abierto lo anota la pestaña con `record_note_opened`.
     if let Ok(view_mode) = state.get_note_view_mode_use_case.execute(
         crate::application::dto::session::get_note_view_mode_query::GetNoteViewModeQuery {
             relative_path: relative_path.clone(),

@@ -40,6 +40,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Recientes: las notas que solo cambian en disco (tareas del tablero que comentas o mueves de columna, la sincronización de issues, git, el agente) ya no aparecen como recientes; solo lo que abres en una pestaña.
 - Apertura rápida: el diálogo podía quedarse en pantalla tras cerrarse (Escape no hacía nada y Enter seguía abriendo notas debajo); ahora se quita en cuanto se cierra, sin esperar a sus animaciones.
 - Editor Markdown: las tablas en modo edición ajustan el ancho de sus columnas al contenido, como la vista renderizada, en vez de repartirlo en partes iguales.
 - Notas Markdown: las listas con viñetas ahora dibujan sus viñetas (• y ◦ si están anidadas) también en modo edición, no solo en lectura; el `-` original se muestra en la línea del cursor.
