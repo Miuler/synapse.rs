@@ -6,25 +6,43 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 use tokio::process::Command;
 use tokio::sync::Mutex;
+use zeroize::Zeroizing;
 
-/// Una acción hace varias peticiones seguidas: sin esto, cada una volvería a llamar a `op`.
-const KEEP: Duration = Duration::from_secs(60);
+/// Cuánto se conserva un valor leído, contado desde la lectura: pasado ese tiempo se vuelve a
+/// pedir a 1Password. Evita una autorización por cada petición sin dejar el secreto para siempre.
+const KEEP: Duration = Duration::from_secs(60 * 60);
 /// Margen para que la persona autorice la lectura en 1Password.
 const AUTHORIZATION_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// Valores leídos hace poco, por programa y referencia, con su último uso.
-type Recent = HashMap<(String, String), (String, Instant)>;
-static RECENT: LazyLock<Mutex<Recent>> = LazyLock::new(Default::default);
+/// Valores leídos, por programa y referencia, con el momento de la lectura. Se borran de la
+/// memoria al soltarlos (`Zeroizing`).
+#[derive(Default)]
+struct Cache(HashMap<(String, String), (Zeroizing<String>, Instant)>);
+
+impl Cache {
+    fn get(&mut self, key: &(String, String), now: Instant) -> Option<String> {
+        self.0.retain(|_, (_, read)| now.duration_since(*read) < KEEP);
+        self.0.get(key).map(|(value, _)| value.to_string())
+    }
+
+    fn put(&mut self, key: (String, String), value: String, now: Instant) {
+        self.0.insert(key, (Zeroizing::new(value), now));
+    }
+
+    fn remove(&mut self, key: &(String, String)) {
+        self.0.remove(key);
+    }
+}
+
+static RECENT: LazyLock<Mutex<Cache>> = LazyLock::new(Default::default);
 
 /// El valor de `reference` (`op://bóveda/elemento/campo`). El error es el que da `op`.
 pub async fn read(program: &str, reference: &str) -> Result<String, String> {
     // El candado se mantiene durante la lectura: dos peticiones a la vez no piden dos permisos
     let mut recent = RECENT.lock().await;
-    recent.retain(|_, (_, used)| used.elapsed() < KEEP);
     let key = (program.to_string(), reference.to_string());
-    if let Some((value, used)) = recent.get_mut(&key) {
-        *used = Instant::now();
-        return Ok(value.clone());
+    if let Some(value) = recent.get(&key, Instant::now()) {
+        return Ok(value);
     }
     let mut command = Command::new(program);
     command
@@ -44,7 +62,7 @@ pub async fn read(program: &str, reference: &str) -> Result<String, String> {
     if value.is_empty() {
         return Err(format!("{reference}: empty value"));
     }
-    recent.insert(key, (value.clone(), Instant::now()));
+    recent.put(key, value.clone(), Instant::now());
     Ok(value)
 }
 
@@ -54,4 +72,40 @@ pub async fn forget(program: &str, reference: &str) {
         .lock()
         .await
         .remove(&(program.to_string(), reference.to_string()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key() -> (String, String) {
+        ("op".into(), "op://v/i/f".into())
+    }
+
+    #[test]
+    fn keeps_the_value_within_the_ttl() {
+        let t0 = Instant::now();
+        let mut cache = Cache::default();
+        cache.put(key(), "secret".into(), t0);
+        assert_eq!(cache.get(&key(), t0 + KEEP - Duration::from_secs(1)), Some("secret".into()));
+    }
+
+    #[test]
+    fn expires_after_the_ttl_even_if_used() {
+        let t0 = Instant::now();
+        let mut cache = Cache::default();
+        cache.put(key(), "secret".into(), t0);
+        // Usarlo no alarga la vida: cuenta desde la lectura
+        assert!(cache.get(&key(), t0 + KEEP / 2).is_some());
+        assert_eq!(cache.get(&key(), t0 + KEEP), None);
+    }
+
+    #[test]
+    fn forget_drops_the_value() {
+        let t0 = Instant::now();
+        let mut cache = Cache::default();
+        cache.put(key(), "secret".into(), t0);
+        cache.remove(&key());
+        assert_eq!(cache.get(&key(), t0), None);
+    }
 }

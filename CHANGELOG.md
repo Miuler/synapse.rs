@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 1Password: a secret read with `op` is now kept in memory for 1 hour (counted from the read, not extended by use) instead of 60 seconds, so Azure DevOps, GitHub and Jira syncs no longer ask for authorization on every pull. The cached value is wiped from memory when dropped, and on Linux the process no longer allows memory dumps or `ptrace` from other processes.
 - Agent chat: `==text==` and `==🔴text==` highlights in the agent's replies are now rendered, and callouts too: the chat uses the same shared Markdown renderer as the notes.
 - Agent chat: the closed-conversations history now shows dates in ISO style (`12-18 23:10`).
 - Markdown: callouts in live edit mode no longer show extra blank lines above and below the text; they look like reading mode.

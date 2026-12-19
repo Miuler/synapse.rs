@@ -49,6 +49,12 @@ use webkit2gtk_nvidia_quirk::{ApplyWorkaroundOptions, apply_workaround_with_opti
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Sin volcados de memoria ni `ptrace` de otros procesos: guardamos secretos de 1Password
+    #[cfg(target_os = "linux")]
+    // SAFETY: `prctl` con `PR_SET_DUMPABLE` solo cambia una bandera del proceso
+    unsafe {
+        libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0);
+    }
     let file_types = SupportedFileTypes::default();
     let app_state = AppState::empty(file_types, NoteRepositoryImpl::new());
 

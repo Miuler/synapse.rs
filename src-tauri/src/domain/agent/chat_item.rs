@@ -30,12 +30,12 @@ pub enum ChatItem {
     #[serde(rename_all = "camelCase")]
     Tool {
         id: u64,
-        tool_call_id: String,
-        title: String,
         #[serde(default)]
         kind: Option<String>,
         #[serde(default)]
         status: Option<String>,
+        title: String,
+        tool_call_id: String,
         #[serde(default)]
         locations: Vec<Value>,
         #[serde(default)]
