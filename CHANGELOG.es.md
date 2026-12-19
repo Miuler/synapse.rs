@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Tableros: un tablero sincronizado con Azure DevOps puede sincronizar el avance de las tareas a través de «Remaining Work» leído como porcentaje restante (avance = 100 − Remaining Work), para procesos que rotulan ese campo «Task % Remaining». Es una opción de la configuración de Azure DevOps del tablero, apagada por defecto; «Traer» trae el avance, «Enviar» lo manda (en la revisión se ve como «Avance: 70% → 80%») y el avance cambiado en los dos lados no se pisa sin marcarlo.
 - Apertura rápida: el `index.md` de una carpeta se muestra ahora con icono de carpeta, para distinguirlo como la página de la carpeta.
 - Markdown: marcas al estilo de Vim: `m` + una letra marca la posición actual y `'` + la letra vuelve a ella (`` ` `` + la letra, a la columna exacta al editar). Funcionan en lectura y en edición con Vim, son las mismas en ambos modos, siguen al texto al editar y duran hasta cerrar la pestaña (no se guardan). Saltar a una marca entra en el historial atrás/adelante.
 - **Gantt**: arrastrar sobre cualquier zona vacía desplaza el diagrama en horizontal y vertical.

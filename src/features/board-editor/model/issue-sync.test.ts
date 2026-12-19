@@ -252,3 +252,84 @@ describe('fechas', () => {
     expect(pulled.conflicts).toEqual(['a']);
   });
 });
+
+describe('avance con «Remaining Work» como % restante', () => {
+  const remote = (remaining?: number, revision = 1): Issue => ({
+    ...item(1, 'T', 'To Do', revision),
+    ...(remaining !== undefined && { extra: { remaining_work: String(remaining) } }),
+  });
+  const linked = (progress: number, link: Partial<IssueLink> = {}, on = true): BoardDocument => ({
+    ...parseBoardMarkdown(''),
+    columns: [{ id: 'todo', label: 'Por hacer', color: '' }],
+    tasks: [{ id: 'a', title: 'T', status: 'todo', start: '2026-03-01', duration: 1, dependsOn: '-', progress, comments: [] }],
+    source: {
+      provider: 'prueba',
+      connection: '',
+      scope: 's',
+      ...(on && { progress_from: 'remaining_percent' as const }),
+      links: { a: { id: '1', title: 'T', state: 'To Do', column: 'todo', ...link } },
+    },
+  });
+
+  it('traer pone 100 − Remaining Work y lo anota en el vínculo', () => {
+    const pulled = applyPull(linked(0), provider, [remote(30)], ['1'], '2026-03-01');
+    expect(pulled.doc.tasks[0].progress).toBe(70);
+    expect(pulled.doc.source!.links!.a.progress).toBe(70);
+    expect(pulled.conflicts).toEqual([]);
+  });
+
+  it('las nuevas nacen con el avance del proveedor', () => {
+    const doc = { ...linked(0), tasks: [], source: { ...linked(0).source!, links: {} } };
+    const pulled = applyPull(doc, provider, [remote(25)], ['1'], '2026-03-01');
+    expect(pulled.doc.tasks[0].progress).toBe(75);
+    expect(Object.values(pulled.doc.source!.links!)[0].progress).toBe(75);
+  });
+
+  it('apagado, no se trae ni se envía', () => {
+    const pulled = applyPull(linked(40, {}, false), provider, [remote(30)], ['1'], '2026-03-01');
+    expect(pulled.doc.tasks[0].progress).toBe(40);
+    expect(buildPushPlan(linked(40, {}, false), provider, [remote(30)], { editable: ['progress'] }).changes).toEqual([]);
+  });
+
+  it('traer no pisa el avance cambiado aquí; si también cambió allí, avisa', () => {
+    const kept = applyPull(linked(50, { progress: 70 }), provider, [remote(30)], ['1'], '2026-03-01');
+    expect(kept.doc.tasks[0].progress).toBe(50);
+    expect(kept.conflicts).toEqual([]);
+    const both = applyPull(linked(50, { progress: 70 }), provider, [remote(10)], ['1'], '2026-03-01');
+    expect(both.doc.tasks[0].progress).toBe(50);
+    expect(both.conflicts).toEqual(['a']);
+  });
+
+  it('enviar manda 100 − avance a Remaining Work y deja el vínculo al día', async () => {
+    let doc = linked(80, { progress: 70 });
+    const plan = buildPushPlan(doc, provider, [remote(30)], { editable: ['progress'] });
+    expect(plan.changes).toMatchObject([{ taskId: 'a', progress: 80, conflict: false }]);
+    const calls: string[] = [];
+    const writer = {
+      async update(id: string, revision: string | null, changes: object) {
+        calls.push(JSON.stringify(changes));
+        return remote(20, Number(revision) + 1);
+      },
+    } as unknown as IssueWriter;
+    const save = (taskId: string, saved: IssueLink) => {
+      doc = { ...doc, source: { ...doc.source!, links: { ...doc.source!.links, [taskId]: saved } } };
+    };
+    await runPush(provider, writer, () => doc, save, plan.changes, []);
+    expect(calls).toEqual(['{"remaining_work":20}']);
+    expect(doc.source!.links!.a.progress).toBe(80);
+    expect(buildPushPlan(doc, provider, [remote(20, 2)], { editable: ['progress'] }).changes).toEqual([]);
+  });
+
+  it('sin valor en el proveedor, solo se envía si aquí hay avance; sin poder escribirlo, se anota', () => {
+    expect(buildPushPlan(linked(0), provider, [remote()], { editable: ['progress'] }).changes).toEqual([]);
+    expect(buildPushPlan(linked(30), provider, [remote()], { editable: ['progress'] }).changes).toMatchObject([{ progress: 30, conflict: false }]);
+    const plan = buildPushPlan(linked(30), provider, [remote()], { editable: [] });
+    expect(plan.changes).toEqual([]);
+    expect(plan.unsupported).toEqual([{ taskId: 'a', field: 'progress' }]);
+  });
+
+  it('si cambió en los dos lados, el envío queda como conflicto', () => {
+    const [change] = buildPushPlan(linked(80, { progress: 70 }), provider, [remote(10)], { editable: ['progress'] }).changes;
+    expect(change).toMatchObject({ progress: 80, conflict: true });
+  });
+});

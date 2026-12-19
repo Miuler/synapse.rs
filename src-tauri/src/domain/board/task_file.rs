@@ -53,6 +53,9 @@ pub struct TaskSync {
     /// Como `type`, para la de vencimiento.
     #[serde(default, rename = "dueDate", skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
+    /// Avance que tenía el proveedor en la última sincronización.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -582,6 +585,7 @@ mod tests {
                 description: Some("0a1b2c3d".into()),
                 issue_type: Some("Bug".into()),
                 assignee: Some(String::new()),
+                progress: Some(70),
             }),
             extra: vec![("Prioridad".into(), "alta: ya".into()), ("equipo".into(), "".into())],
             description: "  con sangría\n\n# Encabezado\n## Description\n---\n> cita\n> > anidada\n```\n- `x` comment\n```".into(),

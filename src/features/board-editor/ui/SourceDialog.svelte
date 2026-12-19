@@ -45,6 +45,7 @@
   let filter = $state<IssueFilter>(structuredClone($state.snapshot(initial?.filter) ?? {}));
   let newTags = $state<string[]>([...(initial?.new_tags ?? [])]);
   let newIteration = $state(initial?.new_iteration ?? '');
+  let progressFromRemaining = $state(initial?.progress_from === 'remaining_percent');
   /** Los estados de cada columna, como se escriben: separados por comas. */
   let stateText = $state<Record<string, string>>(
     Object.fromEntries(untrack(() => columns).map(({ id }) => [id, initial?.states?.[id]?.join(', ') ?? ''])),
@@ -174,6 +175,8 @@
       else delete next.new_tags;
       if (newIteration) next.new_iteration = newIteration;
       else delete next.new_iteration;
+      if (progressFromRemaining && provider.id === 'azure_devops') next.progress_from = 'remaining_percent';
+      else delete next.progress_from;
       delete next.query;
       delete next.filter;
       delete next.filter_query;
@@ -338,6 +341,13 @@
         />
       {/if}
     {/key}
+    {#if provider.id === 'azure_devops'}
+      <label class="radio progress-from">
+        <input type="checkbox" name="progress_from" bind:checked={progressFromRemaining} />
+        {t('issues.source.progressFromRemaining')}
+      </label>
+      <p class="note">{t('issues.source.progressFromRemainingHint')}</p>
+    {/if}
 
     </div>
 

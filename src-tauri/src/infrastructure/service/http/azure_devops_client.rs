@@ -1277,6 +1277,8 @@ impl IssueProvider for AzureDevOpsClient {
     fn editable(&self, scope: &str) -> Vec<String> {
         let mut fields = vec![
             "title", "state", "assignee", "startDate", "dueDate", "description", "comment", "dependsOn",
+            // El avance va en «Remaining Work», si el tablero lo toma de allí
+            "progress",
         ];
         // La referencia solo muestra el cambio de tipo en el servicio en la nube
         if Url::parse(scope.trim()).is_ok_and(|url| is_cloud(&url)) {
@@ -1480,6 +1482,9 @@ impl IssueProvider for AzureDevOpsClient {
             }
             if let Some(markdown) = &changes.description {
                 patch.push(self.description_patch(&project, id, markdown).await?);
+            }
+            if let Some(remaining) = changes.remaining_work {
+                patch.push(json!({"op": "add", "path": "/fields/Microsoft.VSTS.Scheduling.RemainingWork", "value": remaining}));
             }
             if let Some(desired) = &changes.predecessors {
                 // Las relaciones se leen con el elemento: la revisión de arriba garantiza que siguen igual
@@ -2437,6 +2442,21 @@ mod tests {
         assert!(sent.contains(r#""path":"/fields/System.AssignedTo","value":"""#), "{sent}");
         assert!(sent.contains(r#""path":"/fields/Microsoft.VSTS.TCM.ReproSteps","value":"<p><strong>ahora</strong> &lt;b&gt;</p>""#), "{sent}");
         assert!(!sent.contains("System.Description"));
+    }
+
+    #[tokio::test]
+    async fn envia_remaining_work_como_numero() {
+        let (origin, requests) = serve_json(vec![r#"{"id":5,"rev":3,"fields":{}}"#]);
+        let changes = IssueChanges {
+            remaining_work: Some(20.0),
+            ..Default::default()
+        };
+        client(Some(&origin))
+            .update(&format!("{origin}/org/Proyecto"), "5", Some("2"), &changes)
+            .await
+            .unwrap();
+        let sent = requests.join().unwrap().pop().unwrap();
+        assert!(sent.contains(r#""path":"/fields/Microsoft.VSTS.Scheduling.RemainingWork","value":20.0"#), "{sent}");
     }
 
     #[tokio::test]

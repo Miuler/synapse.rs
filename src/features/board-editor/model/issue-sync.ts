@@ -34,6 +34,8 @@ export interface IssueLink {
   /** Como `type`, para las fechas de inicio y de vencimiento. */
   start?: string;
   dueDate?: string;
+  /** Avance que tenía el proveedor en la última sincronización (con `progress_from`). */
+  progress?: number;
 }
 
 export type Criterion = 'type' | 'state' | 'assignee' | 'iteration' | 'area' | 'tag';
@@ -63,6 +65,12 @@ export interface IssueSource {
   new_iteration?: string;
   /** Estados de cada columna: el primero es el que se envía, todos valen al traer. */
   states?: Record<string, string[]>;
+  /**
+   * De dónde sale el avance en el proveedor. `remaining_percent`: «Remaining Work» guarda el
+   * porcentaje que falta (avance = 100 − Remaining Work), como en procesos que lo rotulan
+   * «Task % Remaining». Sin decirlo, el avance es solo del tablero.
+   */
+  progress_from?: 'remaining_percent';
   links?: Record<string, IssueLink>;
   /** Cuándo se trajeron las tareas por última vez (formato de carpeta, UTC). */
   synced_at?: string;
@@ -200,6 +208,14 @@ function remoteFields(item: Issue): Partial<BoardTask> {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
 
+/** El avance de una tarea según el proveedor, si el tablero lo toma de allí y la tarea lo tiene. */
+export function remoteProgress(source: IssueSource, item: Issue): number | undefined {
+  if (source.progress_from !== 'remaining_percent') return undefined;
+  const remaining = Number.parseFloat(item.extra?.remaining_work ?? '');
+  if (!Number.isFinite(remaining)) return undefined;
+  return Math.min(100, Math.max(0, Math.round(100 - remaining)));
+}
+
 /** El filtro por criterios sigue valiendo mientras su consulta no se haya editado a mano. */
 export function usesFilter(source: IssueSource): source is IssueSource & { filter: IssueFilter } {
   return !!source.filter && !!source.query && source.query.trim() === source.filter_query?.trim();
@@ -285,6 +301,13 @@ export function applyPull(
       if (remote !== link[field]) conflict = true;
     }
 
+    // El avance, como los demás: lo cambiado aquí desde la última vez no se pisa
+    const progress = remoteProgress(source, item);
+    if (progress === undefined) delete base.progress;
+    else if (task.progress === progress || task.progress === link.progress || (link.progress === undefined && task.progress === 0)) {
+      next.progress = base.progress = progress;
+    } else if (progress !== link.progress) conflict = true;
+
     const title = cellText(item.title);
     if (task.title === title) base.title = title;
     else if (title !== link.title) {
@@ -332,6 +355,7 @@ export function applyPull(
     used.add(id);
     const title = cellText(item.title);
     const status = columnOf(doc, provider, item.state) ?? doc.columns[0]?.id ?? 'todo';
+    const progress = remoteProgress(source, item);
     tasks.push({
       id,
       title,
@@ -340,11 +364,11 @@ export function applyPull(
       ...(!item.start_date && { autoStart: today }),
       duration: 1,
       dependsOn: '-',
-      progress: 0,
+      progress: progress ?? 0,
       comments: [],
       ...remoteFields(item),
     });
-    links[id] = { id: item.id, title, state: item.state.name, column: status };
+    links[id] = { id: item.id, title, state: item.state.name, column: status, ...(progress !== undefined && { progress }) };
     added++;
   }
 
@@ -363,6 +387,8 @@ export interface PushChange {
   startDate?: string;
   /** Vacío, quitar la fecha. */
   dueDate?: string;
+  /** Avance de aquí que se envía (con `progress_from`). */
+  progress?: number;
   /** Predecesoras que deben quedar en el proveedor (referencias `AB#n`); solo si cambian. */
   predecessors?: string[];
   /** `lossy`: al reescribirla se pierde formato del proveedor, así que solo se envía si se marca. */
@@ -392,7 +418,7 @@ export interface PushPlan {
 
 /** Si un cambio lleva algo que enviar. */
 export const hasChanges = (c: PushChange) =>
-  [c.title, c.state, c.type, c.assignee, c.startDate, c.dueDate, c.description].some((v) => v !== undefined) ||
+  [c.title, c.state, c.type, c.assignee, c.startDate, c.dueDate, c.progress, c.description].some((v) => v !== undefined) ||
   c.comments.length > 0 ||
   !!c.edits?.length;
 
@@ -491,6 +517,16 @@ export function buildPushPlan(
       change[field] = local;
       change.conflict ||= remote !== previous;
     }
+    if (source.progress_from) {
+      const [local, remote, previous] = [task.progress, remoteProgress(source, item), link.progress];
+      // Sin valor anterior (nunca se trajo uno), se envía si aquí hay avance o allí otro distinto
+      const changed =
+        local !== remote && (previous === undefined ? local > 0 || remote !== undefined : local !== previous);
+      if (changed && can('progress')) {
+        change.progress = local;
+        change.conflict ||= remote !== previous;
+      }
+    }
     // Las dependencias de fin a inicio sin retraso van al proveedor como predecesoras; las que el tablero no conoce se conservan
     if (editable?.includes('dependsOn')) {
       const current = item.predecessors ?? [];
@@ -554,6 +590,8 @@ export interface IssueFields {
   due_date?: string;
   /** Markdown. */
   description?: string;
+  /** Azure DevOps: `Microsoft.VSTS.Scheduling.RemainingWork`. */
+  remaining_work?: number;
 }
 
 /** Escrituras en el proveedor. */
@@ -619,6 +657,7 @@ export async function runPush(
           due_date: change.dueDate,
           predecessors: change.predecessors,
           description: change.description?.text,
+          remaining_work: change.progress === undefined ? undefined : 100 - change.progress,
         }).filter(([, value]) => value !== undefined),
       );
       if (Object.keys(fields).length) {
@@ -634,6 +673,7 @@ export async function runPush(
         if (change.assignee !== undefined) delete link.assignee;
         if (change.startDate !== undefined) delete link.start;
         if (change.dueDate !== undefined) delete link.dueDate;
+        if (change.progress !== undefined) link.progress = remoteProgress(read().source!, item) ?? change.progress;
         // Aquí queda como la guardó el proveedor: si no, parecería cambiada otra vez
         let kept: { text: string; over: string } | undefined;
         if (change.description) {
@@ -685,10 +725,19 @@ export async function runPush(
       result.created++;
       result.createdIds.push(taskId);
       const state = statesOf(doc.source!, provider, task.status)[0];
-      if (state && task.status !== initial) {
-        item = await writer.update(item.id, item.revision, { state });
-        link.state = item.state.name;
-        link.column = task.status;
+      const moves = !!state && task.status !== initial;
+      // El avance de aquí también va, si el tablero lo toma del proveedor
+      const progress = doc.source?.progress_from && task.progress > 0 ? task.progress : undefined;
+      if (moves || progress !== undefined) {
+        item = await writer.update(item.id, item.revision, {
+          ...(moves && { state }),
+          ...(progress !== undefined && { remaining_work: 100 - progress }),
+        });
+        if (moves) {
+          link.state = item.state.name;
+          link.column = task.status;
+        }
+        if (progress !== undefined) link.progress = remoteProgress(doc.source!, item) ?? progress;
         save(taskId, { ...link });
       }
       // Los traídos de una tarea de antes no son comentarios por enviar

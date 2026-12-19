@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Boards: a board synced with Azure DevOps can sync task progress through «Remaining Work» read as the percentage left (progress = 100 − Remaining Work), for processes that label that field «Task % Remaining». It is an option in the board's Azure DevOps settings, off by default; «Pull» brings the progress, «Push» sends it (shown in the review as «Progress: 70% → 80%»), and progress changed on both sides is not overwritten without checking it.
 - Quick open: a folder's `index.md` is now shown with a folder icon, so it stands out as the folder's page.
 - Markdown: Vim-style marks: `m` + a letter marks the current position and `'` + the letter jumps back to it (`` ` `` + the letter, to the exact column while editing). They work in reading mode and in edit mode with Vim, are shared between both modes, follow the text as you edit, and last until the tab is closed (they are not saved). Jumping to a mark is added to the back/forward history.
 - **Gantt**: dragging on any empty area now pans the chart horizontally and vertically.
