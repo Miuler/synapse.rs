@@ -156,14 +156,11 @@
   });
 
   /** Fecha y hora; de hoy, solo la hora. */
+  /** Fecha ISO abreviada (`MM-DD HH:mm`), siempre con día para que las columnas alineen */
   function formatDate(ms: number) {
-    const date = new Date(ms);
-    const today = date.toDateString() === new Date().toDateString();
-    return date.toLocaleString(i18n.locale, {
-      ...(today ? {} : { day: '2-digit', month: 'short' }),
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const d = new Date(ms);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
   function startWith(agentId: string) {

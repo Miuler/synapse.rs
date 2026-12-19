@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Agent chat: `==text==` and `==🔴text==` highlights in the agent's replies are now rendered, and callouts too: the chat uses the same shared Markdown renderer as the notes.
+- Agent chat: the closed-conversations history now shows dates in ISO style (`12-18 23:10`).
 - Markdown notes: the outline button next to the title is now wider, with a «Contents» label and an arrow that flips while the outline is open, so it stands out from the icon buttons beside it.
 
 ### Fixed
