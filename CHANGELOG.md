@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ArchiMate: switching to another tab and back no longer resets the diagram; the zoom and position you left are kept.
 - Boards with Azure DevOps: tags removed or added on a task came back on the next «Pull» and «Push» never sent them. «Push» now sends the task's tags (shown in the review as «Tags: A, B → A»), and «Pull» no longer overwrites tags changed on the board; if they also changed in Azure DevOps it reports it and keeps the board's. Tags are sent with «replace», since «add» only appended them, and if Azure DevOps answers without the tags sent it is reported as an error.
 - External links (web and e-mail) did nothing anywhere in the app: the board cards' and task detail's links to the provider, links in notes and in the agent's replies. They now open in the system browser.
 - Recent files: notes that only changed on disk (board tasks you comment on or move between columns, issue sync, git, the agent) no longer show up as recent; only files you open in a tab do.

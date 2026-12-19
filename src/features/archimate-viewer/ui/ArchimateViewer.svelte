@@ -27,6 +27,8 @@
   let viewer: any = null;
   /** El modelo que ya importó `viewer`; cambiar de vista no vuelve a importarlo. */
   let imported: ExchangeModel | null = null;
+  /** La vista que ya muestra `viewer`; volver a la pestaña no la reabre ni pierde el zoom. */
+  let opened = '';
   let model = $state.raw<ExchangeModel | null>(null);
   /** Figura o conexión elegida, de la que se muestran las propiedades. */
   let selected = $state('');
@@ -67,11 +69,14 @@
           });
           await viewer.importXML(current.xml, shown.id);
           imported = current;
+          opened = '';
         }
+        if (opened === shown.id) return;
         const drawn = viewer.getModel().views.diagrams.view.find((v: { identifier: string }) => v.identifier === shown.id);
         selected = '';
         await viewer.openView(drawn);
         viewer.get('canvas').zoom('fit-viewport', 'auto');
+        opened = shown.id;
         error = '';
       })
       .catch((cause) => !stale && (error = String(cause)));

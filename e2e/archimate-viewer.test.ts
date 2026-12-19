@@ -58,7 +58,7 @@ const model = `<?xml version="1.0" encoding="UTF-8"?>
 
 let s: Session;
 beforeAll(async () => {
-  s = await startApp({ 'demo.archimate': model });
+  s = await startApp({ 'demo.archimate': model, 'otra.md': '# Otra' });
   await s.browser.$('.file-tree-item[data-path="demo.archimate"]').waitForExist({ timeout: 30_000 });
   await s.browser.$('.file-tree-item[data-path="demo.archimate"]').click();
 }, 120_000);
@@ -96,4 +96,27 @@ it('vuelve a dibujar al regresar del XML', async () => {
   await s.browser.$('.archimate-viewer .cm-editor').waitForExist({ timeout: 10_000 });
   await s.browser.$('.archimate-viewer .source-toggle').click();
   await s.browser.$('.archimate-viewer .djs-element[data-element-id="i-c1"]').waitForExist({ timeout: 20_000 });
+}, 60_000);
+
+it('conserva el zoom y el desplazamiento al volver a la pestaña', async () => {
+  const viewbox = () =>
+    s.browser.execute(() => document.querySelector('.archimate-viewer .djs-container .viewport')!.getAttribute('transform')) as Promise<string>;
+  await s.browser.$('.archimate-viewer .djs-element[data-element-id="i-c1"]').waitForExist({ timeout: 20_000 });
+  await s.browser.pause(500);
+  const fitted = await viewbox();
+  // Acerca con la rueda y Ctrl, como el usuario
+  await s.browser.execute(() => {
+    const el = document.querySelector('.archimate-viewer .djs-container')!;
+    for (let i = 0; i < 3; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, clientX: 300, clientY: 200, bubbles: true }));
+  });
+  await s.browser.pause(500);
+  const zoomed = await viewbox();
+  expect(zoomed).not.toBe(fitted);
+  await s.browser.$('.file-tree-item[data-path="otra.md"]').click();
+  await s.browser.$('.tab-title-container.active[data-path="otra.md"]').waitForExist({ timeout: 10_000 });
+  await s.browser.pause(500);
+  await s.browser.$('.tab-title-container[data-path="demo.archimate"]').click();
+  await s.browser.$('.tab-title-container.active[data-path="demo.archimate"]').waitForExist({ timeout: 10_000 });
+  await s.browser.pause(1000);
+  expect(await viewbox()).toBe(zoomed);
 }, 60_000);

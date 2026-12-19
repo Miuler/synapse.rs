@@ -46,6 +46,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- ArchiMate: ir a otra pestaña y volver ya no restablece el diagrama; se conservan el zoom y la posición que dejaste.
 - Tableros con Azure DevOps: las etiquetas quitadas o añadidas en una tarea volvían en el siguiente «Traer» y «Enviar» nunca las mandaba. Ahora «Enviar» manda las etiquetas de la tarea (en la revisión se ve como «Etiquetas: A, B → A») y «Traer» ya no pisa las cambiadas en el tablero; si también cambiaron en Azure DevOps, lo avisa y conserva las del tablero. Las etiquetas se envían con «replace», porque «add» solo las sumaba, y si Azure DevOps responde sin las enviadas se muestra como error.
 - Los enlaces externos (web y correo) no hacían nada en ningún sitio de la app: los de las tarjetas y el detalle de una tarea al proveedor, los de las notas y los de las respuestas del agente. Ahora se abren en el navegador del sistema.
 - Recientes: las notas que solo cambian en disco (tareas del tablero que comentas o mueves de columna, la sincronización de issues, git, el agente) ya no aparecen como recientes; solo lo que abres en una pestaña.
