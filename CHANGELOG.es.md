@@ -33,6 +33,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- Chat del agente: los resaltados `==texto==` y `==🔴texto==` en las respuestas del agente ahora se pintan, y también las citas: el chat usa el mismo render de Markdown compartido que las notas.
 - Notas Markdown: el botón del índice junto al título ahora es más ancho, con la etiqueta «Índice» y una flecha que se invierte mientras el índice está abierto, para distinguirlo de los botones de icono vecinos.
 
 ### Corregido

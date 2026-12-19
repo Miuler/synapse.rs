@@ -60,7 +60,8 @@ export function highlightMarkedExtension(): MarkedExtension {
   };
 }
 
-const sharedMarked = new Marked({ gfm: true, breaks: true });
+/** Instancia compartida; quien necesite los tokens (`lexer`) o sanear el HTML la usa directamente. */
+export const sharedMarked = new Marked({ gfm: true, breaks: true });
 sharedMarked.use(noSetextMarked());
 sharedMarked.use(tableSpanExtension());
 sharedMarked.use(calloutMarkedExtension());
