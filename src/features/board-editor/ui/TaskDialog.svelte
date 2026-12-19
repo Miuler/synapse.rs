@@ -15,6 +15,9 @@
   import { t } from '@shared/lib/i18n';
   import { renderMarkdownHtml } from '@shared/lib/markdown-render';
   import { copyMarkdownRich } from '@shared/lib/markdown-export';
+  import { writeRichClipboard } from '@shared/lib/rich-copy';
+  import { openExternalUrl } from '@shared/lib/external-link';
+  import { tasksHtml, tasksText } from '../model/copy';
   import type { BoardColumn, BoardComment, BoardTask } from '../model/board.svelte';
   import type { IssueLink } from '../model/issue-sync';
   import {
@@ -207,6 +210,14 @@
 
   function removeTag(tag: string) {
     onUpdate({ tags: (task.tags ?? []).filter((item) => item !== tag) });
+  }
+
+  /** La tarea como la copia la tarjeta del kanban: una línea con tipo, estado, referencia (enlazada) y título. */
+  let taskCopied = $state(false);
+  async function copyTask() {
+    await writeRichClipboard({ html: tasksHtml([task]), text: tasksText([task]) });
+    taskCopied = true;
+    setTimeout(() => (taskCopied = false), 1200);
   }
 
   async function copyBlock(key: string, text: string) {
@@ -483,7 +494,36 @@
   bodyPadding="0"
 >
   {#snippet icon()}<SquareCheckBig size={20} />{/snippet}
-  {#snippet badge()}<code class="task-id">{task.id}</code>{/snippet}
+  {#snippet badge()}
+    <span class="task-id-group">
+      <button
+        type="button"
+        class="task-id"
+        title={taskCopied ? t('board.copy.done') : t('board.copy.card')}
+        onclick={copyTask}
+      >{task.id}</button>
+      <button
+        type="button"
+        class="task-id-action task-id-copy"
+        title={taskCopied ? t('board.copy.done') : t('board.copy.card')}
+        aria-label={t('board.copy.card')}
+        onclick={copyTask}
+      >
+        {#if taskCopied}<Check size={13} />{:else}<Copy size={13} />{/if}
+      </button>
+      {#if task.url}
+        <button
+          type="button"
+          class="task-id-action task-id-open"
+          title={t('board.openInProvider')}
+          aria-label={t('board.openInProvider')}
+          onclick={() => openExternalUrl(task.url!)}
+        >
+          <ExternalLink size={13} />
+        </button>
+      {/if}
+    </span>
+  {/snippet}
   {#snippet subtitle()}
     {#if assigneeHandle || creatorHandle}
       <div class="task-people">
@@ -759,6 +799,11 @@
             {:else}
               {task.key}
             {/if}
+            <!-- La tarea enlazada en la sincronización es esta misma referencia: aquí va solo su estado -->
+            {#if link}
+              <span class="detail-note">{t('board.detail.syncedState', { state: link.state })}</span>
+              {#if link.outside}<span class="detail-note detail-outside">{t('issues.outside')}</span>{/if}
+            {/if}
           </dd>
         {/if}
         {#if folder}
@@ -849,7 +894,7 @@
           />
           <div class="progress-bar"><div style="width: {task.progress}%"></div></div>
         </dd>
-        {#if link}
+        {#if link && !task.key}
           <dt>{t('issues.linked')}</dt>
           <dd class="detail-link">
             {#if task.url}
@@ -1027,12 +1072,43 @@
     background: var(--bg-tertiary);
   }
 
+  .task-id-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
   .task-id {
+    font-family: var(--code-font, monospace);
     font-size: 12px;
     color: var(--text-secondary);
     background: var(--bg-tertiary);
+    border: none;
     padding: 1px 6px;
     border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .task-id:hover {
+    color: var(--text-primary);
+  }
+
+  .task-id-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .task-id-action:hover {
+    color: var(--accent);
+    background: var(--bg-tertiary);
   }
 
   .task-columns {

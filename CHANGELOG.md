@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Boards: in a task's detail, clicking the id in the header copies the task like «Copy card» on the kanban, and next to it there are icons to copy it and to open it in the provider. The «Linked task» row, which repeated the reference, is gone: its last-sync state now shows under «Reference».
 - 1Password: a secret read with `op` is now kept in memory for 1 hour (counted from the read, not extended by use) instead of 60 seconds, so Azure DevOps, GitHub and Jira syncs no longer ask for authorization on every pull. The cached value is wiped from memory when dropped, and on Linux the process no longer allows memory dumps or `ptrace` from other processes.
 - Agent chat: `==text==` and `==🔴text==` highlights in the agent's replies are now rendered, and callouts too: the chat uses the same shared Markdown renderer as the notes.
 - Agent chat: the closed-conversations history now shows dates in ISO style (`12-18 23:10`).
@@ -41,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- External links (web and e-mail) did nothing anywhere in the app: the board cards' and task detail's links to the provider, links in notes and in the agent's replies. They now open in the system browser.
 - Recent files: notes that only changed on disk (board tasks you comment on or move between columns, issue sync, git, the agent) no longer show up as recent; only files you open in a tab do.
 - Quick open: the dialog could stay on screen after closing (Escape did nothing and Enter kept opening notes underneath); it is now removed as soon as it closes, without waiting for its animations.
 - Markdown editor: tables in edit mode now size their columns to their content, like the rendered view, instead of splitting the width into equal parts.

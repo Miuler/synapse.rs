@@ -346,9 +346,56 @@ pub fn parse_startup_args(args: &[String]) -> Option<StartupTarget> {
     None
 }
 
+/// Abre una dirección web (`http`, `https`) o de correo (`mailto`) en el programa del sistema.
+/// El webview no sigue los enlaces con `target="_blank"` (Tauri los rechaza): pasan por aquí.
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    let url = external_url(&url)?;
+
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = std::process::Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", url.as_str()]);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut c = std::process::Command::new("open");
+        c.arg(url.as_str());
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut command = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(url.as_str());
+        c
+    };
+
+    command.spawn().map(|_| ()).map_err(|e| format!("open url: {e}"))
+}
+
+/// La dirección, si es de un esquema que se abre fuera; cualquier otro (`file:`, `javascript:`...) se rechaza.
+fn external_url(raw: &str) -> Result<tauri::Url, String> {
+    let url = tauri::Url::parse(raw.trim()).map_err(|e| format!("bad url: {e}"))?;
+    match url.scheme() {
+        "http" | "https" | "mailto" => Ok(url),
+        other => Err(format!("scheme not allowed: {other}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn solo_abre_web_y_correo() {
+        assert!(external_url("https://dev.azure.com/org/Demo/_workitems/edit/1").is_ok());
+        assert!(external_url("http://ejemplo.invalid").is_ok());
+        assert!(external_url("mailto:ana@ejemplo.invalid").is_ok());
+        for bad in ["file:///etc/passwd", "javascript:alert(1)", "notas/a.md", "ssh://host"] {
+            assert!(external_url(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn test_parse_startup_args() {
