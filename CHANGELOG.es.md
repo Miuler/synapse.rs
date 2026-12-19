@@ -34,6 +34,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- Tableros: la pestaña «Histórico» de una tarea lista ahora las entradas de la más reciente a la más antigua, como los comentarios.
 - Tableros: en el detalle de una tarea, el id de la cabecera copia la tarea como «Copiar tarjeta» del kanban, y a su lado hay iconos para copiarla y abrirla en el proveedor. Desaparece la fila «Tarea vinculada», que repetía la referencia: su estado en la última sincronización se ve bajo «Referencia».
 - 1Password: un secreto leído con `op` se conserva ahora en memoria durante 1 hora (contada desde la lectura, sin alargarse con el uso) en lugar de 60 segundos, de modo que las sincronizaciones con Azure DevOps, GitHub y Jira ya no piden autorización en cada descarga. El valor guardado se borra de la memoria al soltarlo y, en Linux, el proceso ya no permite volcados de memoria ni `ptrace` desde otros procesos.
 - Chat del agente: los resaltados `==texto==` y `==🔴texto==` en las respuestas del agente ahora se pintan, y también las citas: el chat usa el mismo render de Markdown compartido que las notas.

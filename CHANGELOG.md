@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Boards: a task's «History» tab now lists entries from newest to oldest, like the comments.
 - Boards: in a task's detail, clicking the id in the header copies the task like «Copy card» on the kanban, and next to it there are icons to copy it and to open it in the provider. The «Linked task» row, which repeated the reference, is gone: its last-sync state now shows under «Reference».
 - 1Password: a secret read with `op` is now kept in memory for 1 hour (counted from the read, not extended by use) instead of 60 seconds, so Azure DevOps, GitHub and Jira syncs no longer ask for authorization on every pull. The cached value is wiped from memory when dropped, and on Linux the process no longer allows memory dumps or `ptrace` from other processes.
 - Agent chat: `==text==` and `==🔴text==` highlights in the agent's replies are now rendered, and callouts too: the chat uses the same shared Markdown renderer as the notes.

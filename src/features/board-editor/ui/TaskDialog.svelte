@@ -88,7 +88,10 @@
     return parts;
   }
 
-  let history = $derived(file?.activity.filter((entry) => entry.kind === 'history') ?? []);
+  /** De la más reciente a la más antigua, como los comentarios. */
+  let history = $derived(
+    (file?.activity.filter((entry) => entry.kind === 'history') ?? []).sort((a, b) => b.at.localeCompare(a.at)),
+  );
   let comments = $derived([...task.comments].reverse());
   let assigneeHandle = $derived(formatHandle(task.assignee));
   let creatorHandle = $derived(formatHandle(task.createdBy));
