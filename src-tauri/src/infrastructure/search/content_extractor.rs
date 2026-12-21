@@ -541,7 +541,8 @@ mod tests {
         assert!(res.is_some());
         let (kind, title, body, _) = res.unwrap();
         assert_eq!(kind, DocumentKind::Markdown);
-        assert_eq!(title, "Mi Título");
+        // Sin `title` en el frontmatter, el título es el nombre del archivo
+        assert_eq!(title, "test");
         assert!(body.contains("Este es un párrafo con negrita y enlace."));
         assert!(body.contains("let x = 42;"));
     }

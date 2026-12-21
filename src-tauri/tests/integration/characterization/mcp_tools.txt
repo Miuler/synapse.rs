@@ -3,7 +3,7 @@
   "content": [
     {
       "type": "text",
-      "text": "[\n  {\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"estimated_tokens\": 81,\n    \"relative_path\": \"arquitectura.md\",\n    \"snippet\": \"Arquitectura Detalles del backend. Ver [[agentes]] y [[docs/fsd]]. Capas Dominio, aplicación e infraestructura. Dominio Entidades puras. Diagramas graph TD A-->B x -> y Fin.\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"title\": \"Arquitectura Synapse\",\n    \"total_lines\": 24\n  }\n]"
+      "text": "[\n  {\n    \"title\": \"Arquitectura Synapse\",\n    \"relative_path\": \"arquitectura.md\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"snippet\": \"Arquitectura Detalles del backend. Ver [[agentes]] y [[docs/fsd]]. Capas Dominio, aplicación e infraestructura. Dominio Entidades puras. Diagramas graph TD A-->B x -> y Fin.\",\n    \"total_lines\": 24,\n    \"estimated_tokens\": 81\n  }\n]"
     }
   ],
   "isError": false
@@ -13,7 +13,7 @@
   "content": [
     {
       "type": "text",
-      "text": "[\n  {\n    \"aliases\": [],\n    \"description\": null,\n    \"estimated_tokens\": 26,\n    \"relative_path\": \"agentes.md\",\n    \"snippet\": \"Agentes Protocolo MCP implementado. #ia/agentes Enlace a [[arquitectura]].\",\n    \"tags\": [\n      \"rust\",\n      \"mcp\"\n    ],\n    \"title\": \"agentes\",\n    \"total_lines\": 6\n  },\n  {\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"estimated_tokens\": 81,\n    \"relative_path\": \"arquitectura.md\",\n    \"snippet\": \"Arquitectura Detalles del backend. Ver [[agentes]] y [[docs/fsd]]. Capas Dominio, aplicación e infraestructura. Dominio Entidades puras. Diagramas graph TD A-->B x -> y Fin.\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"title\": \"Arquitectura Synapse\",\n    \"total_lines\": 24\n  },\n  {\n    \"aliases\": [],\n    \"description\": null,\n    \"estimated_tokens\": 19,\n    \"relative_path\": \"docs/fsd.md\",\n    \"snippet\": \"Feature Sliced Design Capas del front.\",\n    \"tags\": [\n      \"front\",\n      \"onion\",\n      \"rust\"\n    ],\n    \"title\": \"fsd\",\n    \"total_lines\": 5\n  },\n  {\n    \"aliases\": null,\n    \"description\": null,\n    \"estimated_tokens\": 9,\n    \"relative_path\": \"docs/notas/idea.md\",\n    \"snippet\": \"Idea Una idea suelta con #rust\",\n    \"tags\": null,\n    \"title\": \"idea\",\n    \"total_lines\": 2\n  }\n]"
+      "text": "[\n  {\n    \"title\": \"agentes\",\n    \"relative_path\": \"agentes.md\",\n    \"tags\": [\n      \"rust\",\n      \"mcp\"\n    ],\n    \"aliases\": [],\n    \"description\": null,\n    \"snippet\": \"Agentes Protocolo MCP implementado. #ia/agentes Enlace a [[arquitectura]].\",\n    \"total_lines\": 6,\n    \"estimated_tokens\": 26\n  },\n  {\n    \"title\": \"Arquitectura Synapse\",\n    \"relative_path\": \"arquitectura.md\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"snippet\": \"Arquitectura Detalles del backend. Ver [[agentes]] y [[docs/fsd]]. Capas Dominio, aplicación e infraestructura. Dominio Entidades puras. Diagramas graph TD A-->B x -> y Fin.\",\n    \"total_lines\": 24,\n    \"estimated_tokens\": 81\n  },\n  {\n    \"title\": \"fsd\",\n    \"relative_path\": \"docs/fsd.md\",\n    \"tags\": [\n      \"front\",\n      \"onion\",\n      \"rust\"\n    ],\n    \"aliases\": [],\n    \"description\": null,\n    \"snippet\": \"Feature Sliced Design Capas del front.\",\n    \"total_lines\": 5,\n    \"estimated_tokens\": 19\n  },\n  {\n    \"title\": \"idea\",\n    \"relative_path\": \"docs/notas/idea.md\",\n    \"tags\": null,\n    \"aliases\": null,\n    \"description\": null,\n    \"snippet\": \"Idea Una idea suelta con #rust\",\n    \"total_lines\": 2,\n    \"estimated_tokens\": 9\n  }\n]"
     }
   ],
   "isError": false
@@ -23,7 +23,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"folders\": [\n    {\n      \"dominant_tags\": [\n        \"#rust\",\n        \"#front\",\n        \"#onion\"\n      ],\n      \"name\": \"docs\",\n      \"notes_count\": 2,\n      \"parent\": null,\n      \"relative_path\": \"docs\",\n      \"sample_notes\": [\n        \"fsd\",\n        \"idea\"\n      ],\n      \"subfolders_count\": 1\n    },\n    {\n      \"dominant_tags\": [\n        \"#rust\"\n      ],\n      \"name\": \"notas\",\n      \"notes_count\": 1,\n      \"parent\": \"docs\",\n      \"relative_path\": \"docs/notas\",\n      \"sample_notes\": [\n        \"idea\"\n      ],\n      \"subfolders_count\": 0\n    }\n  ],\n  \"has_more\": false,\n  \"limit\": 20,\n  \"next_offset\": null,\n  \"offset\": 0,\n  \"returned_folders\": 2,\n  \"total_folders\": 2\n}"
+      "text": "{\n  \"total_folders\": 2,\n  \"returned_folders\": 2,\n  \"offset\": 0,\n  \"limit\": 20,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"folders\": [\n    {\n      \"relative_path\": \"docs\",\n      \"name\": \"docs\",\n      \"parent\": null,\n      \"notes_count\": 2,\n      \"subfolders_count\": 1,\n      \"dominant_tags\": [\n        \"#rust\",\n        \"#front\",\n        \"#onion\"\n      ],\n      \"sample_notes\": [\n        \"fsd\",\n        \"idea\"\n      ]\n    },\n    {\n      \"relative_path\": \"docs/notas\",\n      \"name\": \"notas\",\n      \"parent\": \"docs\",\n      \"notes_count\": 1,\n      \"subfolders_count\": 0,\n      \"dominant_tags\": [\n        \"#rust\"\n      ],\n      \"sample_notes\": [\n        \"idea\"\n      ]\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -33,7 +33,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"folders\": [\n    {\n      \"dominant_tags\": [\n        \"#rust\"\n      ],\n      \"name\": \"notas\",\n      \"notes_count\": 1,\n      \"parent\": \"docs\",\n      \"relative_path\": \"docs/notas\",\n      \"sample_notes\": [\n        \"idea\"\n      ],\n      \"subfolders_count\": 0\n    },\n    {\n      \"dominant_tags\": [],\n      \"name\": \"recetas\",\n      \"notes_count\": 1,\n      \"parent\": null,\n      \"relative_path\": \"recetas\",\n      \"sample_notes\": [\n        \"pan\"\n      ],\n      \"subfolders_count\": 0\n    }\n  ],\n  \"has_more\": true,\n  \"limit\": 2,\n  \"next_offset\": 3,\n  \"offset\": 1,\n  \"returned_folders\": 2,\n  \"total_folders\": 4\n}"
+      "text": "{\n  \"total_folders\": 4,\n  \"returned_folders\": 2,\n  \"offset\": 1,\n  \"limit\": 2,\n  \"has_more\": true,\n  \"next_offset\": 3,\n  \"folders\": [\n    {\n      \"relative_path\": \"docs/notas\",\n      \"name\": \"notas\",\n      \"parent\": \"docs\",\n      \"notes_count\": 1,\n      \"subfolders_count\": 0,\n      \"dominant_tags\": [\n        \"#rust\"\n      ],\n      \"sample_notes\": [\n        \"idea\"\n      ]\n    },\n    {\n      \"relative_path\": \"recetas\",\n      \"name\": \"recetas\",\n      \"parent\": null,\n      \"notes_count\": 1,\n      \"subfolders_count\": 0,\n      \"dominant_tags\": [],\n      \"sample_notes\": [\n        \"pan\"\n      ]\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -48,12 +48,12 @@
   ],
   "isError": true
 }
-### search_in_note {"context_lines":1,"query":"capas","relative_path":"arquitectura.md"}
+### search_in_note {"relative_path":"arquitectura.md","query":"capas","context_lines":1}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"counts\": {\n    \"capas\": {\n      \"lines\": 2,\n      \"occurrences\": 2\n    }\n  },\n  \"matches\": [\n    {\n      \"context\": [\n        \"4: aliases: [arq]\",\n        \"5: description: Capas del backend\",\n        \"6: ---\"\n      ],\n      \"line_number\": 5,\n      \"matched_line\": \"description: Capas del backend\"\n    },\n    {\n      \"context\": [\n        \"9: \",\n        \"10: ## Capas\",\n        \"11: Dominio, aplicación e infraestructura.\"\n      ],\n      \"line_number\": 10,\n      \"matched_line\": \"## Capas\"\n    }\n  ],\n  \"relative_path\": \"arquitectura.md\",\n  \"returned_matches\": 2,\n  \"total_matches\": 2\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"total_matches\": 2,\n  \"counts\": {\n    \"capas\": {\n      \"lines\": 2,\n      \"occurrences\": 2\n    }\n  },\n  \"returned_matches\": 2,\n  \"matches\": [\n    {\n      \"line_number\": 5,\n      \"matched_line\": \"description: Capas del backend\",\n      \"context\": [\n        \"4: aliases: [arq]\",\n        \"5: description: Capas del backend\",\n        \"6: ---\"\n      ]\n    },\n    {\n      \"line_number\": 10,\n      \"matched_line\": \"## Capas\",\n      \"context\": [\n        \"9: \",\n        \"10: ## Capas\",\n        \"11: Dominio, aplicación e infraestructura.\"\n      ]\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -63,17 +63,17 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"folder_path\": \"docs\",\n  \"folders\": [\n    {\n      \"name\": \"notas\",\n      \"relative_path\": \"docs/notas\"\n    }\n  ],\n  \"folders_count\": 1,\n  \"has_more\": false,\n  \"limit\": 50,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"line_count\": 2,\n      \"name\": \"diagrama.mmd\",\n      \"relative_path\": \"docs/diagrama.mmd\",\n      \"title\": \"diagrama\"\n    },\n    {\n      \"line_count\": 5,\n      \"name\": \"fsd.md\",\n      \"relative_path\": \"docs/fsd.md\",\n      \"title\": \"fsd\"\n    }\n  ],\n  \"notes_count\": 2,\n  \"offset\": 0,\n  \"total_folders\": 1,\n  \"total_notes\": 2\n}"
+      "text": "{\n  \"folder_path\": \"docs\",\n  \"total_folders\": 1,\n  \"folders_count\": 1,\n  \"folders\": [\n    {\n      \"name\": \"notas\",\n      \"relative_path\": \"docs/notas\"\n    }\n  ],\n  \"total_notes\": 2,\n  \"notes_count\": 2,\n  \"offset\": 0,\n  \"limit\": 50,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"name\": \"diagrama.mmd\",\n      \"title\": \"diagrama\",\n      \"relative_path\": \"docs/diagrama.mmd\",\n      \"line_count\": 2\n    },\n    {\n      \"name\": \"fsd.md\",\n      \"title\": \"fsd\",\n      \"relative_path\": \"docs/fsd.md\",\n      \"line_count\": 5\n    }\n  ]\n}"
     }
   ],
   "isError": false
 }
-### list_folder_contents {"folder_path":"","include_folders":false,"recursive":true}
+### list_folder_contents {"folder_path":"","recursive":true,"include_folders":false}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"folder_path\": \"\",\n  \"folders\": [],\n  \"folders_count\": 0,\n  \"has_more\": false,\n  \"limit\": 50,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"name\": \"agentes.md\",\n      \"relative_path\": \"agentes.md\",\n      \"title\": \"agentes\"\n    },\n    {\n      \"name\": \"arquitectura.md\",\n      \"relative_path\": \"arquitectura.md\",\n      \"title\": \"Arquitectura Synapse\"\n    },\n    {\n      \"name\": \"fsd.md\",\n      \"relative_path\": \"docs/fsd.md\",\n      \"title\": \"fsd\"\n    },\n    {\n      \"name\": \"idea.md\",\n      \"relative_path\": \"docs/notas/idea.md\",\n      \"title\": \"idea\"\n    },\n    {\n      \"name\": \"pan.md\",\n      \"relative_path\": \"recetas/pan.md\",\n      \"title\": \"pan\"\n    }\n  ],\n  \"notes_count\": 5,\n  \"offset\": 0,\n  \"total_folders\": 0,\n  \"total_notes\": 5\n}"
+      "text": "{\n  \"folder_path\": \"\",\n  \"total_folders\": 0,\n  \"folders_count\": 0,\n  \"folders\": [],\n  \"total_notes\": 5,\n  \"notes_count\": 5,\n  \"offset\": 0,\n  \"limit\": 50,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"name\": \"agentes.md\",\n      \"relative_path\": \"agentes.md\",\n      \"title\": \"agentes\"\n    },\n    {\n      \"name\": \"arquitectura.md\",\n      \"relative_path\": \"arquitectura.md\",\n      \"title\": \"Arquitectura Synapse\"\n    },\n    {\n      \"name\": \"fsd.md\",\n      \"relative_path\": \"docs/fsd.md\",\n      \"title\": \"fsd\"\n    },\n    {\n      \"name\": \"idea.md\",\n      \"relative_path\": \"docs/notas/idea.md\",\n      \"title\": \"idea\"\n    },\n    {\n      \"name\": \"pan.md\",\n      \"relative_path\": \"recetas/pan.md\",\n      \"title\": \"pan\"\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -97,7 +97,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"folder_path\": \"docs\",\n  \"folders\": [\n    {\n      \"name\": \"notas\",\n      \"relative_path\": \"docs/notas\"\n    }\n  ],\n  \"folders_count\": 1,\n  \"has_more\": false,\n  \"limit\": 50,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"line_count\": 2,\n      \"name\": \"diagrama.mmd\",\n      \"relative_path\": \"docs/diagrama.mmd\",\n      \"title\": \"diagrama\"\n    },\n    {\n      \"line_count\": 5,\n      \"name\": \"fsd.md\",\n      \"relative_path\": \"docs/fsd.md\",\n      \"title\": \"fsd\"\n    }\n  ],\n  \"notes_count\": 2,\n  \"offset\": 0,\n  \"total_folders\": 1,\n  \"total_notes\": 2\n}"
+      "text": "{\n  \"folder_path\": \"docs\",\n  \"total_folders\": 1,\n  \"folders_count\": 1,\n  \"folders\": [\n    {\n      \"name\": \"notas\",\n      \"relative_path\": \"docs/notas\"\n    }\n  ],\n  \"total_notes\": 2,\n  \"notes_count\": 2,\n  \"offset\": 0,\n  \"limit\": 50,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"name\": \"diagrama.mmd\",\n      \"title\": \"diagrama\",\n      \"relative_path\": \"docs/diagrama.mmd\",\n      \"line_count\": 2\n    },\n    {\n      \"name\": \"fsd.md\",\n      \"title\": \"fsd\",\n      \"relative_path\": \"docs/fsd.md\",\n      \"line_count\": 5\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -107,7 +107,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"folder_path\": \"docs\",\n  \"folders\": [],\n  \"folders_count\": 0,\n  \"has_more\": false,\n  \"limit\": 50,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"line_count\": 2,\n      \"name\": \"diagrama.mmd\",\n      \"relative_path\": \"docs/diagrama.mmd\",\n      \"title\": \"diagrama\"\n    }\n  ],\n  \"notes_count\": 1,\n  \"offset\": 0,\n  \"total_folders\": 0,\n  \"total_notes\": 1\n}"
+      "text": "{\n  \"folder_path\": \"docs\",\n  \"total_folders\": 0,\n  \"folders_count\": 0,\n  \"folders\": [],\n  \"total_notes\": 1,\n  \"notes_count\": 1,\n  \"offset\": 0,\n  \"limit\": 50,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"name\": \"diagrama.mmd\",\n      \"title\": \"diagrama\",\n      \"relative_path\": \"docs/diagrama.mmd\",\n      \"line_count\": 2\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -117,27 +117,27 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"content\": \"---\\ntitle: Arquitectura Synapse\\ntags: [rust, tauri, onion]\\naliases: [arq]\\ndescription: Capas del backend\\n---\\n# Arquitectura\\nDetalles del backend. Ver [[agentes]] y [[docs/fsd]].\\n\\n## Capas\\nDominio, aplicación e infraestructura.\\n\\n### Dominio\\nEntidades puras.\\n\\n## Diagramas\\n```mermaid\\ngraph TD\\nA-->B\\n```\\n```d2\\nx -> y\\n```\\nFin.\\n\",\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"detected_blocks\": {\n    \"d2_count\": 1,\n    \"mermaid_count\": 1\n  },\n  \"estimated_tokens\": 81,\n  \"okf_metadata\": {\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"title\": \"Arquitectura Synapse\"\n  },\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"line\": 7,\n      \"text\": \"Arquitectura\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 10,\n      \"text\": \"Capas\"\n    },\n    {\n      \"level\": 3,\n      \"line\": 13,\n      \"text\": \"Dominio\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 16,\n      \"text\": \"Diagramas\"\n    }\n  ],\n  \"total_lines\": 24\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"total_lines\": 24,\n  \"estimated_tokens\": 81,\n  \"okf_metadata\": {\n    \"title\": \"Arquitectura Synapse\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\"\n  },\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"text\": \"Arquitectura\",\n      \"line\": 7\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Capas\",\n      \"line\": 10\n    },\n    {\n      \"level\": 3,\n      \"text\": \"Dominio\",\n      \"line\": 13\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Diagramas\",\n      \"line\": 16\n    }\n  ],\n  \"detected_blocks\": {\n    \"mermaid_count\": 1,\n    \"d2_count\": 1\n  },\n  \"content\": \"---\\ntitle: Arquitectura Synapse\\ntags: [rust, tauri, onion]\\naliases: [arq]\\ndescription: Capas del backend\\n---\\n# Arquitectura\\nDetalles del backend. Ver [[agentes]] y [[docs/fsd]].\\n\\n## Capas\\nDominio, aplicación e infraestructura.\\n\\n### Dominio\\nEntidades puras.\\n\\n## Diagramas\\n```mermaid\\ngraph TD\\nA-->B\\n```\\n```d2\\nx -> y\\n```\\nFin.\\n\"\n}"
     }
   ],
   "isError": false
 }
-### read_note {"mode":"metadata_only","relative_path":"arquitectura.md"}
+### read_note {"relative_path":"arquitectura.md","mode":"metadata_only"}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"detected_blocks\": {\n    \"d2_count\": 1,\n    \"mermaid_count\": 1\n  },\n  \"estimated_tokens\": 81,\n  \"okf_metadata\": {\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"title\": \"Arquitectura Synapse\"\n  },\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"line\": 7,\n      \"text\": \"Arquitectura\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 10,\n      \"text\": \"Capas\"\n    },\n    {\n      \"level\": 3,\n      \"line\": 13,\n      \"text\": \"Dominio\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 16,\n      \"text\": \"Diagramas\"\n    }\n  ],\n  \"total_lines\": 24\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"total_lines\": 24,\n  \"estimated_tokens\": 81,\n  \"okf_metadata\": {\n    \"title\": \"Arquitectura Synapse\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\"\n  },\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"text\": \"Arquitectura\",\n      \"line\": 7\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Capas\",\n      \"line\": 10\n    },\n    {\n      \"level\": 3,\n      \"text\": \"Dominio\",\n      \"line\": 13\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Diagramas\",\n      \"line\": 16\n    }\n  ],\n  \"detected_blocks\": {\n    \"mermaid_count\": 1,\n    \"d2_count\": 1\n  }\n}"
     }
   ],
   "isError": false
 }
-### read_note {"include_line_numbers":true,"relative_path":"arquitectura.md","section":"capas"}
+### read_note {"relative_path":"arquitectura.md","section":"capas","include_line_numbers":true}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"content\": \"10: ## Capas\\n11: Dominio, aplicación e infraestructura.\\n12: \\n13: ### Dominio\\n14: Entidades puras.\\n15: \",\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"okf_metadata\": {\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"title\": \"Arquitectura Synapse\"\n  },\n  \"relative_path\": \"arquitectura.md\",\n  \"returned_lines\": {\n    \"end\": 15,\n    \"start\": 10\n  },\n  \"title\": \"Arquitectura Synapse\",\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"line\": 7,\n      \"text\": \"Arquitectura\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 10,\n      \"text\": \"Capas\"\n    },\n    {\n      \"level\": 3,\n      \"line\": 13,\n      \"text\": \"Dominio\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 16,\n      \"text\": \"Diagramas\"\n    }\n  ],\n  \"total_lines\": 24\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"total_lines\": 24,\n  \"returned_lines\": {\n    \"start\": 10,\n    \"end\": 15\n  },\n  \"okf_metadata\": {\n    \"title\": \"Arquitectura Synapse\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\"\n  },\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"text\": \"Arquitectura\",\n      \"line\": 7\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Capas\",\n      \"line\": 10\n    },\n    {\n      \"level\": 3,\n      \"text\": \"Dominio\",\n      \"line\": 13\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Diagramas\",\n      \"line\": 16\n    }\n  ],\n  \"content\": \"10: ## Capas\\n11: Dominio, aplicación e infraestructura.\\n12: \\n13: ### Dominio\\n14: Entidades puras.\\n15: \"\n}"
     }
   ],
   "isError": false
@@ -152,12 +152,12 @@
   ],
   "isError": true
 }
-### read_note {"line_count":4,"mode":"chunk","relative_path":"arquitectura.md","start_line":3}
+### read_note {"relative_path":"arquitectura.md","mode":"chunk","start_line":3,"line_count":4}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"content\": \"tags: [rust, tauri, onion]\\naliases: [arq]\\ndescription: Capas del backend\\n---\",\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"has_more\": true,\n  \"okf_metadata\": {\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"title\": \"Arquitectura Synapse\"\n  },\n  \"relative_path\": \"arquitectura.md\",\n  \"returned_lines\": {\n    \"end\": 6,\n    \"start\": 3\n  },\n  \"title\": \"Arquitectura Synapse\",\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"line\": 7,\n      \"text\": \"Arquitectura\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 10,\n      \"text\": \"Capas\"\n    },\n    {\n      \"level\": 3,\n      \"line\": 13,\n      \"text\": \"Dominio\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 16,\n      \"text\": \"Diagramas\"\n    }\n  ],\n  \"total_lines\": 24\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"content_hash\": \"sha256:92e804a1f6f5672b925577c44427700d028cd46d70e4810e874d8ae55ff838af\",\n  \"total_lines\": 24,\n  \"returned_lines\": {\n    \"start\": 3,\n    \"end\": 6\n  },\n  \"has_more\": true,\n  \"okf_metadata\": {\n    \"title\": \"Arquitectura Synapse\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\"\n  },\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"text\": \"Arquitectura\",\n      \"line\": 7\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Capas\",\n      \"line\": 10\n    },\n    {\n      \"level\": 3,\n      \"text\": \"Dominio\",\n      \"line\": 13\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Diagramas\",\n      \"line\": 16\n    }\n  ],\n  \"content\": \"tags: [rust, tauri, onion]\\naliases: [arq]\\ndescription: Capas del backend\\n---\",\n  \"next_start_line\": 7\n}"
     }
   ],
   "isError": false
@@ -181,7 +181,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"backlinks\": [\n    {\n      \"context_snippet\": \"Enlace a [[arquitectura]].\",\n      \"source_path\": \"agentes.md\",\n      \"title\": \"agentes\"\n    }\n  ],\n  \"backlinks_count\": 1,\n  \"outlinks\": [\n    {\n      \"alias\": null,\n      \"is_embed\": false,\n      \"is_resolved\": true,\n      \"resolved_path\": \"agentes.md\",\n      \"target\": \"agentes\"\n    },\n    {\n      \"alias\": null,\n      \"is_embed\": false,\n      \"is_resolved\": true,\n      \"resolved_path\": \"docs/fsd.md\",\n      \"target\": \"docs/fsd\"\n    }\n  ],\n  \"outlinks_count\": 2,\n  \"shared_tags_neighbors\": [\n    {\n      \"jaccard_score\": 0.5,\n      \"path\": \"docs/fsd.md\"\n    },\n    {\n      \"jaccard_score\": 0.25,\n      \"path\": \"agentes.md\"\n    }\n  ],\n  \"target_note\": \"arquitectura.md\"\n}"
+      "text": "{\n  \"target_note\": \"arquitectura.md\",\n  \"backlinks_count\": 1,\n  \"backlinks\": [\n    {\n      \"source_path\": \"agentes.md\",\n      \"title\": \"agentes\",\n      \"context_snippet\": \"Enlace a [[arquitectura]].\"\n    }\n  ],\n  \"outlinks_count\": 2,\n  \"outlinks\": [\n    {\n      \"target\": \"agentes\",\n      \"alias\": null,\n      \"is_embed\": false,\n      \"is_resolved\": true,\n      \"resolved_path\": \"agentes.md\"\n    },\n    {\n      \"target\": \"docs/fsd\",\n      \"alias\": null,\n      \"is_embed\": false,\n      \"is_resolved\": true,\n      \"resolved_path\": \"docs/fsd.md\"\n    }\n  ],\n  \"shared_tags_neighbors\": [\n    {\n      \"path\": \"docs/fsd.md\",\n      \"jaccard_score\": 0.5\n    },\n    {\n      \"path\": \"agentes.md\",\n      \"jaccard_score\": 0.25\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -215,17 +215,17 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"diagrams\": [\n    {\n      \"code\": \"graph TD\\nA-->B\",\n      \"end_line\": 20,\n      \"start_line\": 17,\n      \"type\": \"mermaid\"\n    },\n    {\n      \"code\": \"x -> y\",\n      \"end_line\": 23,\n      \"start_line\": 21,\n      \"type\": \"d2\"\n    }\n  ],\n  \"relative_path\": \"arquitectura.md\",\n  \"total_diagrams\": 2\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"total_diagrams\": 2,\n  \"diagrams\": [\n    {\n      \"type\": \"mermaid\",\n      \"start_line\": 17,\n      \"end_line\": 20,\n      \"code\": \"graph TD\\nA-->B\"\n    },\n    {\n      \"type\": \"d2\",\n      \"start_line\": 21,\n      \"end_line\": 23,\n      \"code\": \"x -> y\"\n    }\n  ]\n}"
     }
   ],
   "isError": false
 }
-### extract_note_diagrams {"diagram_type":"d2","relative_path":"arquitectura.md"}
+### extract_note_diagrams {"relative_path":"arquitectura.md","diagram_type":"d2"}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"diagrams\": [\n    {\n      \"code\": \"x -> y\",\n      \"end_line\": 23,\n      \"start_line\": 21,\n      \"type\": \"d2\"\n    }\n  ],\n  \"relative_path\": \"arquitectura.md\",\n  \"total_diagrams\": 1\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"total_diagrams\": 1,\n  \"diagrams\": [\n    {\n      \"type\": \"d2\",\n      \"start_line\": 21,\n      \"end_line\": 23,\n      \"code\": \"x -> y\"\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -235,7 +235,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"diagrams\": [\n    {\n      \"code\": \"graph LR\\nX-->Y\\n\",\n      \"end_line\": 2,\n      \"start_line\": 1,\n      \"type\": \"mermaid\"\n    }\n  ],\n  \"is_dedicated_file\": true,\n  \"relative_path\": \"docs/diagrama.mmd\"\n}"
+      "text": "{\n  \"relative_path\": \"docs/diagrama.mmd\",\n  \"is_dedicated_file\": true,\n  \"diagrams\": [\n    {\n      \"type\": \"mermaid\",\n      \"start_line\": 1,\n      \"end_line\": 2,\n      \"code\": \"graph LR\\nX-->Y\\n\"\n    }\n  ]\n}"
     }
   ],
   "isError": false
@@ -250,27 +250,27 @@
   ],
   "isError": true
 }
-### write_note {"content":"Hola","dry_run":true,"relative_path":"nueva.md","tags":["x"],"title":"Nueva"}
+### write_note {"relative_path":"nueva.md","content":"Hola","title":"Nueva","tags":["x"],"dry_run":true}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"created\": true,\n  \"dry_run\": true,\n  \"relative_path\": \"nueva.md\",\n  \"unified_diff\": \"--- a/nueva.md\\n+++ b/nueva.md\\n+---\\n+title: Nueva\\n+tags:\\n+- x\\n+---\\n+Hola\"\n}"
+      "text": "{\n  \"dry_run\": true,\n  \"created\": true,\n  \"relative_path\": \"nueva.md\",\n  \"unified_diff\": \"--- a/nueva.md\\n+++ b/nueva.md\\n+---\\n+title: Nueva\\n+tags:\\n+- x\\n+---\\n+Hola\"\n}"
     }
   ],
   "isError": false
 }
-### write_note {"content":"Hola","relative_path":"nueva.md","tags":["x"],"title":"Nueva"}
+### write_note {"relative_path":"nueva.md","content":"Hola","title":"Nueva","tags":["x"]}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"created\": true,\n  \"message\": \"Note 'nueva.md' created successfully.\",\n  \"new_content_hash\": \"sha256:ae663e5bbef293302075851ea1adcbec6d04141e7cf2f03ad487a1b90d428f03\",\n  \"relative_path\": \"nueva.md\",\n  \"status\": \"success\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"created\": true,\n  \"relative_path\": \"nueva.md\",\n  \"new_content_hash\": \"sha256:ae663e5bbef293302075851ea1adcbec6d04141e7cf2f03ad487a1b90d428f03\",\n  \"message\": \"Note 'nueva.md' created successfully.\"\n}"
     }
   ],
   "isError": false
 }
-### write_note {"content":"Otra","expected_hash":"sha256:malo","relative_path":"nueva.md"}
+### write_note {"relative_path":"nueva.md","content":"Otra","expected_hash":"sha256:malo"}
 {
   "content": [
     {
@@ -280,17 +280,17 @@
   ],
   "isError": true
 }
-### write_note {"content":"Hola","relative_path":"carpeta-nueva/nota.md","title":"Nota"}
+### write_note {"relative_path":"carpeta-nueva/nota.md","content":"Hola","title":"Nota"}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"created\": true,\n  \"message\": \"Note 'carpeta-nueva/nota.md' created successfully.\",\n  \"new_content_hash\": \"sha256:b734a6b056f5308e557b12624e6c8a6c2d32fa6a4ca653e3260466bc9d76b4da\",\n  \"relative_path\": \"carpeta-nueva/nota.md\",\n  \"status\": \"success\",\n  \"warning\": \"Folder 'carpeta-nueva' did not exist in the vault. Check that the name is correct.\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"created\": true,\n  \"relative_path\": \"carpeta-nueva/nota.md\",\n  \"new_content_hash\": \"sha256:b734a6b056f5308e557b12624e6c8a6c2d32fa6a4ca653e3260466bc9d76b4da\",\n  \"message\": \"Note 'carpeta-nueva/nota.md' created successfully.\",\n  \"warning\": \"Folder 'carpeta-nueva' did not exist in the vault. Check that the name is correct.\"\n}"
     }
   ],
   "isError": false
 }
-### write_note {"content":"Otra","relative_path":"carpeta-nueva/nota.md"}
+### write_note {"relative_path":"carpeta-nueva/nota.md","content":"Otra"}
 {
   "content": [
     {
@@ -300,27 +300,27 @@
   ],
   "isError": true
 }
-### write_note {"content":"Otra","overwrite":true,"relative_path":"carpeta-nueva/nota.md"}
+### write_note {"relative_path":"carpeta-nueva/nota.md","content":"Otra","overwrite":true}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"created\": false,\n  \"message\": \"Note 'carpeta-nueva/nota.md' overwritten successfully.\",\n  \"new_content_hash\": \"sha256:df650caabe31705662a3d08d1c32f1e05dc57beb917d6861489e30b51e3d5e9d\",\n  \"relative_path\": \"carpeta-nueva/nota.md\",\n  \"status\": \"success\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"created\": false,\n  \"relative_path\": \"carpeta-nueva/nota.md\",\n  \"new_content_hash\": \"sha256:df650caabe31705662a3d08d1c32f1e05dc57beb917d6861489e30b51e3d5e9d\",\n  \"message\": \"Note 'carpeta-nueva/nota.md' overwritten successfully.\"\n}"
     }
   ],
   "isError": false
 }
-### write_note {"content":"Con hash","expected_hash":"sha256:df650caabe31705662a3d08d1c32f1e05dc57beb917d6861489e30b51e3d5e9d","relative_path":"carpeta-nueva/nota.md"}
+### write_note {"relative_path":"carpeta-nueva/nota.md","content":"Con hash","expected_hash":"sha256:df650caabe31705662a3d08d1c32f1e05dc57beb917d6861489e30b51e3d5e9d"}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"created\": false,\n  \"message\": \"Note 'carpeta-nueva/nota.md' overwritten successfully.\",\n  \"new_content_hash\": \"sha256:3895044e657cc5c482ff8109aa10f9676ec2e90dfe43ff6e995339e6ed0da0ff\",\n  \"relative_path\": \"carpeta-nueva/nota.md\",\n  \"status\": \"success\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"created\": false,\n  \"relative_path\": \"carpeta-nueva/nota.md\",\n  \"new_content_hash\": \"sha256:3895044e657cc5c482ff8109aa10f9676ec2e90dfe43ff6e995339e6ed0da0ff\",\n  \"message\": \"Note 'carpeta-nueva/nota.md' overwritten successfully.\"\n}"
     }
   ],
   "isError": false
 }
-### write_note {"content":"Otra","expected_hash":"sha256:malo","relative_path":"no-existe.md"}
+### write_note {"relative_path":"no-existe.md","content":"Otra","expected_hash":"sha256:malo"}
 {
   "content": [
     {
@@ -330,7 +330,7 @@
   ],
   "isError": true
 }
-### patch_note {"dry_run":true,"new_text":"leche","old_text":"agua","relative_path":"recetas/pan.md"}
+### patch_note {"relative_path":"recetas/pan.md","old_text":"agua","new_text":"leche","dry_run":true}
 {
   "content": [
     {
@@ -340,17 +340,17 @@
   ],
   "isError": false
 }
-### patch_note {"new_text":"leche","old_text":"agua","relative_path":"recetas/pan.md"}
+### patch_note {"relative_path":"recetas/pan.md","old_text":"agua","new_text":"leche"}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"new_content_hash\": \"sha256:d68160e397538ffdc9160a0b60dfab28ab89fd81d8b4e19b1e7b03c40a5ed23e\",\n  \"relative_path\": \"recetas/pan.md\",\n  \"status\": \"success\",\n  \"unified_diff\": \"--- a/recetas/pan.md\\n+++ b/recetas/pan.md\\n # Pan\\n-Harina, agua y sal.\\n+Harina, leche y sal.\\n\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"relative_path\": \"recetas/pan.md\",\n  \"new_content_hash\": \"sha256:d68160e397538ffdc9160a0b60dfab28ab89fd81d8b4e19b1e7b03c40a5ed23e\",\n  \"unified_diff\": \"--- a/recetas/pan.md\\n+++ b/recetas/pan.md\\n # Pan\\n-Harina, agua y sal.\\n+Harina, leche y sal.\\n\"\n}"
     }
   ],
   "isError": false
 }
-### patch_note {"new_text":"x","old_text":"no-esta","relative_path":"recetas/pan.md"}
+### patch_note {"relative_path":"recetas/pan.md","old_text":"no-esta","new_text":"x"}
 {
   "content": [
     {
@@ -360,27 +360,27 @@
   ],
   "isError": true
 }
-### append_to_note {"content":"Nueva línea","relative_path":"arquitectura.md","section_heading":"Capas"}
+### append_to_note {"relative_path":"arquitectura.md","content":"Nueva línea","section_heading":"Capas"}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"new_content_hash\": \"sha256:807b7f57e87fa9cb4f8e4187e50b8cdcece24faa8e48f93e318d0a314f0e12b9\",\n  \"relative_path\": \"arquitectura.md\",\n  \"status\": \"success\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"relative_path\": \"arquitectura.md\",\n  \"new_content_hash\": \"sha256:807b7f57e87fa9cb4f8e4187e50b8cdcece24faa8e48f93e318d0a314f0e12b9\"\n}"
     }
   ],
   "isError": false
 }
-### append_to_note {"content":"Al inicio","position":"start_of_section","relative_path":"arquitectura.md","section_heading":"Capas"}
+### append_to_note {"relative_path":"arquitectura.md","content":"Al inicio","section_heading":"Capas","position":"start_of_section"}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"new_content_hash\": \"sha256:76fb36d5877622e9f6f7c0bb4014e9c8635636ae55f90f2ddcaa81fffd110312\",\n  \"relative_path\": \"arquitectura.md\",\n  \"status\": \"success\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"relative_path\": \"arquitectura.md\",\n  \"new_content_hash\": \"sha256:76fb36d5877622e9f6f7c0bb4014e9c8635636ae55f90f2ddcaa81fffd110312\"\n}"
     }
   ],
   "isError": false
 }
-### append_to_note {"content":"x","relative_path":"arquitectura.md","section_heading":"Nada"}
+### append_to_note {"relative_path":"arquitectura.md","content":"x","section_heading":"Nada"}
 {
   "content": [
     {
@@ -390,12 +390,12 @@
   ],
   "isError": true
 }
-### update_note_metadata {"add_tags":["ia"],"relative_path":"agentes.md","remove_tags":["mcp"],"title":"Agentes IA"}
+### update_note_metadata {"relative_path":"agentes.md","title":"Agentes IA","add_tags":["ia"],"remove_tags":["mcp"]}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"new_content_hash\": \"sha256:b07109a26172c69bca5e1415d6563b3c59f146f024f346dc92cf74d075bb1090\",\n  \"relative_path\": \"agentes.md\",\n  \"status\": \"success\",\n  \"updated_metadata\": {\n    \"tags\": [\n      \"ia\",\n      \"rust\"\n    ],\n    \"title\": \"Agentes IA\"\n  }\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"relative_path\": \"agentes.md\",\n  \"updated_metadata\": {\n    \"title\": \"Agentes IA\",\n    \"tags\": [\n      \"ia\",\n      \"rust\"\n    ]\n  },\n  \"new_content_hash\": \"sha256:b07109a26172c69bca5e1415d6563b3c59f146f024f346dc92cf74d075bb1090\"\n}"
     }
   ],
   "isError": false
@@ -405,7 +405,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"content\": \"---\\ntitle: Arquitectura Synapse\\ntags: [rust, tauri, onion]\\naliases: [arq]\\ndescription: Capas del backend\\n---\\n# Arquitectura\\nDetalles del backend. Ver [[agentes]] y [[docs/fsd]].\\n\\n## Capas\\nAl inicio\\nDominio, aplicación e infraestructura.\\n\\n### Dominio\\nEntidades puras.\\n\\nNueva línea\\n## Diagramas\\n```mermaid\\ngraph TD\\nA-->B\\n```\\n```d2\\nx -> y\\n```\\nFin.\",\n  \"content_hash\": \"sha256:76fb36d5877622e9f6f7c0bb4014e9c8635636ae55f90f2ddcaa81fffd110312\",\n  \"detected_blocks\": {\n    \"d2_count\": 1,\n    \"mermaid_count\": 1\n  },\n  \"estimated_tokens\": 87,\n  \"okf_metadata\": {\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"title\": \"Arquitectura Synapse\"\n  },\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"line\": 7,\n      \"text\": \"Arquitectura\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 10,\n      \"text\": \"Capas\"\n    },\n    {\n      \"level\": 3,\n      \"line\": 14,\n      \"text\": \"Dominio\"\n    },\n    {\n      \"level\": 2,\n      \"line\": 18,\n      \"text\": \"Diagramas\"\n    }\n  ],\n  \"total_lines\": 26\n}"
+      "text": "{\n  \"relative_path\": \"arquitectura.md\",\n  \"title\": \"Arquitectura Synapse\",\n  \"content_hash\": \"sha256:76fb36d5877622e9f6f7c0bb4014e9c8635636ae55f90f2ddcaa81fffd110312\",\n  \"total_lines\": 26,\n  \"estimated_tokens\": 87,\n  \"okf_metadata\": {\n    \"title\": \"Arquitectura Synapse\",\n    \"tags\": [\n      \"rust\",\n      \"tauri\",\n      \"onion\"\n    ],\n    \"aliases\": [\n      \"arq\"\n    ],\n    \"description\": \"Capas del backend\"\n  },\n  \"toc\": [\n    {\n      \"level\": 1,\n      \"text\": \"Arquitectura\",\n      \"line\": 7\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Capas\",\n      \"line\": 10\n    },\n    {\n      \"level\": 3,\n      \"text\": \"Dominio\",\n      \"line\": 14\n    },\n    {\n      \"level\": 2,\n      \"text\": \"Diagramas\",\n      \"line\": 18\n    }\n  ],\n  \"detected_blocks\": {\n    \"mermaid_count\": 1,\n    \"d2_count\": 1\n  },\n  \"content\": \"---\\ntitle: Arquitectura Synapse\\ntags: [rust, tauri, onion]\\naliases: [arq]\\ndescription: Capas del backend\\n---\\n# Arquitectura\\nDetalles del backend. Ver [[agentes]] y [[docs/fsd]].\\n\\n## Capas\\nAl inicio\\nDominio, aplicación e infraestructura.\\n\\n### Dominio\\nEntidades puras.\\n\\nNueva línea\\n## Diagramas\\n```mermaid\\ngraph TD\\nA-->B\\n```\\n```d2\\nx -> y\\n```\\nFin.\"\n}"
     }
   ],
   "isError": false
@@ -415,7 +415,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"error_count\": 0,\n  \"errors\": [],\n  \"errors_count\": 0,\n  \"moved\": [\n    {\n      \"destination\": \"ideas/idea.md\",\n      \"source\": \"docs/notas/idea.md\"\n    }\n  ],\n  \"moved_count\": 1\n}"
+      "text": "{\n  \"moved_count\": 1,\n  \"moved\": [\n    {\n      \"source\": \"docs/notas/idea.md\",\n      \"destination\": \"ideas/idea.md\"\n    }\n  ],\n  \"error_count\": 0,\n  \"errors_count\": 0,\n  \"errors\": []\n}"
     }
   ],
   "isError": false
@@ -425,17 +425,17 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"error_count\": 1,\n  \"errors\": [\n    {\n      \"error\": \"Source file does not exist\",\n      \"source\": \"no-existe.md\"\n    }\n  ],\n  \"errors_count\": 1,\n  \"moved\": [],\n  \"moved_count\": 0\n}"
+      "text": "{\n  \"moved_count\": 0,\n  \"moved\": [],\n  \"error_count\": 1,\n  \"errors_count\": 1,\n  \"errors\": [\n    {\n      \"source\": \"no-existe.md\",\n      \"error\": \"Source file does not exist\"\n    }\n  ]\n}"
     }
   ],
   "isError": false
 }
-### move_folder_contents {"dry_run":true,"source_folder":"docs","target_folder":"documentos"}
+### move_folder_contents {"source_folder":"docs","target_folder":"documentos","dry_run":true}
 {
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"dry_run\": true,\n  \"files\": [\n    \"diagrama.mmd\",\n    \"fsd.md\"\n  ],\n  \"source_folder\": \"docs\",\n  \"target_folder\": \"documentos\",\n  \"total_files_to_move\": 2\n}"
+      "text": "{\n  \"dry_run\": true,\n  \"source_folder\": \"docs\",\n  \"target_folder\": \"documentos\",\n  \"total_files_to_move\": 2,\n  \"files\": [\n    \"diagrama.mmd\",\n    \"fsd.md\"\n  ]\n}"
     }
   ],
   "isError": false
@@ -445,7 +445,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"errors\": [],\n  \"errors_count\": 0,\n  \"moved_count\": 2,\n  \"moved_files\": [\n    {\n      \"new_path\": \"documentos/diagrama.mmd\",\n      \"original\": \"diagrama.mmd\"\n    },\n    {\n      \"new_path\": \"documentos/fsd.md\",\n      \"original\": \"fsd.md\"\n    }\n  ],\n  \"skipped_count\": 0,\n  \"skipped_files\": [],\n  \"source_folder\": \"docs\",\n  \"target_folder\": \"documentos\"\n}"
+      "text": "{\n  \"source_folder\": \"docs\",\n  \"target_folder\": \"documentos\",\n  \"moved_count\": 2,\n  \"skipped_count\": 0,\n  \"errors_count\": 0,\n  \"moved_files\": [\n    {\n      \"original\": \"diagrama.mmd\",\n      \"new_path\": \"documentos/diagrama.mmd\"\n    },\n    {\n      \"original\": \"fsd.md\",\n      \"new_path\": \"documentos/fsd.md\"\n    }\n  ],\n  \"skipped_files\": [],\n  \"errors\": []\n}"
     }
   ],
   "isError": false
@@ -460,7 +460,7 @@
   ],
   "isError": true
 }
-### delete_note {"expected_hash":"sha256:malo","relative_path":"nueva.md"}
+### delete_note {"relative_path":"nueva.md","expected_hash":"sha256:malo"}
 {
   "content": [
     {
@@ -475,7 +475,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"deleted_path\": \"nueva.md\",\n  \"message\": \"Note deleted successfully\",\n  \"status\": \"success\"\n}"
+      "text": "{\n  \"status\": \"success\",\n  \"deleted_path\": \"nueva.md\",\n  \"message\": \"Note deleted successfully\"\n}"
     }
   ],
   "isError": false
@@ -495,7 +495,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"folder_path\": \"\",\n  \"folders\": [],\n  \"folders_count\": 0,\n  \"has_more\": false,\n  \"limit\": 50,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"name\": \"agentes.md\",\n      \"relative_path\": \"agentes.md\",\n      \"title\": \"Agentes IA\"\n    },\n    {\n      \"name\": \"arquitectura.md\",\n      \"relative_path\": \"arquitectura.md\",\n      \"title\": \"Arquitectura Synapse\"\n    },\n    {\n      \"name\": \"fsd.md\",\n      \"relative_path\": \"documentos/fsd.md\",\n      \"title\": \"fsd\"\n    },\n    {\n      \"name\": \"idea.md\",\n      \"relative_path\": \"ideas/idea.md\",\n      \"title\": \"idea\"\n    },\n    {\n      \"name\": \"nota.md\",\n      \"relative_path\": \"carpeta-nueva/nota.md\",\n      \"title\": \"Nota\"\n    },\n    {\n      \"name\": \"pan.md\",\n      \"relative_path\": \"recetas/pan.md\",\n      \"title\": \"pan\"\n    }\n  ],\n  \"notes_count\": 6,\n  \"offset\": 0,\n  \"total_folders\": 0,\n  \"total_notes\": 6\n}"
+      "text": "{\n  \"folder_path\": \"\",\n  \"total_folders\": 0,\n  \"folders_count\": 0,\n  \"folders\": [],\n  \"total_notes\": 6,\n  \"notes_count\": 6,\n  \"offset\": 0,\n  \"limit\": 50,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"notes\": [\n    {\n      \"name\": \"agentes.md\",\n      \"relative_path\": \"agentes.md\",\n      \"title\": \"Agentes IA\"\n    },\n    {\n      \"name\": \"arquitectura.md\",\n      \"relative_path\": \"arquitectura.md\",\n      \"title\": \"Arquitectura Synapse\"\n    },\n    {\n      \"name\": \"fsd.md\",\n      \"relative_path\": \"documentos/fsd.md\",\n      \"title\": \"fsd\"\n    },\n    {\n      \"name\": \"idea.md\",\n      \"relative_path\": \"ideas/idea.md\",\n      \"title\": \"idea\"\n    },\n    {\n      \"name\": \"nota.md\",\n      \"relative_path\": \"carpeta-nueva/nota.md\",\n      \"title\": \"Nota\"\n    },\n    {\n      \"name\": \"pan.md\",\n      \"relative_path\": \"recetas/pan.md\",\n      \"title\": \"pan\"\n    }\n  ]\n}"
     }
   ],
   "isError": false

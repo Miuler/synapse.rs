@@ -48,6 +48,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- CI: el job de macOS vuelve a ejecutarse (`macos-14` ya no está disponible; ahora usa `macos-latest`), y las pruebas de Rust que aún esperaban el título del primer encabezado `#` siguen la regla vigente: `title` del frontmatter o el nombre del archivo.
 - Logs: algunos avisos de los agentes (no se pudo leer el catálogo, falló el cierre de una sesión…) se perdían y ahora llegan al log de la app.
 - Logs: subir el nivel de detalle en Ajustes (por ejemplo de «info» a «debug») surte efecto al momento; antes hacía falta reiniciar.
 - Logs: «Limpiar» borraba el archivo de log en uso y lo siguiente se perdía hasta reiniciar la app. Ahora se vacía y se sigue registrando.

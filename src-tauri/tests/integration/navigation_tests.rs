@@ -75,24 +75,33 @@ fn test_note_meta_compact_str_and_postcard_roundtrip() {
 }
 
 #[test]
-fn test_title_extraction_markdown_h1_and_fallback() {
-    let markdown_with_h1 = "# Mi Título Principal\n\nEste es el contenido de la nota.";
+fn test_title_extraction_frontmatter_and_file_name_fallback() {
+    // El título sale del `title` del frontmatter; si no hay, del nombre del archivo.
+    let markdown_with_title =
+        "---\ntitle: Mi Título Principal\n---\n# Otro encabezado\n\nCuerpo";
     assert_eq!(
-        Note::title_from_content(markdown_with_h1, "archivo_fallback"),
+        Note::title_from_content(markdown_with_title, "archivo_fallback"),
         "Mi Título Principal"
     );
 
-    let markdown_with_frontmatter_and_h1 =
-        "---\ntags: [rust, synapse]\n---\n# Título con Frontmatter\n\nCuerpo";
+    // Un H1 no da título
+    let markdown_with_h1 = "# Mi Título Principal\n\nEste es el contenido de la nota.";
     assert_eq!(
-        Note::title_from_content(markdown_with_frontmatter_and_h1, "fallback"),
-        "Título con Frontmatter"
+        Note::title_from_content(markdown_with_h1, "archivo_fallback"),
+        "archivo_fallback"
     );
 
-    let markdown_without_h1 = "## Subtítulo solamente\n\nNo hay H1 aquí.";
+    let frontmatter_without_title =
+        "---\ntags: [rust, synapse]\n---\n# Título con Frontmatter\n\nCuerpo";
     assert_eq!(
-        Note::title_from_content(markdown_without_h1, "nombre_archivo"),
-        "nombre_archivo"
+        Note::title_from_content(frontmatter_without_title, "fallback"),
+        "fallback"
+    );
+
+    let blank_title = "---\ntitle: \"  \"\n---\nCuerpo";
+    assert_eq!(
+        Note::title_from_content(blank_title, "sin_titulo"),
+        "sin_titulo"
     );
 
     let empty_markdown = "";
@@ -245,7 +254,7 @@ fn test_reconciliation_workflow() {
     // Step A: Create initial files
     let note1_path = vault_dir.join("note1.md");
     let mut f1 = File::create(&note1_path).unwrap();
-    writeln!(f1, "# Architecture Overview\n\nSome text.").unwrap();
+    writeln!(f1, "---\ntitle: Architecture Overview\n---\n\nSome text.").unwrap();
 
     let note2_path = vault_dir.join("note2.md");
     let mut f2 = File::create(&note2_path).unwrap();
@@ -287,7 +296,7 @@ fn test_reconciliation_workflow() {
     // Step C: Modify note1.md
     std::thread::sleep(std::time::Duration::from_millis(50));
     let mut f1_mod = File::create(&note1_path).unwrap();
-    writeln!(f1_mod, "# Updated Architecture 2.0\n\nModified content.").unwrap();
+    writeln!(f1_mod, "---\ntitle: Updated Architecture 2.0\n---\n\nModified content.").unwrap();
 
     let stats_mod = engine.reconcile_sync();
     assert_eq!(stats_mod.modified, 1);
@@ -481,7 +490,7 @@ fn test_indexing_multi_format_files_and_nucleo_search() {
     File::create(test_dir.join("hero.webp")).unwrap();
     File::create(test_dir.join("photo.avif")).unwrap();
     let mut md_file = File::create(test_dir.join("guide.md")).unwrap();
-    writeln!(md_file, "# Guía Rápida\nContenido").unwrap();
+    writeln!(md_file, "---\ntitle: Guía Rápida\n---\nContenido").unwrap();
 
     let engine = NavigationEngine::new(test_dir.clone(), cache_file);
     let stats = engine.reconcile_sync();
@@ -617,7 +626,7 @@ fn test_search_prioritization_filename_recency_and_alphabetical() {
     // Verify that a note with Title "TODO" (even if never opened) beats a recently opened note
     // that only has a weak scattered fuzzy match for lowercase "todo" (e.g. "tutoria_de_codigo.md")
     let mut todo_note = File::create(test_dir.join("tareas_pendientes.md")).unwrap();
-    writeln!(todo_note, "# TODO\nLista").unwrap();
+    writeln!(todo_note, "---\ntitle: TODO\n---\nLista").unwrap();
     File::create(test_dir.join("tutoria_de_codigo.md")).unwrap(); // contains t...o...d...o
     engine.reconcile_sync();
     engine.record_opened("tutoria_de_codigo.md");
@@ -870,15 +879,15 @@ fn test_reload_paths_files_and_directories() {
     // Create initial files
     let root_file = test_dir.join("root.md");
     let mut f0 = File::create(&root_file).unwrap();
-    writeln!(f0, "# Root Title\nInitial root").unwrap();
+    writeln!(f0, "---\ntitle: Root Title\n---\nInitial root").unwrap();
 
     let guide_file = test_dir.join("docs").join("guide.md");
     let mut f1 = File::create(&guide_file).unwrap();
-    writeln!(f1, "# Guide v1\nInitial guide").unwrap();
+    writeln!(f1, "---\ntitle: Guide v1\n---\nInitial guide").unwrap();
 
     let deep_file = test_dir.join("docs").join("sub").join("deep.md");
     let mut f2 = File::create(&deep_file).unwrap();
-    writeln!(f2, "# Deep Note\nDeep content").unwrap();
+    writeln!(f2, "---\ntitle: Deep Note\n---\nDeep content").unwrap();
 
     let engine = NavigationEngine::new(test_dir.clone(), cache_file);
     engine.reconcile_sync();
@@ -887,7 +896,7 @@ fn test_reload_paths_files_and_directories() {
     // 1. Test single file reload
     std::thread::sleep(std::time::Duration::from_millis(50));
     let mut f0_mod = File::create(&root_file).unwrap();
-    writeln!(f0_mod, "# Updated Root\nNew content here").unwrap();
+    writeln!(f0_mod, "---\ntitle: Updated Root\n---\nNew content here").unwrap();
 
     let reloaded = engine.reload_paths(&["root.md".to_string()]).unwrap();
     assert_eq!(reloaded, vec!["root.md"]);
@@ -898,7 +907,7 @@ fn test_reload_paths_files_and_directories() {
     // 2. Test directory reload: modify guide.md, and reload "docs"
     std::thread::sleep(std::time::Duration::from_millis(50));
     let mut f1_mod = File::create(&guide_file).unwrap();
-    writeln!(f1_mod, "# Guide v2 Recharged\nFresh guide content").unwrap();
+    writeln!(f1_mod, "---\ntitle: Guide v2 Recharged\n---\nFresh guide content").unwrap();
 
     let reloaded_dir = engine.reload_paths(&["docs".to_string()]).unwrap();
     assert!(reloaded_dir.iter().any(|i| i == "docs/guide.md"));
@@ -937,7 +946,7 @@ fn test_fs_watcher_creation_modification_and_deletion() {
     let file_path = test_dir.join("watcher_test.md");
     {
         let mut f = File::create(&file_path).unwrap();
-        writeln!(f, "# Initial Dynamic Title\nBody content here").unwrap();
+        writeln!(f, "---\ntitle: Initial Dynamic Title\n---\nBody content here").unwrap();
     }
 
     // Wait for debounce (50ms) + rayon processing (~150ms)
@@ -960,7 +969,7 @@ fn test_fs_watcher_creation_modification_and_deletion() {
     std::thread::sleep(std::time::Duration::from_millis(50));
     {
         let mut f = File::create(&file_path).unwrap();
-        writeln!(f, "# Modified Title Rayon\nUpdated body").unwrap();
+        writeln!(f, "---\ntitle: Modified Title Rayon\n---\nUpdated body").unwrap();
     }
 
     std::thread::sleep(std::time::Duration::from_millis(250));
@@ -1006,7 +1015,7 @@ fn test_fs_watcher_debounce_coalescing_rapid_writes() {
     // Simulate 5 rapid editor saves within 30ms total (debouncer should coalesce them)
     for i in 1..=5 {
         let mut f = File::create(&rapid_file).unwrap();
-        writeln!(f, "# Version {}", i).unwrap();
+        writeln!(f, "---\ntitle: Version {}\n---", i).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 
@@ -1585,7 +1594,7 @@ fn test_vault_tags_extraction_and_search() {
     .unwrap();
 
     // Nota 2 con otro tag
-    fs::write(&note_2, "# Segunda\nTexto con #frontend y #rust").unwrap();
+    fs::write(&note_2, "---\ntitle: Segunda\n---\nTexto con #frontend y #rust").unwrap();
 
     let engine = NavigationEngine::new(test_dir.clone(), cache_file.clone());
     engine.reconcile_sync();

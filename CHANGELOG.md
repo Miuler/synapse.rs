@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- CI: the macOS job runs again (`macos-14` is no longer available, it now uses `macos-latest`), and the Rust tests that still expected the title from the first `#` heading now follow the current rule: frontmatter `title`, or the file name.
 - Logs: some agent warnings (the agent catalog could not be read, a session failed to close…) were lost and now reach the app's log.
 - Logs: raising the detail level in Settings (for example from «info» to «debug») now takes effect immediately; it needed a restart.
 - Logs: «Clear» deleted the log file in use, so everything after it was lost until the app was restarted. It is now emptied and logging goes on.
