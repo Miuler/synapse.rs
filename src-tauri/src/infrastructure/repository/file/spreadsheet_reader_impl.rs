@@ -245,7 +245,7 @@ fn load(path: &str, bytes: Vec<u8>, stamp: Stamp) -> Result<Entry, String> {
                     book: Book::Umya { wb: Box::new(wb), index: (0..n).map(|_| None).collect() },
                 });
             }
-            Err(e) => log::warn!("umya no pudo abrir {path}, se intenta con calamine: {e}"),
+            Err(e) => tracing::warn!("umya no pudo abrir {path}, se intenta con calamine: {e}"),
         }
     }
     let reader = open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(|e| format!("Could not open workbook: {e}"))?;

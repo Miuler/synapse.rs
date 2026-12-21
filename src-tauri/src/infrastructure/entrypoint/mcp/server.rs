@@ -1227,7 +1227,7 @@ fn record_agent_mcp_call(
     use crate::domain::agent::AgentTelemetryRepository;
     let repo = crate::infrastructure::repository::file::agent_telemetry_repository_impl::AgentTelemetryRepositoryImpl::default();
     if let Err(e) = repo.record_mcp_call(&vault.to_string_lossy(), conv_id, call) {
-        log::debug!("No se pudo registrar telemetría MCP para {conv_id}: {e}");
+        tracing::debug!("No se pudo registrar telemetría MCP para {conv_id}: {e}");
     }
 }
 

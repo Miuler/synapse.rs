@@ -54,7 +54,8 @@ pulldown-cmark = "0.13"
 dom_query = "0.30"
 futures-util = "0.3"
 log = "0.4.35"
-tracing = "0.1.45"
+# `log`: sin subscriber propio, sus eventos salen por tauri-plugin-log como los demás
+tracing = { version = "0.1.45", features = ["log"] }
 rfd = { version = "0.18", optional = true }
 arboard = { version = "3.7", default-features = false, optional = true, features = [
   "wayland-data-control",

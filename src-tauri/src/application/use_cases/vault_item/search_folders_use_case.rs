@@ -3,6 +3,7 @@ use crate::application::dto::vault_item::search_folders_query::{
 };
 use crate::domain::graph::tag::Tag;
 use crate::domain::note::note_repository::NoteRepository;
+use crate::domain::note::note_text_extractor::NoteTextExtractor;
 use crate::domain::service::folder_summarizer::FolderSummarizer;
 use crate::domain::vault::folder::FolderPath;
 use crate::domain::vault::vault_item_repository::VaultItemRepository;
@@ -10,16 +11,20 @@ use std::collections::HashSet;
 
 /// Busca carpetas por nombre (exactas primero, luego por prefijo) y las resume a partir de sus
 /// notas.
-pub struct SearchFoldersUseCase<N: NoteRepository, V: VaultItemRepository> {
+pub struct SearchFoldersUseCase<N: NoteRepository, V: VaultItemRepository, T: NoteTextExtractor> {
     note_repository: N,
     vault_item_repository: V,
+    texts: T,
 }
 
-impl<N: NoteRepository, V: VaultItemRepository> SearchFoldersUseCase<N, V> {
-    pub fn new(note_repository: N, vault_item_repository: V) -> Self {
+impl<N: NoteRepository, V: VaultItemRepository, T: NoteTextExtractor>
+    SearchFoldersUseCase<N, V, T>
+{
+    pub fn new(note_repository: N, vault_item_repository: V, texts: T) -> Self {
         Self {
             note_repository,
             vault_item_repository,
+            texts,
         }
     }
 
@@ -57,7 +62,7 @@ impl<N: NoteRepository, V: VaultItemRepository> SearchFoldersUseCase<N, V> {
                 (
                     n.relative_path.as_str().to_string(),
                     n.title.clone(),
-                    Tag::extract_all(&n.content),
+                    Tag::extract_all(&n.content, &self.texts),
                 )
             })
             .collect();

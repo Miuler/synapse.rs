@@ -3,7 +3,7 @@ use crate::infrastructure::repository::file::board_guard;
 use crate::domain::note::note_path::NoteRelativePath;
 use crate::domain::note::note_repository::NoteRepository;
 use crate::domain::vault::file_types::SupportedFileTypes;
-use log::info;
+use tracing::info;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -404,7 +404,7 @@ impl NoteRepository for NoteRepositoryImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use log::info;
+    use tracing::info;
     use std::fs::{self, File};
     use std::io::Write;
     use std::sync::Once;

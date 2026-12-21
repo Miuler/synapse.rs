@@ -80,7 +80,7 @@ pub fn git_add_paths(state: State<'_, AppState>, paths: Vec<String>) -> Result<(
             paths,
         })
         .map_err(|err| {
-            log::error!("[commands::git_add_paths] {}", err);
+            tracing::error!("[commands::git_add_paths] {}", err);
             eprintln!("[commands::git_add_paths] {}", err);
             err
         })
@@ -99,7 +99,7 @@ pub fn git_restore_paths(state: State<'_, AppState>, paths: Vec<String>) -> Resu
             paths,
         })
         .map_err(|err| {
-            log::error!("[commands::git_restore_paths] {}", err);
+            tracing::error!("[commands::git_restore_paths] {}", err);
             eprintln!("[commands::git_restore_paths] {}", err);
             err
         })
@@ -121,7 +121,7 @@ pub fn git_restore_staged_paths(
             paths,
         })
         .map_err(|err| {
-            log::error!("[commands::git_restore_staged_paths] {}", err);
+            tracing::error!("[commands::git_restore_staged_paths] {}", err);
             eprintln!("[commands::git_restore_staged_paths] {}", err);
             err
         })
@@ -145,7 +145,7 @@ pub fn git_commit_paths(
             message,
         })
         .map_err(|err| {
-            log::error!("[commands::git_commit_paths] {}", err);
+            tracing::error!("[commands::git_commit_paths] {}", err);
             eprintln!("[commands::git_commit_paths] {}", err);
             err
         })
@@ -171,7 +171,7 @@ pub fn get_git_file_diff(
             revision,
         })
         .map_err(|err| {
-            log::error!("[commands::get_git_file_diff] {}", err);
+            tracing::error!("[commands::get_git_file_diff] {}", err);
             eprintln!("[commands::get_git_file_diff] {}", err);
             err
         })
@@ -297,7 +297,7 @@ pub fn get_git_file_revision(
             revision,
         })
         .map_err(|err| {
-            log::error!("[commands::get_git_file_revision] {}", err);
+            tracing::error!("[commands::get_git_file_revision] {}", err);
             eprintln!("[commands::get_git_file_revision] {}", err);
             err
         })
@@ -323,7 +323,7 @@ pub fn get_git_image_diff(
             revision,
         })
         .map_err(|err| {
-            log::error!("[commands::get_git_image_diff] {}", err);
+            tracing::error!("[commands::get_git_image_diff] {}", err);
             eprintln!("[commands::get_git_image_diff] {}", err);
             err
         })
@@ -347,7 +347,7 @@ pub fn get_git_file_log(
             max_count,
         })
         .map_err(|err| {
-            log::error!("[commands::get_git_file_log] {}", err);
+            tracing::error!("[commands::get_git_file_log] {}", err);
             eprintln!("[commands::get_git_file_log] {}", err);
             err
         })
@@ -387,7 +387,7 @@ pub fn get_git_repo_log(
         .get_repo_log_use_case
         .execute(GetRepoLogQuery { vault_path, max_count })
         .map_err(|err| {
-            log::error!("[commands::get_git_repo_log] {}", err);
+            tracing::error!("[commands::get_git_repo_log] {}", err);
             err
         })
 }

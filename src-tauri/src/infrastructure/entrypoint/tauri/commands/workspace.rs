@@ -173,7 +173,7 @@ fn focus_with_hyprland(pid: u32) {
             return;
         }
     }
-    log::warn!("Hyprland no enfocó la ventana");
+    tracing::warn!("Hyprland no enfocó la ventana");
 }
 
 /// Clic en una notificación: trae la ventana al frente y le dice qué conversación mostrar.
@@ -227,7 +227,7 @@ fn show_notification(
                     open_from_notification(&window, conversation);
                 }
             }),
-            Err(e) => log::warn!("No se pudo mostrar la notificación: {e}"),
+            Err(e) => tracing::warn!("No se pudo mostrar la notificación: {e}"),
         });
         Ok(())
     }

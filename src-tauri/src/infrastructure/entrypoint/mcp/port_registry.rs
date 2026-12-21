@@ -318,7 +318,7 @@ pub fn record_mcp_started(vault_path: &Path, port: u16) {
     if owned_by_other_instance(&registry, &canonical_key)
         || configured_port_held_elsewhere(vault_path, port)
     {
-        log::info!(
+        tracing::info!(
             "MCP en el puerto {port}: otra instancia es dueña de la bóveda, no se persiste el puerto"
         );
         return;

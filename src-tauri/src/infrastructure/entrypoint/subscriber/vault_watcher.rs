@@ -15,6 +15,7 @@ use crate::domain::vault::file_types::SupportedFileTypes;
 use crate::infrastructure::navigation::engine::VaultChangeListener;
 use crate::infrastructure::navigation::matcher::populate_nucleo_from_dashmap;
 use crate::infrastructure::navigation::model::{NoteId, NoteMeta, NoteSyncState};
+use crate::infrastructure::repository::pulldown_cmark::note_text_extractor_impl::NoteTextExtractorImpl;
 use std::sync::RwLock;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -275,7 +276,7 @@ pub fn process_paths_batch(
             let (title, tags) = if is_markdown {
                 let content = std::fs::read_to_string(&abs_path).unwrap_or_default();
                 let t = Note::title_from_content(&content, file_stem);
-                let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content);
+                let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content, &NoteTextExtractorImpl);
                 let compact_tags: Vec<CompactString> =
                     raw_tags.into_iter().map(CompactString::new).collect();
                 (t, compact_tags)

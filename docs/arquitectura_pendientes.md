@@ -35,8 +35,8 @@ Documento de trabajo. Las reglas ya cerradas están en `arquitectura_cebolla.md`
   por lotes cuando el volumen es grande, bucles críticos enteros dentro de su `Impl`).
 - Librerías permitidas en `domain` y `application`: las que solo eliminan código repetitivo
   (Lombok, `thiserror`) y las puras que implementan un estándar, con lista explícita en el test.
-  `pulldown_cmark` queda permitida por ahora, con un `TODO:` en `tag_service.rs` que explica
-  la duda (opciones A y B para sacarla).
+  En Synapse: `tracing` y `sha2`. `pulldown_cmark` salió del dominio: el contrato
+  `NoteTextExtractor` (`domain/note`) entrega el texto y la regla de etiquetas sigue en `Tag`.
 - Servicio de dominio (`domain/service`): solo si la regla involucra más de una entidad;
   sin estado, sin I/O ni repositorios, nombrado por la operación. En Synapse quedan
   `FolderSummarizer` (de `folder_service::summarize_folder`) y `LinkResolver` (resolución de
@@ -86,7 +86,7 @@ del pico temporal de memoria al abrir (~650–760 MB, devueltos al sistema al te
 
 ## Deuda cerrada en la segunda ronda
 
-- `log` permitido en casos de uso; prueba de arranque en frío estable (mediana de 5).
+- `log` permitido en casos de uso (después sustituido por `tracing`); prueba de arranque en frío estable (mediana de 5).
 - Dominio sin funciones libres públicas (Tag, LinkTarget, AssetPath, WikilinkToken,
   ProximityScore, NoteFrontmatter, FileName, FolderPath, FolderSummarizer).
 - `WorkspaceSessionRepository` con 8 casos de uso de sesión.

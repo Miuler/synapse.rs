@@ -2,15 +2,17 @@ use crate::application::dto::note::search_notes_query::{NoteSearchHit, SearchNot
 use crate::domain::graph::tag::Tag;
 use crate::domain::note::note_content::NoteContent;
 use crate::domain::note::note_repository::NoteRepository;
+use crate::domain::note::note_text_extractor::NoteTextExtractor;
 
 /// Busca notas por título, ruta, etiquetas o alias, con filtro opcional de etiquetas.
-pub struct SearchNotesUseCase<N: NoteRepository> {
+pub struct SearchNotesUseCase<N: NoteRepository, T: NoteTextExtractor> {
     note_repository: N,
+    texts: T,
 }
 
-impl<N: NoteRepository> SearchNotesUseCase<N> {
-    pub fn new(note_repository: N) -> Self {
-        Self { note_repository }
+impl<N: NoteRepository, T: NoteTextExtractor> SearchNotesUseCase<N, T> {
+    pub fn new(note_repository: N, texts: T) -> Self {
+        Self { note_repository, texts }
     }
 
     pub fn execute(&self, query: SearchNotesQuery) -> Result<Vec<NoteSearchHit>, String> {
@@ -29,7 +31,7 @@ impl<N: NoteRepository> SearchNotesUseCase<N> {
             .into_iter()
             .filter(|n| {
                 // Extraer todas las etiquetas (YAML + inline hashtags)
-                let all_tags = Tag::extract_all(&n.content);
+                let all_tags = Tag::extract_all(&n.content, &self.texts);
 
                 let matches_query = text.is_empty()
                     || n.title.to_lowercase().contains(text)

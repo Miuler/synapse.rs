@@ -321,7 +321,10 @@ pub fn run() {
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_open_transcript,
             infrastructure::entrypoint::controller::tauri::agent_controller::agent_record_iteration
         ])
-        .setup(|app| {
+        .setup(move |app| {
+            // El plugin de logs deja el nivel global en `trace` al iniciarse
+            crate::infrastructure::logging::apply_level(log_cfg.level);
+
             // Reloj de las tareas periódicas (traer las tareas de los tableros, …)
             infrastructure::entrypoint::tauri::commands::scheduler::start(app.handle());
             // Restos de una actualización anterior (Windows deja el .exe viejo como .old)
@@ -519,7 +522,7 @@ pub fn attach_web_process_recovery(_window: &tauri::WebviewWindow) {
                     WebProcessTerminationReason::TerminatedByApi => "terminated_by_api",
                     _ => "unknown",
                 };
-                log::error!(
+                tracing::error!(
                     "[webkit] WebKitWebProcess terminated (window={}, reason={})",
                     label,
                     reason_str
@@ -535,7 +538,7 @@ pub fn attach_web_process_recovery(_window: &tauri::WebviewWindow) {
                 reloads.retain(|t| now.duration_since(*t) <= RELOAD_WINDOW);
                 if reloads.len() < MAX_RELOADS_IN_WINDOW {
                     reloads.push(now);
-                    log::warn!(
+                    tracing::warn!(
                         "[webkit] Reloading webview '{}' ({}/{})",
                         label,
                         reloads.len(),
@@ -543,7 +546,7 @@ pub fn attach_web_process_recovery(_window: &tauri::WebviewWindow) {
                     );
                     wv.reload();
                 } else {
-                    log::error!(
+                    tracing::error!(
                         "[webkit] Auto-reload paused for '{}' after {} crashes in {}s",
                         label,
                         MAX_RELOADS_IN_WINDOW,

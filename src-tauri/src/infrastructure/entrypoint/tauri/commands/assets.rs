@@ -44,7 +44,7 @@ pub fn resolve_asset_file_path_internal(
     if !state.allows_path(Path::new(&path)) {
         let image = base_file.and_then(|b| resolve_standalone_asset(state, &path, b));
         if image.is_none() {
-            log::warn!("Recurso no autorizado: {path}");
+            tracing::warn!("Recurso no autorizado: {path}");
             return Ok(None);
         }
     }
@@ -135,7 +135,7 @@ pub fn resolve_asset_file_path(
     match resolve_asset_file_path_internal(&state, &src, base_file.as_deref()) {
         Ok(Some(path)) => Ok(Some(path)),
         Ok(None) => {
-            log::warn!(
+            tracing::warn!(
                 "No se pudo resolver el asset: src={:?}, base_file={:?}",
                 src,
                 base_file
@@ -143,7 +143,7 @@ pub fn resolve_asset_file_path(
             Ok(None)
         }
         Err(error) => {
-            log::error!(
+            tracing::error!(
                 "Error resolviendo asset: src={:?}, base_file={:?}, error={}",
                 src,
                 base_file,
@@ -203,7 +203,7 @@ pub fn read_asset_data_url(
     let resolved = match resolve_asset_file_path_internal(&state, &src, base_file.as_deref()) {
         Ok(resolved) => resolved,
         Err(error) => {
-            log::error!(
+            tracing::error!(
                 "Error resolviendo asset para Data URL: src={:?}, base_file={:?}, error={}",
                 src,
                 base_file,
@@ -213,7 +213,7 @@ pub fn read_asset_data_url(
         }
     };
     let Some(abs_path) = resolved else {
-        log::warn!(
+        tracing::warn!(
             "No se pudo leer asset como Data URL: src={:?}, base_file={:?}",
             src,
             base_file
@@ -223,12 +223,12 @@ pub fn read_asset_data_url(
 
     let path = Path::new(&abs_path);
     if !path.is_file() {
-        log::warn!("El asset resuelto no es un archivo: path={:?}", abs_path);
+        tracing::warn!("El asset resuelto no es un archivo: path={:?}", abs_path);
         return Ok(None);
     }
 
     let bytes = std::fs::read(path).map_err(|e| {
-        log::error!(
+        tracing::error!(
             "Error leyendo asset para Data URL: path={:?}, error={}",
             abs_path,
             e

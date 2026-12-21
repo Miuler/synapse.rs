@@ -36,6 +36,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- Arquitectura: el guardián de la cebolla solo admite en `domain` y `application` las librerías de `docs/arquitectura_cebolla.md` (`tracing` y `sha2`), anota como deuda las excepciones actuales y se ejecuta en el CI. La lectura de Markdown para las etiquetas salió del dominio, detrás del contrato `NoteTextExtractor`; las etiquetas se detectan igual que antes.
+- Logs: el backend registra con `tracing` en vez de `log`. No cambian el archivo de log, su formato JSONL, el nivel configurable ni la rotación.
 - Tableros: la pestaña «Histórico» de una tarea lista ahora las entradas de la más reciente a la más antigua, como los comentarios.
 - Tableros: en el detalle de una tarea, el id de la cabecera copia la tarea como «Copiar tarjeta» del kanban, y a su lado hay iconos para copiarla y abrirla en el proveedor. Desaparece la fila «Tarea vinculada», que repetía la referencia: su estado en la última sincronización se ve bajo «Referencia».
 - 1Password: un secreto leído con `op` se conserva ahora en memoria durante 1 hora (contada desde la lectura, sin alargarse con el uso) en lugar de 60 segundos, de modo que las sincronizaciones con Azure DevOps, GitHub y Jira ya no piden autorización en cada descarga. El valor guardado se borra de la memoria al soltarlo y, en Linux, el proceso ya no permite volcados de memoria ni `ptrace` desde otros procesos.
@@ -46,6 +48,9 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Logs: algunos avisos de los agentes (no se pudo leer el catálogo, falló el cierre de una sesión…) se perdían y ahora llegan al log de la app.
+- Logs: subir el nivel de detalle en Ajustes (por ejemplo de «info» a «debug») surte efecto al momento; antes hacía falta reiniciar.
+- Logs: «Limpiar» borraba el archivo de log en uso y lo siguiente se perdía hasta reiniciar la app. Ahora se vacía y se sigue registrando.
 - ArchiMate: ir a otra pestaña y volver ya no restablece el diagrama; se conservan el zoom y la posición que dejaste.
 - Tableros con Azure DevOps: las etiquetas quitadas o añadidas en una tarea volvían en el siguiente «Traer» y «Enviar» nunca las mandaba. Ahora «Enviar» manda las etiquetas de la tarea (en la revisión se ve como «Etiquetas: A, B → A») y «Traer» ya no pisa las cambiadas en el tablero; si también cambiaron en Azure DevOps, lo avisa y conserva las del tablero. Las etiquetas se envían con «replace», porque «add» solo las sumaba, y si Azure DevOps responde sin las enviadas se muestra como error.
 - Los enlaces externos (web y correo) no hacían nada en ningún sitio de la app: los de las tarjetas y el detalle de una tarea al proveedor, los de las notas y los de las respuestas del agente. Ahora se abren en el navegador del sistema.

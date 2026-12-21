@@ -1,6 +1,6 @@
 /// Servicio de dominio para extracción y normalización de etiquetas (#tags).
 /// Soporta tags en el frontmatter (YAML) y hashtags inline (#etiqueta) en el cuerpo Markdown.
-use pulldown_cmark::{Event, Parser};
+use crate::domain::note::note_text_extractor::NoteTextExtractor;
 use std::collections::HashSet;
 
 /// Etiqueta de una nota (`#etiqueta`, jerárquica con `/`).
@@ -9,7 +9,7 @@ pub struct Tag;
 impl Tag {
     /// Extrae todas las etiquetas únicas presentes en el contenido de una nota Markdown.
     /// Combina las etiquetas definidas en el frontmatter YAML con los hashtags inline del cuerpo.
-    pub fn extract_all(content: &str) -> Vec<String> {
+    pub fn extract_all(content: &str, texts: &dyn NoteTextExtractor) -> Vec<String> {
         let mut tags_set = HashSet::new();
 
         // 1. Extraer tags del frontmatter YAML si existe
@@ -24,7 +24,7 @@ impl Tag {
         }
 
         // 2. Extraer hashtags inline del cuerpo markdown (omitiendo bloques de código)
-        let inline_tags = Tag::extract_inline(&body);
+        let inline_tags = Tag::extract_inline(&body, texts);
         for tag in inline_tags {
             tags_set.insert(tag);
         }
@@ -45,80 +45,57 @@ impl Tag {
 
     /// Extrae hashtags inline del markdown (`#etiqueta`, `#categoria/subcategoria`).
     /// Ignora encabezados Markdown (# Heading), bloques de código `inline` y cercados ````.
-    ///
-    /// TODO: decidir si `pulldown_cmark` puede seguir en el dominio. Hoy está permitida como
-    /// librería pura (implementa CommonMark, sin I/O ni anotaciones) y su uso queda encerrado
-    /// en esta función. Duda abierta: el dominio debería quedar sin librerías, y las opciones son
-    /// (A) un contrato que entregue el texto plano de la nota, implementado en infraestructura,
-    /// con la regla de etiquetas en el dominio; o (B) que el repository entregue la nota ya
-    /// estructurada al cargarla. Si se elige A, falta definir dónde viven las capacidades
-    /// técnicas intercambiables (no son repository ni servicio externo).
-    pub fn extract_inline(markdown: &str) -> Vec<String> {
-        use pulldown_cmark::Tag as MdTag;
+    pub fn extract_inline(markdown: &str, texts: &dyn NoteTextExtractor) -> Vec<String> {
         let mut tags = Vec::new();
-        let parser = Parser::new(markdown);
-        let mut in_code_block = false;
 
-        for event in parser {
-            match event {
-                Event::Start(MdTag::CodeBlock(_)) => {
-                    in_code_block = true;
-                }
-                Event::End(pulldown_cmark::TagEnd::CodeBlock) => {
-                    in_code_block = false;
-                }
-                Event::Text(text) if !in_code_block => {
-                    let text_str = text.as_ref();
-                    let chars: Vec<char> = text_str.chars().collect();
-                    let len = chars.len();
-                    let mut i = 0;
+        for text in texts.fragments(markdown) {
+            let chars: Vec<char> = text.chars().collect();
+            let len = chars.len();
+            let mut i = 0;
 
-                    while i < len {
-                        if chars[i] == '#' {
-                            // Comprobar que no sea parte de una palabra previa (ej. abc#123 no es un tag)
-                            let preceded_by_whitespace_or_punct = if i == 0 {
-                                true
-                            } else {
-                                let prev = chars[i - 1];
-                                prev.is_whitespace()
-                                    || prev == '('
-                                    || prev == '['
-                                    || prev == '{'
-                                    || prev == '"'
-                                    || prev == '\''
-                            };
+            while i < len {
+                if chars[i] == '#' {
+                    // Comprobar que no sea parte de una palabra previa (ej. abc#123 no es un tag)
+                    let preceded_by_whitespace_or_punct = if i == 0 {
+                        true
+                    } else {
+                        let prev = chars[i - 1];
+                        prev.is_whitespace()
+                            || prev == '('
+                            || prev == '['
+                            || prev == '{'
+                            || prev == '"'
+                            || prev == '\''
+                    };
 
-                            if preceded_by_whitespace_or_punct && i + 1 < len {
-                                let next = chars[i + 1];
-                                // Un hashtag válido debe comenzar con una letra, dígito o guión bajo (no espacio ni otro '#')
-                                if next.is_alphanumeric() || next == '_' {
-                                    let mut j = i + 1;
-                                    while j < len {
-                                        let c = chars[j];
-                                        if c.is_alphanumeric() || c == '_' || c == '-' || c == '/' {
-                                            j += 1;
-                                        } else {
-                                            break;
-                                        }
-                                    }
-
-                                    let tag_candidate: String = chars[i + 1..j].iter().collect();
-                                    let normalized = Tag::normalize(&tag_candidate);
-                                    // Un hashtag no puede ser solamente números puros (ej. #123 suele ser número de issue)
-                                    if !normalized.is_empty()
-                                        && normalized.chars().any(|c| c.is_alphabetic())
-                                    {
-                                        tags.push(normalized);
-                                    }
-                                    i = j;
-                                    continue;
+                    if preceded_by_whitespace_or_punct && i + 1 < len {
+                        let next = chars[i + 1];
+                        // Un hashtag válido debe comenzar con una letra, dígito o guión bajo (no espacio ni otro '#')
+                        if next.is_alphanumeric() || next == '_' {
+                            let mut j = i + 1;
+                            while j < len {
+                                let c = chars[j];
+                                if c.is_alphanumeric() || c == '_' || c == '-' || c == '/' {
+                                    j += 1;
+                                } else {
+                                    break;
                                 }
                             }
+
+                            let tag_candidate: String = chars[i + 1..j].iter().collect();
+                            let normalized = Tag::normalize(&tag_candidate);
+                            // Un hashtag no puede ser solamente números puros (ej. #123 suele ser número de issue)
+                            if !normalized.is_empty()
+                                && normalized.chars().any(|c| c.is_alphabetic())
+                            {
+                                tags.push(normalized);
+                            }
+                            i = j;
+                            continue;
                         }
-                        i += 1;
                     }
                 }
-                _ => {}
+                i += 1;
             }
         }
 
@@ -174,6 +151,7 @@ impl Tag {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::borrow::Cow;
 
     #[test]
     fn test_matches_tag_hierarchical() {
@@ -191,33 +169,26 @@ mod tests {
         assert!(!Tag::matches("linux-cachyos", "cachyos"));
     }
 
-    #[test]
-    fn test_extract_inline_hashtags_basic() {
-        let md =
-            "Este es un texto con #rust y #web/svelte5 como tags. También #arquitectura_limpia.";
-        let tags = Tag::extract_inline(md);
-        assert_eq!(tags, vec!["rust", "web/svelte5", "arquitectura_limpia"]);
+    /// Entrega cada línea como un fragmento.
+    struct Lines;
+    impl NoteTextExtractor for Lines {
+        fn fragments<'a>(&self, markdown: &'a str) -> Vec<Cow<'a, str>> {
+            markdown.lines().map(Cow::Borrowed).collect()
+        }
     }
 
     #[test]
-    fn test_ignore_markdown_headings_and_code() {
-        let md = "# Encabezado H1\n\nTexto con `código inline #no_tag` y un tag real #activo.\n\n```rust\n// #tampoco_aqui\nlet x = 1;\n```";
-        let tags = Tag::extract_inline(md);
-        assert_eq!(tags, vec!["activo"]);
+    fn test_extract_inline_rule() {
+        let text = "#rust y #web/svelte5, (#paren) abc#x #123 #1a ##doble\n#inicio";
+        assert_eq!(
+            Tag::extract_inline(text, &Lines),
+            vec!["rust", "web/svelte5", "paren", "1a", "inicio"]
+        );
     }
 
     #[test]
-    fn test_extract_all_tags_with_frontmatter() {
-        let note = r#"---
-title: Mi Nota
-tags:
-  - backend
-  - rust
----
-# Titulo Principal
-Contenido con #frontend y #rust repetido.
-"#;
-        let tags = Tag::extract_all(note);
-        assert_eq!(tags, vec!["backend", "frontend", "rust"]);
+    fn test_extract_all_joins_frontmatter_without_duplicates() {
+        let note = "---\ntags:\n  - backend\n  - rust\n---\n#frontend y #rust";
+        assert_eq!(Tag::extract_all(note, &Lines), vec!["backend", "frontend", "rust"]);
     }
 }

@@ -21,6 +21,7 @@ use super::model::{
 use super::storage;
 use crate::domain::vault::file_types::SupportedFileTypes;
 use crate::infrastructure::entrypoint::subscriber::vault_watcher::VaultFsWatcher;
+use crate::infrastructure::repository::pulldown_cmark::note_text_extractor_impl::NoteTextExtractorImpl;
 
 /// Statistics reported during reconciliation.
 /// Recibe las rutas añadidas/modificadas y las eliminadas de la bóveda.
@@ -440,7 +441,7 @@ impl NavigationEngine {
                     let (title, tags) = if is_markdown {
                         let content = std::fs::read_to_string(&path).unwrap_or_default();
                         let t = Note::title_from_content(&content, file_stem);
-                        let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content);
+                        let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content, &NoteTextExtractorImpl);
                         let compact_tags: Vec<CompactString> = raw_tags.into_iter().map(CompactString::new).collect();
                         (t, compact_tags)
                     } else {
@@ -496,7 +497,7 @@ impl NavigationEngine {
                 let (title, tags) = if is_markdown {
                     let content = std::fs::read_to_string(&path).unwrap_or_default();
                     let t = Note::title_from_content(&content, file_stem);
-                    let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content);
+                    let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content, &NoteTextExtractorImpl);
                     let compact_tags: Vec<CompactString> = raw_tags.into_iter().map(CompactString::new).collect();
                     (t, compact_tags)
                 } else {
@@ -1286,7 +1287,7 @@ impl NavigationEngine {
         let (title, tags) = if is_markdown {
             let content = std::fs::read_to_string(path).unwrap_or_default();
             let t = Note::title_from_content(&content, file_stem);
-            let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content);
+            let raw_tags = crate::domain::graph::tag::Tag::extract_all(&content, &NoteTextExtractorImpl);
             let compact_tags: Vec<CompactString> =
                 raw_tags.into_iter().map(CompactString::new).collect();
             (t, compact_tags)

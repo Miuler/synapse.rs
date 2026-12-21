@@ -34,7 +34,7 @@ impl<A: VaultItemRepository, B: VersionControl> RenameVaultItemUseCase<A, B> {
                 &[command.relative_path.clone(), renamed_path.clone()],
             )
         {
-            log::warn!(
+            tracing::warn!(
                 "[rename_vault_item] No se pudo preparar el renombrado en git: {}",
                 err
             );

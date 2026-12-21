@@ -5,21 +5,26 @@ use crate::domain::graph::tag::Tag;
 use crate::domain::note::note_content::NoteContent;
 use crate::domain::note::note_path::NoteRelativePath;
 use crate::domain::note::note_repository::NoteRepository;
+use crate::domain::note::note_text_extractor::NoteTextExtractor;
 use crate::domain::search::full_text::{DocumentKind, FullTextQuery};
 use crate::domain::search::full_text_index::FullTextIndex;
 
 /// Búsqueda de texto completo con filtros de carpeta y etiquetas, enriquecida con el tamaño de
 /// cada nota.
-pub struct SearchNotesFullTextUseCase<I: FullTextIndex, N: NoteRepository> {
+pub struct SearchNotesFullTextUseCase<I: FullTextIndex, N: NoteRepository, T: NoteTextExtractor> {
     full_text_index: I,
     note_repository: N,
+    texts: T,
 }
 
-impl<I: FullTextIndex, N: NoteRepository> SearchNotesFullTextUseCase<I, N> {
-    pub fn new(full_text_index: I, note_repository: N) -> Self {
+impl<I: FullTextIndex, N: NoteRepository, T: NoteTextExtractor>
+    SearchNotesFullTextUseCase<I, N, T>
+{
+    pub fn new(full_text_index: I, note_repository: N, texts: T) -> Self {
         Self {
             full_text_index,
             note_repository,
+            texts,
         }
     }
 
@@ -69,7 +74,7 @@ impl<I: FullTextIndex, N: NoteRepository> SearchNotesFullTextUseCase<I, N> {
             let (total_lines, estimated_tokens, matches_tags) = match &note {
                 Some(note) => {
                     let ok_tags = query.tags.is_empty() || {
-                        let all_tags = Tag::extract_all(&note.content);
+                        let all_tags = Tag::extract_all(&note.content, &self.texts);
                         query.tags.iter().all(|tf| Tag::any_matches(&all_tags, tf))
                     };
                     (
@@ -112,6 +117,7 @@ mod tests {
     use super::*;
     use crate::domain::search::full_text::{DocumentKind, FullTextDocument, FullTextHit};
     use crate::infrastructure::repository::file::note_repository_impl::NoteRepositoryImpl;
+    use crate::infrastructure::repository::pulldown_cmark::note_text_extractor_impl::NoteTextExtractorImpl;
     use std::collections::HashMap;
 
     /// Índice simulado: 30 coincidencias en `otros/` (mejor puntuadas) y 2 en `src/soluciones/`.
@@ -162,7 +168,7 @@ mod tests {
 
     #[test]
     fn la_carpeta_pedida_no_queda_vacia_aunque_los_mejores_esten_en_otra() {
-        let uc = SearchNotesFullTextUseCase::new(FakeIndex, NoteRepositoryImpl::new());
+        let uc = SearchNotesFullTextUseCase::new(FakeIndex, NoteRepositoryImpl::new(), NoteTextExtractorImpl);
         let r = uc.execute(query(Some("src/soluciones"), &[])).unwrap();
         assert_eq!(r.hits.len(), 2);
         // El total es el de la carpeta, no el de toda la bóveda
@@ -171,7 +177,7 @@ mod tests {
 
     #[test]
     fn filtra_por_extension() {
-        let uc = SearchNotesFullTextUseCase::new(FakeIndex, NoteRepositoryImpl::new());
+        let uc = SearchNotesFullTextUseCase::new(FakeIndex, NoteRepositoryImpl::new(), NoteTextExtractorImpl);
         let r = uc.execute(query(None, &["archimate"])).unwrap();
         assert_eq!(r.hits.iter().map(|h| h.hit.note_path.as_str()).collect::<Vec<_>>(), vec!["src/soluciones/a.archimate", "src/soluciones/b.archimate"]);
         let sin_filtro = uc.execute(query(None, &[])).unwrap();

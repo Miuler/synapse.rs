@@ -80,6 +80,11 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy --all-targets --locked -- -D warnings
 
+      # Capas y librerías permitidas en domain y application (docs/arquitectura_cebolla.md)
+      - name: Architecture
+        working-directory: src-tauri
+        run: 'cargo test --test integration --locked architecture::'
+
       - name: Unit tests
         working-directory: src-tauri
         run: cargo test --lib --locked

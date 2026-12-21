@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Architecture: the onion guard now only accepts the libraries listed in `docs/arquitectura_cebolla.md` (`tracing` and `sha2`) in `domain` and `application`, tracks the existing exceptions as debt, and runs in CI. Markdown reading for tags moved out of the domain behind the `NoteTextExtractor` contract; tags are detected exactly as before.
+- Logs: the backend now logs with `tracing` instead of `log`. The log file, its JSONL format, the configurable level and the rotation do not change.
 - Boards: a task's «History» tab now lists entries from newest to oldest, like the comments.
 - Boards: in a task's detail, clicking the id in the header copies the task like «Copy card» on the kanban, and next to it there are icons to copy it and to open it in the provider. The «Linked task» row, which repeated the reference, is gone: its last-sync state now shows under «Reference».
 - 1Password: a secret read with `op` is now kept in memory for 1 hour (counted from the read, not extended by use) instead of 60 seconds, so Azure DevOps, GitHub and Jira syncs no longer ask for authorization on every pull. The cached value is wiped from memory when dropped, and on Linux the process no longer allows memory dumps or `ptrace` from other processes.
@@ -46,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Logs: some agent warnings (the agent catalog could not be read, a session failed to close…) were lost and now reach the app's log.
+- Logs: raising the detail level in Settings (for example from «info» to «debug») now takes effect immediately; it needed a restart.
+- Logs: «Clear» deleted the log file in use, so everything after it was lost until the app was restarted. It is now emptied and logging goes on.
 - ArchiMate: switching to another tab and back no longer resets the diagram; the zoom and position you left are kept.
 - Boards with Azure DevOps: tags removed or added on a task came back on the next «Pull» and «Push» never sent them. «Push» now sends the task's tags (shown in the review as «Tags: A, B → A»), and «Pull» no longer overwrites tags changed on the board; if they also changed in Azure DevOps it reports it and keeps the board's. Tags are sent with «replace», since «add» only appended them, and if Azure DevOps answers without the tags sent it is reported as an error.
 - External links (web and e-mail) did nothing anywhere in the app: the board cards' and task detail's links to the provider, links in notes and in the agent's replies. They now open in the system browser.

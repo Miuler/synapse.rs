@@ -146,6 +146,7 @@ fn to_text<T: serde::Serialize + ?Sized>(payload: &T, error_prefix: &str) -> Mcp
     }
 }
 
+use crate::infrastructure::repository::pulldown_cmark::note_text_extractor_impl::NoteTextExtractorImpl;
 use crate::infrastructure::integration::service::vault_access_store::{
     read_vault_access, write_vault_access,
 };
@@ -1299,7 +1300,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
 
         let query_text = query.clone();
         let no_extensions = extension_list(args.get("extensions")).is_empty();
-        match SearchNotesUseCase::new(&self.note_repository).execute(SearchNotesQuery {
+        match SearchNotesUseCase::new(&self.note_repository, NoteTextExtractorImpl).execute(SearchNotesQuery {
             vault_path: self.vault(),
             query,
             limit,
@@ -1450,7 +1451,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         let offset = args.get("offset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
 
         let result =
-            match SearchFoldersUseCase::new(&self.note_repository, &*self.vault_item_repository)
+            match SearchFoldersUseCase::new(&self.note_repository, &*self.vault_item_repository, NoteTextExtractorImpl)
                 .execute(SearchFoldersQuery {
                     vault_path: self.vault(),
                     query,
@@ -1578,7 +1579,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         };
         let query_lines = query.lines.is_some();
         let compact = args.get("compact").and_then(|v| v.as_bool()).unwrap_or(false);
-        match SearchNotesFullTextUseCase::new(&**fts, &self.note_repository).execute(query) {
+        match SearchNotesFullTextUseCase::new(&**fts, &self.note_repository, NoteTextExtractorImpl).execute(query) {
             Ok(result) => {
                 /// Tope de líneas devueltas entre todos los resultados.
                 const MAX_LINES_TOTAL: usize = 200;

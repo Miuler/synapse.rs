@@ -1,17 +1,54 @@
 use crate::domain::logging::{
-    format_jsonl_record, format_utc_timestamp, parse_jsonl_line, LogConfig, LogEntry, LogReadResult,
+    format_jsonl_record, format_utc_timestamp, parse_jsonl_line, LogConfig, LogEntry, LogLevel,
+    LogReadResult,
 };
 use crate::infrastructure::repository::file::workspace_registry_repository_impl::WorkspaceRegistryRepositoryImpl;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
 use tauri::plugin::TauriPlugin;
 use tauri::Runtime;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 const LOG_CONFIG_FILE: &str = "logging.json";
-pub const LOG_FILE_NAME: &str = "synapsers.jsonl";
+/// Nombre que recibe el plugin; con él nombra los archivos rotados (`synapsers.jsonl_<fecha>.log`).
+const LOG_FILE_NAME: &str = "synapsers.jsonl";
+/// Archivo en el que se escribe: el plugin cambia la extensión de `LOG_FILE_NAME` por `.log`.
+const ACTIVE_LOG_FILE: &str = "synapsers.log";
 const DEFAULT_READ_LIMIT: usize = 2_000;
+
+/// Dependencias que registran con `tracing`: solo sus avisos. Con más detalle escriben mensajes
+/// enteros (`rmcp`, el contenido de las notas; `zbus`, el tráfico con el llavero).
+/// `tracing::span` es el destino de los spans con campos de cualquiera de ellas.
+const WARN_ONLY_TARGETS: [&str; 5] = ["rmcp", "zbus", "hyper_util", "object_store", "tracing::span"];
+
+/// Los eventos de `tracing` salen como registros de `log` hacia `tauri-plugin-log`, que filtra con
+/// este nivel. Es el único sitio que usa `log`.
+fn level_filter(level: LogLevel) -> log::LevelFilter {
+    match level {
+        LogLevel::Error => log::LevelFilter::Error,
+        LogLevel::Warn => log::LevelFilter::Warn,
+        LogLevel::Info => log::LevelFilter::Info,
+        LogLevel::Debug => log::LevelFilter::Debug,
+        LogLevel::Trace => log::LevelFilter::Trace,
+    }
+}
+
+/// Nivel vigente. El del plugin queda fijo al arrancar, y los mensajes del frontend no pasan por
+/// `log::max_level`, así que el filtro del plugin consulta este valor.
+static CURRENT_LEVEL: AtomicUsize = AtomicUsize::new(log::LevelFilter::Info as usize);
+
+/// Cambia el nivel sin reiniciar la app.
+pub fn apply_level(level: LogLevel) {
+    let filter = level_filter(level);
+    CURRENT_LEVEL.store(filter as usize, Ordering::Relaxed);
+    log::set_max_level(filter);
+}
+
+fn is_enabled(level: log::Level) -> bool {
+    level as usize <= CURRENT_LEVEL.load(Ordering::Relaxed)
+}
 
 fn config_file_path() -> PathBuf {
     WorkspaceRegistryRepositoryImpl::resolve_config_dir().join(LOG_CONFIG_FILE)
@@ -38,7 +75,7 @@ pub fn save_log_config(config: LogConfig) -> Result<LogConfig, String> {
     fs::write(&path, json).map_err(|e| format!("No se pudo guardar logging.json: {e}"))?;
 
     // Aplica el nivel en caliente sin requerir reinicio
-    log::set_max_level(sanitized.level.to_level_filter());
+    apply_level(sanitized.level);
     Ok(sanitized)
 }
 
@@ -57,9 +94,15 @@ pub fn build_log_plugin<R: Runtime>(cfg: &LogConfig) -> TauriPlugin<R> {
         RotationStrategy::KeepSome(cfg.max_files as usize)
     };
 
-    tauri_plugin_log::Builder::default()
+    apply_level(cfg.level);
+    let mut builder = tauri_plugin_log::Builder::default()
         .targets(targets)
-        .level(cfg.level.to_level_filter())
+        .level(log::LevelFilter::Trace)
+        .filter(|metadata| is_enabled(metadata.level()));
+    for target in WARN_ONLY_TARGETS {
+        builder = builder.level_for(target, log::LevelFilter::Warn);
+    }
+    builder
         .max_file_size(cfg.max_file_size_bytes())
         .rotation_strategy(rotation)
         .format(|out, message, record| {
@@ -144,7 +187,7 @@ pub fn clear_logs_in_dir(log_dir: &Path) -> Result<(), String> {
         if path
             .file_name()
             .and_then(|n| n.to_str())
-            .is_some_and(|n| n == LOG_FILE_NAME)
+            .is_some_and(|n| n == ACTIVE_LOG_FILE)
         {
             fs::write(&path, "").map_err(|e| format!("No se pudo limpiar {}: {e}", path.display()))?;
         } else {
@@ -152,4 +195,42 @@ pub fn clear_logs_in_dir(log_dir: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn clear_keeps_the_active_file_writable_and_removes_rotated_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join(ACTIVE_LOG_FILE);
+        let rotated = dir.path().join(format!("{LOG_FILE_NAME}_2026-12-21_10-00-00.log"));
+        fs::write(&rotated, "viejo\n").unwrap();
+        // Igual que el plugin: el archivo sigue abierto mientras se limpia
+        let mut open_file = fs::OpenOptions::new().create(true).append(true).open(&active).unwrap();
+        writeln!(open_file, "antes").unwrap();
+
+        clear_logs_in_dir(dir.path()).unwrap();
+        writeln!(open_file, "después").unwrap();
+
+        assert!(!rotated.exists());
+        assert_eq!(fs::read_to_string(&active).unwrap(), "después\n");
+    }
+
+    #[test]
+    fn active_file_matches_the_name_used_by_the_plugin() {
+        assert_eq!(Path::new(LOG_FILE_NAME).with_extension("log"), Path::new(ACTIVE_LOG_FILE));
+    }
+
+    #[test]
+    fn level_can_be_raised_and_lowered_without_restart() {
+        apply_level(LogLevel::Info);
+        assert!(is_enabled(log::Level::Info) && !is_enabled(log::Level::Debug));
+        apply_level(LogLevel::Debug);
+        assert!(is_enabled(log::Level::Debug) && !is_enabled(log::Level::Trace));
+        apply_level(LogLevel::Error);
+        assert!(is_enabled(log::Level::Error) && !is_enabled(log::Level::Warn));
+    }
 }

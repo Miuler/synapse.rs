@@ -275,7 +275,7 @@ pub fn open_vault_components(
     let tantivy_index = match FullTextIndexImpl::open_or_create(&fts_dir) {
         Ok(idx) => Arc::new(idx),
         Err(e) => {
-            log::warn!(
+            tracing::warn!(
                 "No se pudo abrir índice FTS en disco ({}), usando fallback en RAM",
                 e
             );

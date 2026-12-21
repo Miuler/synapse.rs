@@ -1,7 +1,7 @@
 use crate::application::dto::note::list_notes_query::ListNotesQuery;
 use crate::domain::note::note::Note;
 use crate::domain::note::note_repository::NoteRepository;
-use log::debug;
+use tracing::debug;
 
 /// Lista las notas de la bóveda con las extensiones indicadas.
 #[derive(Clone)]

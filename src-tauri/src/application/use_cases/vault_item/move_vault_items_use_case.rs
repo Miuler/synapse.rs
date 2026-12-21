@@ -34,7 +34,7 @@ impl<A: VaultItemRepository, B: VersionControl> MoveVaultItemsUseCase<A, B> {
                             .version_control
                             .track(&command.vault_path, &[source.clone(), to.clone()])
                     {
-                        log::warn!(
+                        tracing::warn!(
                             "[move_vault_items] No se pudo preparar el movimiento en git: {}",
                             err
                         );

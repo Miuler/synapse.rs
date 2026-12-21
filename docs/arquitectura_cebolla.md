@@ -75,19 +75,18 @@ librería, y únicamente si figuran en la lista explícita del test de arquitect
 1. Las que solo eliminan código repetitivo sin cambiar el significado del modelo
    (Lombok en Java, `thiserror` en Rust).
 2. Las librerías puras que implementan un estándar y rara vez cambian (un parser de
-   CommonMark, expresiones regulares, UUID), sin I/O y sin obligar a anotar el modelo. Su uso
-   queda encerrado en un solo lugar, para que reemplazarlas toque un solo archivo.
+   CommonMark, expresiones regulares, UUID), sin I/O y sin obligar a anotar el modelo. Conviene
+   encerrar su uso en un solo lugar, para que reemplazarlas toque un solo archivo (el test no lo exige).
 
-3. `log`, la fachada de logging: no hace I/O por sí misma (lo hace el backend que configura
+3. La fachada de logging (`tracing`): no hace I/O por sí misma (lo hace el backend que configura
    `infrastructure`), así que un caso de uso puede registrar avisos.
 
 Lista actual de Synapse:
 
-| Librería         | Tipo                  | Dónde                                        | Para qué                                  |
-| :--------------- | :-------------------- | :------------------------------------------- | :---------------------------------------- |
-| `log`            | Fachada de logging    | casos de uso                                 | Avisos y trazas                           |
-| `pulldown_cmark` | Estándar (CommonMark) | `domain/graph/tag.rs`, `domain/note/note.rs` | Separar texto real de sintaxis Markdown   |
-| `sha2`           | Estándar (SHA-256)    | `domain/note/note_content.rs`                | Huella `sha256:` del contenido para e control de concurrencia optimista del MCP; no se cambia el algoritmo porque los agentes devuelven ese valor |
+| Librería  | Tipo               | Dónde                    | Para qué        |
+| :-------- | :----------------- | :----------------------- | :-------------- |
+| `tracing` | Fachada de logging | `domain` y `application` | Avisos y trazas |
+| `sha2`    | Estándar (SHA-256) | `domain` y `application` | Huella `sha256:` del contenido para e control de concurrencia optimista del MCP; no se cambia el algoritmo porque los agentes devuelven ese valor |
 
 Lista de My Health Record (backend):
 
@@ -621,3 +620,9 @@ fn application_knows_only_domain() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 ```
+
+En Synapse el guardián va un paso más allá: en vez de prohibir una lista de librerías, solo admite las
+de la tabla de la regla 2, y cualquier otra dependencia de `Cargo.toml` falla en `domain` y
+`application`. Añadir una exige actualizar esa tabla y `ALLOWED` en
+`src-tauri/tests/integration/architecture.rs`. La deuda actual está en `PENDING`, con su motivo y su
+tarea; una excepción que deja de usarse también falla, para que la lista solo se acorte.

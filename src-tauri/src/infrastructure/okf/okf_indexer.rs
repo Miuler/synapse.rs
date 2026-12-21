@@ -193,10 +193,10 @@ impl OkfIndexer {
             && !is_generated(text) {
                 let target = Self::free_name(&dir, "index.deprecado", "md");
                 if let Err(e) = std::fs::rename(&path, &target) {
-                    log::warn!("No se pudo renombrar {:?}: {}", path, e);
+                    tracing::warn!("No se pudo renombrar {:?}: {}", path, e);
                     return;
                 }
-                log::info!("index.md propio renombrado a {:?}", target);
+                tracing::info!("index.md propio renombrado a {:?}", target);
             }
         let previous_root_fm = if folder.is_empty() {
             existing.as_deref().filter(|t| is_generated(t)).and_then(frontmatter_block).map(String::from)
@@ -208,7 +208,7 @@ impl OkfIndexer {
             return;
         }
         if let Err(e) = std::fs::write(&path, content) {
-            log::warn!("No se pudo escribir {:?}: {}", path, e);
+            tracing::warn!("No se pudo escribir {:?}: {}", path, e);
         }
     }
 

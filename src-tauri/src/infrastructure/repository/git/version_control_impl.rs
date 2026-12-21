@@ -239,7 +239,7 @@ impl VersionControlImpl {
                 // La raíz puede no ser un repositorio; un fallo en una subcarpeta no tumba el resto.
                 Err(e) if prefix.is_empty() => return Err(e),
                 Err(e) => {
-                    log::warn!("[git] estado de {prefix}: {e}");
+                    tracing::warn!("[git] estado de {prefix}: {e}");
                     continue;
                 }
             };
@@ -397,7 +397,7 @@ impl VersionControlImpl {
             Err(e) => {
                 // Lo normal es que la carpeta no sea un repositorio; si lo es y gix no lo abre, aquí se ve por qué
                 if vault_path.join(".git").exists() {
-                    log::warn!("[git] {} tiene .git pero no se pudo abrir: {e}", vault_path.display());
+                    tracing::warn!("[git] {} tiene .git pero no se pudo abrir: {e}", vault_path.display());
                 }
                 return Ok(VaultVersionState {
                     is_repo: false,
@@ -431,7 +431,7 @@ impl VersionControlImpl {
             Err(e) => {
                 // Sin estado de archivos el repositorio sigue siendo un repositorio: se muestra la
                 // rama y las acciones de Git, y el motivo queda en el log.
-                log::warn!("[git] no se pudo leer el estado de {}: {e}", work_dir.display());
+                tracing::warn!("[git] no se pudo leer el estado de {}: {e}", work_dir.display());
                 return Ok(VaultVersionState { is_repo: true, branch, statuses: HashMap::new(), repos: Vec::new() });
             }
         };
@@ -444,7 +444,7 @@ impl VersionControlImpl {
             Err(e) => {
                 // Sin estado de archivos el repositorio sigue siendo un repositorio: se muestra la
                 // rama y las acciones de Git, y el motivo queda en el log.
-                log::warn!("[git] no se pudo leer el estado de {}: {e}", work_dir.display());
+                tracing::warn!("[git] no se pudo leer el estado de {}: {e}", work_dir.display());
                 return Ok(VaultVersionState { is_repo: true, branch, statuses: HashMap::new(), repos: Vec::new() });
             }
         };
@@ -589,7 +589,7 @@ impl VersionControlImpl {
 
         let output = cmd.output().map_err(|e| {
             let err_msg = format!("Failed to execute git add: {}", e);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             err_msg
         })?;
@@ -603,7 +603,7 @@ impl VersionControlImpl {
                 stdout.trim()
             };
             let err_msg = format!("git add failed: {}", detail);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             return Err(err_msg);
         }
@@ -682,7 +682,7 @@ impl VersionControlImpl {
 
         let output = cmd.output().map_err(|e| {
             let err_msg = format!("Failed to execute git restore: {}", e);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             err_msg
         })?;
@@ -696,7 +696,7 @@ impl VersionControlImpl {
                 stdout.trim()
             };
             let err_msg = format!("git restore failed: {}", detail);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             return Err(err_msg);
         }
@@ -744,7 +744,7 @@ impl VersionControlImpl {
 
         let output = cmd.output().map_err(|e| {
             let err_msg = format!("Failed to execute git restore --staged: {}", e);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             err_msg
         })?;
@@ -758,7 +758,7 @@ impl VersionControlImpl {
                 stdout.trim()
             };
             let err_msg = format!("git restore --staged failed: {}", detail);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             return Err(err_msg);
         }
@@ -814,7 +814,7 @@ impl VersionControlImpl {
 
         let output = cmd.output().map_err(|e| {
             let err_msg = format!("Failed to execute git commit: {}", e);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             err_msg
         })?;
@@ -828,7 +828,7 @@ impl VersionControlImpl {
                 stdout.trim()
             };
             let err_msg = format!("git commit failed: {}", err);
-            log::error!("[VersionControlImpl] {}", err_msg);
+            tracing::error!("[VersionControlImpl] {}", err_msg);
             eprintln!("[VersionControlImpl] {}", err_msg);
             return Err(err_msg);
         }

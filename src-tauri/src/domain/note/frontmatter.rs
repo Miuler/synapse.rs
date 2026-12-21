@@ -154,7 +154,7 @@ impl NoteFrontmatter {
                 }
             }
             Err(err) => {
-                log::warn!("No se pudo deserializar el frontmatter YAML: {}", err);
+                tracing::warn!("No se pudo deserializar el frontmatter YAML: {}", err);
                 None
             }
         };
@@ -178,7 +178,7 @@ impl NoteFrontmatter {
                 format!("---\n{}\n---\n{}", yaml_clean, body)
             }
             Err(err) => {
-                log::error!("Error al serializar frontmatter YAML: {}", err);
+                tracing::error!("Error al serializar frontmatter YAML: {}", err);
                 body.to_string()
             }
         }
