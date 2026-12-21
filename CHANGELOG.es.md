@@ -9,8 +9,15 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+## [1.0.0-beta.17] - 2026-12-21
+
 ### Añadido
 
+- Plugins: sus comandos aparecen en la paleta de comandos y sus iconos en la barra lateral.
+- Plugins: un plugin puede abrir archivos en una pestaña con su propio visor (`registerView` y `registerExtensions`), en los tipos de archivo que Synapse ya lista. Markdown y Excalidraw los abre siempre Synapse.
+- Plugins: `synapse.extensions` en `manifest.json` retrasa la carga del plugin hasta que se abre uno de sus archivos, y `synapse.files` instala archivos `.wasm` junto a `main.js`.
+- Plugins: «Recargar al cambiar», en la pestaña «Instalados», recarga un plugin al recompilarlo, para desarrolladores.
+- Plugins: plugin de ejemplo con interfaz en TypeScript y lógica en Rust compilada a WebAssembly, en `examples/plugins/hello-world`.
 - Tableros: el detalle de una tarea vinculada tiene un botón «Enviar cambios» junto a su estado. Lee la tarea del proveedor, muestra allí mismo lo que cambiaría (las mismas líneas que «Enviar», como «Avance: 70% → 65%») y solo envía al pulsar «Confirmar»; «Cancelar» no envía nada, y el diálogo sigue abierto con el resultado. También sirve para enviar lo que «Enviar al guardar» retuvo.
 - Tableros: con el avance sincronizado a través de «Remaining Work», cambiar el avance de una tarea (en el detalle, la tabla o el Gantt) actualiza al momento su «Trabajo restante» a 100 − avance, y «Traer» lo mantiene acorde con un avance local aún no enviado.
 - Tableros: un tablero sincronizado con Azure DevOps puede sincronizar el avance de las tareas a través de «Remaining Work» leído como porcentaje restante (avance = 100 − Remaining Work), para procesos que rotulan ese campo «Task % Remaining». Es una opción de la configuración de Azure DevOps del tablero, apagada por defecto; «Traer» trae el avance, «Enviar» lo manda (en la revisión se ve como «Avance: 70% → 80%») y el avance cambiado en los dos lados no se pisa sin marcarlo.
@@ -1482,6 +1489,7 @@ No requieren instalación de dependencias pesadas; simplemente descarga y ejecut
 > [!NOTE]
 > Esta es una versión **Alpha**. Si encuentras algún comportamiento inesperado o tienes sugerencias, eres bienvenido a abrir un issue en el repositorio.
 
+[1.0.0-beta.17]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.17
 [1.0.0-beta.16]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.16
 [1.0.0-beta.15]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.15
 [1.0.0-beta.14]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.14
