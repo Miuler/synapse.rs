@@ -39,7 +39,7 @@
     "obsidian": "1.16.0",
     "svelte": "^5.61.1",
     "svelte-check": "^4.8.1",
-    "typescript": "~7.0.2",
+    "typescript": "~7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",
     "webdriverio": "10.2.0"
@@ -58,7 +58,7 @@
     "@codemirror/merge": "^6.13.0",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.43.15",
+    "@codemirror/view": "^6.44.3",
     "@d2lang/d2": "^0.4.0",
     "@embedpdf/pdfium": "^2.15.1",
     "@embedpdf/svelte-pdf-viewer": "^2.15.1",
