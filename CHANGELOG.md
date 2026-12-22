@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.18] - 2026-12-21
+
 ### Added
 
 - Plugins: their commands appear in the command palette and their icons in the sidebar.
@@ -1506,6 +1508,7 @@ No heavy dependencies need to be installed; just download and run:
 > [!NOTE]
 > This is an **Alpha** version. If you find any unexpected behavior or have suggestions, you are welcome to open an issue in the repository.
 
+[1.0.0-beta.18]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.18
 [1.0.0-beta.17]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.17
 [1.0.0-beta.16]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.16
 [1.0.0-beta.15]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.15
