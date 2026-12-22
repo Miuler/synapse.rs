@@ -148,8 +148,7 @@ export const vaultApi = {
   },
 
   async readBinary(relativePath: string): Promise<ArrayBuffer> {
-    const bytes = await invokeTauri<number[]>('read_binary_file', { relativePath });
-    return new Uint8Array(bytes).buffer;
+    return await invokeTauri<ArrayBuffer>('read_binary_file', { relativePath });
   },
 
   async writeBinary(relativePath: string, data: ArrayBuffer | Uint8Array): Promise<void> {

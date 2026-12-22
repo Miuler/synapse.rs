@@ -99,6 +99,18 @@ export class SynapseDataAdapter implements DataAdapter {
     });
   }
 
+  private closed = false;
+
+  /** Al cambiar de bóveda: el backend ya apunta a la nueva, y lo que quede de la anterior no debe escribir en ella. */
+  close(): void {
+    this.closed = true;
+  }
+
+  private get writable(): VaultRepository {
+    if (this.closed) throw new Error('This vault is closed');
+    return this.repository;
+  }
+
   getName(): string {
     return 'SynapseDataAdapter';
   }
@@ -192,7 +204,7 @@ export class SynapseDataAdapter implements DataAdapter {
     const dot = name.lastIndexOf('.');
     const title = current?.title || (dot > 0 ? name.slice(0, dot) : name);
 
-    await this.repository.saveNote({
+    await this.writable.saveNote({
       relativePath: clean,
       title,
       content: data,
@@ -207,7 +219,7 @@ export class SynapseDataAdapter implements DataAdapter {
     _options?: DataWriteOptions
   ): Promise<void> {
     const clean = normalizedPath.replace(/^\/+/, '');
-    await this.repository.writeBinary(clean, data);
+    await this.writable.writeBinary(clean, data);
     this.onMutation?.('writeBinary', clean, data);
   }
 
@@ -235,31 +247,31 @@ export class SynapseDataAdapter implements DataAdapter {
   async mkdir(normalizedPath: string): Promise<void> {
     const clean = normalizedPath.replace(/^\/+/, '');
     if (!clean) return;
-    await this.repository.createFolder(clean);
+    await this.writable.createFolder(clean);
   }
 
   async trashSystem(normalizedPath: string): Promise<boolean> {
     const clean = normalizedPath.replace(/^\/+/, '');
-    await this.repository.deleteItem(clean);
+    await this.writable.deleteItem(clean);
     this.onMutation?.('remove', clean);
     return true;
   }
 
   async trashLocal(normalizedPath: string): Promise<void> {
     const clean = normalizedPath.replace(/^\/+/, '');
-    await this.repository.deleteItem(clean);
+    await this.writable.deleteItem(clean);
     this.onMutation?.('remove', clean);
   }
 
   async rmdir(normalizedPath: string, _recursive: boolean): Promise<void> {
     const clean = normalizedPath.replace(/^\/+/, '');
-    await this.repository.deleteItem(clean);
+    await this.writable.deleteItem(clean);
     this.onMutation?.('remove', clean);
   }
 
   async remove(normalizedPath: string): Promise<void> {
     const clean = normalizedPath.replace(/^\/+/, '');
-    await this.repository.deleteItem(clean);
+    await this.writable.deleteItem(clean);
     this.onMutation?.('remove', clean);
   }
 
@@ -267,7 +279,7 @@ export class SynapseDataAdapter implements DataAdapter {
     const clean = normalizedPath.replace(/^\/+/, '');
     const cleanNew = normalizedNewPath.replace(/^\/+/, '');
     const newName = cleanNew.split('/').pop() || cleanNew;
-    await this.repository.renameItem(clean, newName);
+    await this.writable.renameItem(clean, newName);
     this.onMutation?.('rename', cleanNew, clean);
   }
 
@@ -275,7 +287,7 @@ export class SynapseDataAdapter implements DataAdapter {
     const clean = normalizedPath.replace(/^\/+/, '');
     const cleanNew = normalizedNewPath.replace(/^\/+/, '');
     const destDir = cleanNew.includes('/') ? cleanNew.slice(0, cleanNew.lastIndexOf('/')) : '';
-    await this.repository.copyItems([clean], destDir);
+    await this.writable.copyItems([clean], destDir);
   }
 
   async getBasePath(): Promise<string | null> {

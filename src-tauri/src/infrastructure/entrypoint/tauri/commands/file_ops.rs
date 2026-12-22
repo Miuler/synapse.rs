@@ -251,7 +251,7 @@ pub fn reload_vault_items(
 pub fn read_binary_file(
     state: State<'_, AppState>,
     relative_path: String,
-) -> Result<Vec<u8>, String> {
+) -> Result<tauri::ipc::Response, String> {
     let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
     let Some(ref vault_path) = *guard else {
         return Err("no vault open".to_string());
@@ -263,6 +263,8 @@ pub fn read_binary_file(
             vault_path: vault_path.clone(),
             relative_path,
         })
+        // Bytes tal cual: como `Vec<u8>` viajarían en JSON, número a número
+        .map(tauri::ipc::Response::new)
 }
 
 /// ¿La imagen `relative_path` (PNG o SVG) lleva un diagrama de draw.io, aunque no se llame `.drawio.png` / `.drawio.svg`?

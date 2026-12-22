@@ -6,7 +6,7 @@ import { SynapseFileManager } from './file-manager';
 import { SynapseCommandManager } from './command';
 import { SynapseSettingManager } from './setting';
 import { SynapseRibbonManager, SynapseStatusBarManager } from './ribbon';
-import { PluginLoader } from './loader';
+import { PluginLoader, type PluginAuthorizer } from './loader';
 import { SynapseInternalPluginsManager } from './internal-plugins';
 import { ExcalidrawAutomate } from './integrations/excalidraw/excalidraw-automate';
 import { setupObsidianGlobalEnvironment } from './bridge';
@@ -38,7 +38,7 @@ export class SynapseApp {
     this.setting = new SynapseSettingManager();
     this.ribbon = new SynapseRibbonManager();
     this.statusBar = new SynapseStatusBarManager();
-    this.plugins = new PluginLoader(this);
+    this.plugins = new PluginLoader(this, options.authorizePlugin);
     this.internalPlugins = new SynapseInternalPluginsManager(this);
     this.foldManager = {
       load: () => null,
@@ -49,6 +49,7 @@ export class SynapseApp {
     // Conectar caché reactiva a la bóveda para sincronización bidireccional automática de eventos
     this.vault.setMetadataCache(this.metadataCache);
     this.workspace.setApp(this);
+    this.commands.onChange = () => this.workspace.trigger('contributions-change');
 
     // Inicializar variables globales de Obsidian (window.app, window.moment, window.require('obsidian'))
     setupObsidianGlobalEnvironment(this);
@@ -107,6 +108,8 @@ export class SynapseApp {
 export interface SynapseAppOptions {
   /** Lista de archivos de la bóveda ya cargada por la app (ver `SynapseVault`). */
   indexSource?: () => Promise<VaultFile[]>;
+  /** Permiso para ejecutar cada plugin (ver `PluginAuthorizer`). */
+  authorizePlugin?: PluginAuthorizer;
 }
 
 export function createSynapseApp(repository: VaultRepository, options: SynapseAppOptions = {}): SynapseApp {

@@ -1,8 +1,9 @@
 use crate::application::service::community_plugin_downloader::CommunityPluginDownloader;
 use crate::domain::plugin::community_plugin::{
-    CommunityPlugin, CommunityPluginInstallResult, PluginUpdateInfo,
+    CommunityPlugin, CommunityPluginInstallResult, PluginUpdateInfo, is_valid_plugin_file,
 };
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::future::Future;
@@ -23,6 +24,50 @@ struct PluginStatItem {
 #[derive(Debug, Deserialize)]
 struct ManifestVersionExtract {
     version: Option<String>,
+}
+
+/// Lo que interesa del `manifest.json` de una versión publicada.
+#[derive(Debug, Deserialize)]
+struct ReleaseManifest {
+    id: String,
+    version: String,
+    #[serde(default)]
+    synapse: SynapseManifest,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct SynapseManifest {
+    #[serde(default)]
+    files: Vec<String>,
+}
+
+/// Versión publicada en GitHub: sus archivos salen todos de la misma, nunca de una rama.
+#[derive(Debug, Deserialize)]
+struct Release {
+    tag_name: String,
+    assets: Vec<ReleaseAsset>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReleaseAsset {
+    name: String,
+    browser_download_url: String,
+    /// `sha256:<hex>`; GitHub no lo da en los archivos subidos antes de junio de 2025.
+    digest: Option<String>,
+}
+
+/// Comprueba que los bytes son los que GitHub registró al publicar el archivo.
+fn verify_digest(name: &str, digest: Option<&str>, bytes: &[u8]) -> Result<(), String> {
+    let Some(expected) = digest.and_then(|d| d.strip_prefix("sha256:")) else {
+        tracing::warn!("GitHub no da la huella de «{name}»: se instala sin comprobarla");
+        return Ok(());
+    };
+    let actual: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if actual.eq_ignore_ascii_case(expected) {
+        Ok(())
+    } else {
+        Err(format!("'{name}' does not match the SHA-256 published on GitHub"))
+    }
 }
 
 fn parse_version_parts(v: &str) -> Vec<u64> {
@@ -84,6 +129,27 @@ impl CommunityPluginDownloaderImpl {
             client,
             cache: Arc::new(RwLock::new(None)),
         }
+    }
+
+    /// Descarga y comprueba un archivo de la versión; `None` si no lo incluye.
+    async fn release_file(&self, release: &Release, name: &str) -> Result<Option<Vec<u8>>, String> {
+        let Some(asset) = release.assets.iter().find(|a| a.name == name) else {
+            return Ok(None);
+        };
+        let failed = |e: reqwest::Error| format!("Could not download '{name}': {e}");
+        let bytes = self
+            .client
+            .get(&asset.browser_download_url)
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(failed)?
+            .bytes()
+            .await
+            .map_err(failed)?
+            .to_vec();
+        verify_digest(name, asset.digest.as_deref(), &bytes)?;
+        Ok(Some(bytes))
     }
 }
 
@@ -188,113 +254,61 @@ impl CommunityPluginDownloader for CommunityPluginDownloaderImpl {
     ) -> Pin<Box<dyn Future<Output = Result<CommunityPluginInstallResult, String>> + Send + 'a>>
     {
         Box::pin(async move {
+            let failed = |e: reqwest::Error| format!("Could not read the latest release of {repo}: {e}");
+            let release: Release = self
+                .client
+                .get(format!("https://api.github.com/repos/{repo}/releases/latest"))
+                .send()
+                .await
+                .and_then(reqwest::Response::error_for_status)
+                .map_err(failed)?
+                .json()
+                .await
+                .map_err(failed)?;
+            let missing = |name: &str| format!("Release {} of {repo} has no '{name}'", release.tag_name);
+
+            // Todo se descarga y comprueba antes de tocar lo instalado
+            let manifest_bytes = self
+                .release_file(&release, "manifest.json")
+                .await?
+                .ok_or_else(|| missing("manifest.json"))?;
+            let manifest: ReleaseManifest = serde_json::from_slice(&manifest_bytes)
+                .map_err(|e| format!("Invalid manifest.json in {repo}: {e}"))?;
+            if manifest.id != plugin_id {
+                return Err(format!("{repo} publishes the plugin '{}', not '{plugin_id}'", manifest.id));
+            }
+            let main = self
+                .release_file(&release, "main.js")
+                .await?
+                .ok_or_else(|| missing("main.js"))?;
+            let styles = self.release_file(&release, "styles.css").await?;
+            let has_styles = styles.is_some();
+
+            let mut files = vec![("manifest.json".to_string(), manifest_bytes), ("main.js".to_string(), main)];
+            files.extend(styles.map(|bytes| ("styles.css".to_string(), bytes)));
+            for name in manifest.synapse.files {
+                if !is_valid_plugin_file(&name) {
+                    return Err(format!("Plugin file not allowed: '{name}'"));
+                }
+                let bytes = self.release_file(&release, &name).await?.ok_or_else(|| missing(&name))?;
+                files.push((name, bytes));
+            }
+
             let target_dir = vault_path.join(".synapse").join("plugins").join(plugin_id);
             fs::create_dir_all(&target_dir).map_err(|e| {
-                format!(
-                    "Could not create plugin directory at '{}': {e}",
-                    target_dir.display()
-                )
+                format!("Could not create plugin directory at '{}': {e}", target_dir.display())
             })?;
-
-            // 1. Descargar manifest.json
-            let manifest_urls = [
-                format!("https://github.com/{repo}/releases/latest/download/manifest.json"),
-                format!("https://raw.githubusercontent.com/{repo}/HEAD/manifest.json"),
-                format!("https://raw.githubusercontent.com/{repo}/master/manifest.json"),
-                format!("https://raw.githubusercontent.com/{repo}/main/manifest.json"),
-            ];
-
-            let mut manifest_bytes: Option<Vec<u8>> = None;
-            for url in &manifest_urls {
-                if let Ok(res) = self.client.get(url).send().await
-                    && res.status().is_success()
-                    && let Ok(bytes) = res.bytes().await
-                    && !bytes.is_empty()
-                {
-                    manifest_bytes = Some(bytes.to_vec());
-                    break;
-                }
+            if !has_styles {
+                // Los de la versión anterior ya no valen
+                let _ = fs::remove_file(target_dir.join("styles.css"));
             }
-
-            let manifest_bytes = manifest_bytes.ok_or_else(|| {
-                format!(
-                    "Could not download 'manifest.json' for plugin '{plugin_id}' from {repo}"
-                )
-            })?;
-
-            // Extraer versión de manifest.json
-            let mut detected_version = "latest".to_string();
-            if let Ok(parsed) = serde_json::from_slice::<ManifestVersionExtract>(&manifest_bytes)
-                && let Some(v) = parsed.version
-            {
-                detected_version = v;
-            }
-
-            // Guardar manifest.json
-            let manifest_path = target_dir.join("manifest.json");
-            fs::write(&manifest_path, &manifest_bytes)
-                .map_err(|e| format!("Failed to write 'manifest.json' to disk: {e}"))?;
-
-            // 2. Descargar main.js
-            let main_urls = [
-                format!("https://github.com/{repo}/releases/latest/download/main.js"),
-                format!("https://github.com/{repo}/releases/download/{detected_version}/main.js"),
-                format!("https://github.com/{repo}/releases/download/v{detected_version}/main.js"),
-                format!("https://raw.githubusercontent.com/{repo}/HEAD/main.js"),
-                format!("https://raw.githubusercontent.com/{repo}/master/main.js"),
-            ];
-
-            let mut main_bytes: Option<Vec<u8>> = None;
-            for url in &main_urls {
-                if let Ok(res) = self.client.get(url).send().await
-                    && res.status().is_success()
-                    && let Ok(bytes) = res.bytes().await
-                    && !bytes.is_empty()
-                {
-                    main_bytes = Some(bytes.to_vec());
-                    break;
-                }
-            }
-
-            let main_bytes = main_bytes.ok_or_else(|| {
-                format!("Could not download 'main.js' for plugin '{plugin_id}' from releases of {repo}")
-            })?;
-
-            let main_path = target_dir.join("main.js");
-            fs::write(&main_path, &main_bytes)
-                .map_err(|e| format!("Failed to write 'main.js' to disk: {e}"))?;
-
-            // 3. Descargar styles.css (opcional)
-            let styles_urls = [
-                format!("https://github.com/{repo}/releases/latest/download/styles.css"),
-                format!(
-                    "https://github.com/{repo}/releases/download/{detected_version}/styles.css"
-                ),
-                format!(
-                    "https://github.com/{repo}/releases/download/v{detected_version}/styles.css"
-                ),
-                format!("https://raw.githubusercontent.com/{repo}/HEAD/styles.css"),
-                format!("https://raw.githubusercontent.com/{repo}/master/styles.css"),
-            ];
-
-            let mut has_styles = false;
-            for url in &styles_urls {
-                if let Ok(res) = self.client.get(url).send().await
-                    && res.status().is_success()
-                    && let Ok(bytes) = res.bytes().await
-                    && !bytes.is_empty()
-                {
-                    let styles_path = target_dir.join("styles.css");
-                    if fs::write(&styles_path, &bytes).is_ok() {
-                        has_styles = true;
-                    }
-                    break;
-                }
+            for (name, bytes) in files {
+                fs::write(target_dir.join(&name), bytes).map_err(|e| format!("Failed to write '{name}' to disk: {e}"))?;
             }
 
             Ok(CommunityPluginInstallResult {
                 id: plugin_id.to_string(),
-                version: detected_version,
+                version: manifest.version,
                 installed_path: target_dir.to_string_lossy().to_string(),
                 has_styles,
             })
@@ -334,10 +348,11 @@ impl CommunityPluginDownloader for CommunityPluginDownloaderImpl {
 
             for (id, current_version, repo) in plugins {
                 let manifest_urls = [
+                    // La misma versión que se instalaría
+                    format!("https://github.com/{repo}/releases/latest/download/manifest.json"),
                     format!("https://raw.githubusercontent.com/{repo}/HEAD/manifest.json"),
                     format!("https://raw.githubusercontent.com/{repo}/master/manifest.json"),
                     format!("https://raw.githubusercontent.com/{repo}/main/manifest.json"),
-                    format!("https://github.com/{repo}/releases/latest/download/manifest.json"),
                 ];
 
                 let mut latest_version = current_version.clone();
@@ -375,6 +390,28 @@ impl CommunityPluginDownloader for CommunityPluginDownloaderImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_files_that_do_not_match_the_published_digest() {
+        // sha256("hola")
+        let digest = "sha256:b221d9dbb083a7f33428d7c2a3c3198ae925614d70210e28716ccaa7cd4ddb79";
+        assert!(verify_digest("main.js", Some(digest), b"hola").is_ok());
+        assert!(verify_digest("main.js", Some(digest), b"otra cosa").is_err());
+        assert!(verify_digest("main.js", None, b"hola").is_ok());
+    }
+
+    /// Descarga de verdad: `cargo test --lib -- --ignored installs_from_github`
+    #[tokio::test]
+    #[ignore = "usa la red"]
+    async fn installs_from_github() {
+        let vault = tempfile::tempdir().unwrap();
+        let result = CommunityPluginDownloaderImpl::new()
+            .install_plugin(vault.path(), "obsidian-excalidraw-plugin", "zsviczian/obsidian-excalidraw-plugin")
+            .await
+            .unwrap();
+        assert!(result.has_styles);
+        assert!(vault.path().join(".synapse/plugins/obsidian-excalidraw-plugin/main.js").is_file());
+    }
 
     #[test]
     fn test_is_newer_version_comparisons() {

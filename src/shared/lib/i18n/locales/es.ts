@@ -1239,6 +1239,17 @@ export const es: TranslationSchema = {
     currentVersion: 'actual: v{version}',
     updatePluginToTitle: 'Actualizar plugin a la versión v{version}',
     updateNow: 'Actualizar ahora',
+    viewFailed: 'El plugin no pudo abrir este archivo: {detail}',
+    devReload: 'Recargar al cambiar',
+    devReloadTitle: 'Para desarrolladores: recarga cada plugin cuando cambian sus archivos, sin volver a pedir permiso',
+    approval: {
+      title: '¿Permitir el plugin «{name}»?',
+      description: 'Esta bóveda quiere ejecutarlo. Autor: {author}. Los plugins tienen el mismo acceso que Synapse: pueden leer y cambiar tus archivos y usar la red. Permítelo solo si confías en él.',
+      changedTitle: 'El plugin «{name}» ha cambiado. ¿Permitirlo?',
+      changedDescription: 'Sus archivos no son los que permitiste antes. Autor: {author}. Si no lo has actualizado, no lo permitas.',
+      allow: 'Permitir',
+      deny: 'No ejecutar',
+    },
     errors: {
       loadCatalog: 'No se pudo cargar el catálogo de plugins comunitarios: {detail}',
       checkUpdates: 'Error al buscar actualizaciones de plugins: {detail}',

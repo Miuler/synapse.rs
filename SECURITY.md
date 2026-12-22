@@ -20,7 +20,7 @@ Respuesta inicial esperada en unos días; es un proyecto personal mantenido por 
 
 Ejemplos: ejecución de código a través de una nota, un plugin o una respuesta de red; acceso a archivos fuera de la bóveda; fallos en el servidor MCP local o en la verificación de actualizaciones.
 
-El mapa de conexiones de red de la app, con lo que se envía en cada una, está en el [README](README.es.md#-seguridad-y-privacidad). Los límites conocidos que figuran ahí (plugins comunitarios descargados sin verificar hash, servidor MCP local sin autenticación, CSP desactivado) son decisiones de diseño actuales y se aceptan como reportes de mejora, no como secreto.
+El mapa de conexiones de red de la app, con lo que se envía en cada una, está en el [README](README.es.md#-seguridad-y-privacidad). Los límites conocidos que figuran ahí (plugins comunitarios sin aislar del resto de la app, servidor MCP local sin autenticación, CSP desactivado) son decisiones de diseño actuales y se aceptan como reportes de mejora, no como secreto.
 
 ## Verificar un binario
 

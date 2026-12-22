@@ -1,0 +1,13 @@
+.hello-world-form {
+  display: flex;
+  gap: 8px;
+}
+.hello-world-form input {
+  flex: 1;
+  min-width: 0;
+}
+.hello-world-form + output {
+  display: block;
+  min-height: 1.5em;
+  margin-top: 14px;
+}

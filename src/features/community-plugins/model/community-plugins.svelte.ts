@@ -176,7 +176,8 @@ export class CommunityPluginsState {
 
       const installedList: InstalledPluginItem[] = discovered.map((item) => {
         const isLoaded = app ? app.plugins.isPluginLoaded(item.manifest.id) : false;
-        const isEnabled = enabledList.includes(item.manifest.id) || isLoaded;
+        // Lo que el usuario no permitió ejecutar sale desactivado: activarlo es permitirlo
+        const isEnabled = (enabledList.includes(item.manifest.id) && !app?.plugins.blocked.has(item.manifest.id)) || isLoaded;
         const hasSettingsTab = app ? !!app.setting.getSettingTab(item.manifest.id) : false;
 
         return {
@@ -285,7 +286,7 @@ export class CommunityPluginsState {
 
       if (app) {
         try {
-          await app.plugins.loadPlugin(pluginId);
+          await app.plugins.loadPlugin(pluginId, true);
         } catch (loadErr: any) {
           console.warn(`[CommunityPlugins] Error al recargar plugin ${pluginId}:`, loadErr);
         }
@@ -349,7 +350,7 @@ export class CommunityPluginsState {
       // Cargar en caliente en el motor si SynapseApp está disponible
       if (app) {
         try {
-          await app.plugins.loadPlugin(plugin.id);
+          await app.plugins.loadPlugin(plugin.id, true);
         } catch (loadErr: any) {
           console.warn(`[CommunityPlugins] Plugin instalado pero error al cargar en caliente:`, loadErr);
         }
@@ -376,7 +377,7 @@ export class CommunityPluginsState {
 
     try {
       // 1. Descargar de memoria si está activo
-      if (app && app.plugins.isPluginLoaded(pluginId)) {
+      if (app) {
         await app.plugins.unloadPlugin(pluginId);
       }
 
@@ -416,11 +417,11 @@ export class CommunityPluginsState {
       if (enable) {
         updated = Array.from(new Set([...enabledList, pluginId]));
         if (app && !app.plugins.isPluginLoaded(pluginId)) {
-          await app.plugins.loadPlugin(pluginId);
+          await app.plugins.loadPlugin(pluginId, true);
         }
       } else {
         updated = enabledList.filter((id) => id !== pluginId);
-        if (app && app.plugins.isPluginLoaded(pluginId)) {
+        if (app) {
           await app.plugins.unloadPlugin(pluginId);
         }
       }

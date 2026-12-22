@@ -46,6 +46,15 @@ jobs:
       - name: Unit tests
         run: bun test src/
 
+      # El ejemplo usa la API de plugins como un autor externo: si deja de compilar o cargarse, se rompió
+      - name: Example plugin (Rust + WASM)
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-pack --version 0.15.0 --locked
+          bun examples/plugins/hello-world/build.ts
+          cargo test --manifest-path examples/plugins/hello-world/backend/Cargo.toml --locked
+          bun test ./examples/plugins/hello-world
+
   backend:
     name: Backend (cargo test)
     runs-on: ubuntu-24.04

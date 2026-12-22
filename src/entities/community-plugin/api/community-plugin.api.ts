@@ -43,8 +43,8 @@ export const communityPluginApi = {
       ? `${vaultPath.replace(/\\/g, '/').replace(/\/$/, '')}/.synapse/community-plugins.json`
       : '.synapse/community-plugins.json';
     try {
-      const bytes = await invokeTauri<number[]>('read_binary_file', { relativePath: configPath });
-      const text = new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+      const bytes = await invokeTauri<ArrayBuffer>('read_binary_file', { relativePath: configPath });
+      const text = new TextDecoder('utf-8').decode(bytes);
       const parsed = JSON.parse(text);
       if (Array.isArray(parsed)) {
         return parsed;

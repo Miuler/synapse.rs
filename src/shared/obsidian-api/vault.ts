@@ -6,7 +6,6 @@ import {
   TAbstractFile,
   TFile,
   TFolder,
-  type DataAdapter,
   type SynapseVaultLike,
 } from './types';
 import type { SynapseMetadataCache } from './metadata-cache';
@@ -27,7 +26,7 @@ function tFileFromMetadata(file: RepositoryVaultFile, vault: SynapseVaultLike): 
 export class SynapseVault extends Events implements SynapseVaultLike {
   /** A partir de cuántos archivos cambiados a la vez el vigilante trabaja en bloque. */
   static readonly BULK_CHANGE_THRESHOLD = 20;
-  readonly adapter: DataAdapter;
+  readonly adapter: SynapseDataAdapter;
   private readonly rootFolder: TFolder;
   private metadataCache?: SynapseMetadataCache;
   private readonly recentMutations: Map<string, number> = new Map();
@@ -296,6 +295,7 @@ export class SynapseVault extends Events implements SynapseVaultLike {
    * Destruye suscripciones activas del watcher.
    */
   destroy(): void {
+    this.adapter.close();
     if (this.unlistenWatcher) {
       this.unlistenWatcher();
       this.unlistenWatcher = undefined;

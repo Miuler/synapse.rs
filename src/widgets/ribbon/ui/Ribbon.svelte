@@ -25,9 +25,11 @@
   interface Props {
     activeTab?: string;
     onAction?: (actionId: string) => void;
+    /** Contenedor de los iconos de los plugins. */
+    onPluginIconsRef?: (el: HTMLElement | null) => void;
   }
 
-  let { activeTab = $bindable('files'), onAction }: Props = $props();
+  let { activeTab = $bindable('files'), onAction, onPluginIconsRef }: Props = $props();
   const isMac = isMacPlatform();
 
   const topTools = $derived([
@@ -149,6 +151,13 @@
           </Tooltip.Portal>
         </Tooltip.Root>
       {/each}
+      <div
+        class="plugin-actions"
+        {@attach (el) => {
+          onPluginIconsRef?.(el);
+          return () => onPluginIconsRef?.(null);
+        }}
+      ></div>
     </div>
 
     <div class="bottom-actions">
@@ -288,6 +297,32 @@
     gap: 8px;
     width: 100%;
     align-items: center;
+  }
+
+  .plugin-actions {
+    display: contents;
+  }
+
+  .plugin-actions :global(.side-dock-ribbon-action) {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    color: var(--text-secondary, #656d76);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .plugin-actions :global(.side-dock-ribbon-action:is(:hover, :focus-visible)) {
+    color: var(--text-primary, #1f2328);
+    background-color: var(--hover-bg, rgba(0, 0, 0, 0.05));
+    outline: none;
+  }
+
+  .plugin-actions :global(.side-dock-ribbon-action svg) {
+    width: 20px;
+    height: 20px;
   }
 
   :global(.ribbon-btn) {

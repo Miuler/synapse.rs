@@ -310,3 +310,80 @@ code {
   background: rgba(168, 85, 247, 0.22);
   border-color: rgba(168, 85, 247, 0.7);
 }
+
+/* Diálogos y avisos que crean los plugins con `Modal` y `Notice` (src/shared/obsidian-api/ui.ts) */
+.modal-container.mod-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+}
+.modal-container > .modal-bg {
+  position: absolute;
+  inset: 0;
+  background: var(--dialog-backdrop, rgb(0 0 0 / 50%));
+}
+.modal-container > .modal {
+  position: relative;
+  box-sizing: border-box;
+  min-width: min(360px, 90vw);
+  max-width: min(800px, 90vw);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--modal-shadow);
+}
+.modal-container .modal-close-button {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  cursor: pointer;
+}
+.modal-container .modal-close-button::before {
+  content: '✕';
+}
+.modal-container .modal-title {
+  margin: 0 24px 14px 0;
+  font-weight: 600;
+}
+.modal-container .modal-content :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
+  padding: 6px 10px;
+  border: 1px solid var(--border-primary);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: inherit;
+  font: inherit;
+}
+.modal-container .modal-content :where(button) {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.notice-container {
+  position: fixed;
+  top: 48px;
+  right: 16px;
+  z-index: 10001;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.notice-container > .notice {
+  max-width: 320px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--popover-shadow);
+  cursor: pointer;
+}

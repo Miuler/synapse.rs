@@ -1,6 +1,8 @@
 use crate::application::dto::plugin::install_plugin_command::InstallPluginCommand;
 use crate::application::service::community_plugin_downloader::CommunityPluginDownloader;
-use crate::domain::plugin::community_plugin::CommunityPluginInstallResult;
+use crate::domain::plugin::community_plugin::{
+    CommunityPluginInstallResult, is_valid_plugin_id, is_valid_plugin_repo,
+};
 
 /// Instala un plugin comunitario validando su id y su repositorio.
 #[derive(Clone)]
@@ -22,10 +24,10 @@ impl<A: CommunityPluginDownloader> InstallPluginUseCase<A> {
         let clean_id = command.plugin_id.trim();
         let clean_repo = command.repo.trim();
 
-        if clean_id.is_empty() {
-            return Err("plugin ID cannot be empty".to_string());
+        if !is_valid_plugin_id(clean_id) {
+            return Err(format!("Invalid plugin id: '{clean_id}'"));
         }
-        if clean_repo.is_empty() || !clean_repo.contains('/') {
+        if !is_valid_plugin_repo(clean_repo) {
             return Err(format!(
                 "Invalid repository: '{clean_repo}'. Expected format 'owner/repo'"
             ));

@@ -248,8 +248,8 @@ export interface SynapseWorkspaceLike {
   activeLeaf: WorkspaceLeaf | null;
   getActiveFile(): TFile | null;
   openLinkText(linktext: string, sourcePath: string, newLeaf?: boolean): Promise<TFile | null>;
-  registerView(type: string, viewCreator: (leaf: WorkspaceLeaf) => View): void;
-  registerExtensions(extensions: string[], viewType: string): void;
+  registerView(type: string, viewCreator: (leaf: WorkspaceLeaf) => View): () => void;
+  registerExtensions(extensions: string[], viewType: string): () => void;
   getViewCreator(type: string): ((leaf: WorkspaceLeaf) => View) | undefined;
   getViewTypeForExtension(extension: string): string;
   getViewTypeForFile(file: TFile): string;

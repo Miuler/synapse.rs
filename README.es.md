@@ -125,7 +125,7 @@ Synapse está diseñado desde la base para que los agentes de IA trabajen con tu
 - **Zoom de texto:** Ajuste rápido de tamaño con `Ctrl+Rueda`, `Ctrl++`, `Ctrl+-` y `Ctrl+0`.
 - **Atajos configurables:** Personalización de combinaciones mediante `shortcuts.jsonc` (conservando comentarios).
 - **Modo Archivo Único:** Abre y edita archivos individuales `.md`, `.d2` o `.excalidraw` sin necesidad de crear un workspace.
-- **Plugins de Obsidian:** Compatibilidad con extensiones comunitarias verificadas a través de una fachada de su API.
+- **Plugins de Obsidian:** Compatibilidad con extensiones comunitarias verificadas a través de una fachada de su API. Para crear uno, mira el [ejemplo con interfaz en TypeScript y lógica en Rust](examples/plugins/hello-world) (en inglés).
 
 ### 8. 🎨 Temas por Defecto
 Synapse incluye temas integrados listos para usar con variantes clara y oscura. Con `` Ctrl+` `` eliges uno de la lista sin entrar a Configuración:
@@ -266,7 +266,7 @@ Si trabajas con información sensible, configura un draw.io y un servidor PlantU
 Lo que la tabla anterior no cuenta y conviene saber (revisado en el código de `src/` y `src-tauri/src/`; las librerías de terceros incluidas no se han auditado una a una):
 
 - **Servidor MCP:** escucha solo en `127.0.0.1`, pero el endpoint `/mcp` no pide autenticación y responde con `Access-Control-Allow-Origin: *`. Mientras esté encendido, cualquier proceso local —o una página web abierta en tu navegador— puede enviarle peticiones. Apágalo si no lo usas.
-- **Plugins de la comunidad:** `manifest.json`, `main.js` y `styles.css` se descargan de la rama por defecto del repositorio del plugin **sin verificar ningún hash**, y `main.js` se ejecuta dentro de la app. Instala solo plugins que hayas revisado.
+- **Plugins de la comunidad:** `manifest.json`, `main.js`, `styles.css` y los `.wasm` que declare se descargan de la última versión publicada del plugin en GitHub y se comprueban con el SHA-256 que GitHub publica de cada archivo (no lo da en los subidos antes de junio de 2025). Eso prueba que el archivo es el publicado, no que sea seguro: `main.js` se ejecuta dentro de la app **con su mismo acceso**. Una bóveda no puede ejecutar un plugin hasta que lo permites en tu equipo, y Synapse vuelve a preguntar si cambian sus archivos. Permite solo plugins en los que confíes.
 - **Agentes ACP:** los binarios se comprueban contra el `sha256` del registro cuando este lo incluye.
 - **YouTube:** si una nota enlaza un vídeo, se pide su miniatura a `img.youtube.com`.
 - **Recursos remotos:** el CSP del WebView está desactivado (`csp: null`), así que Synapse no bloquea que una nota cargue contenido de la red.

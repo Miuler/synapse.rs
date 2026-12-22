@@ -17,6 +17,15 @@ export interface PluginManifest {
   author?: string;
   authorUrl?: string;
   isDesktopOnly?: boolean;
+  /** Carpeta del plugin en la bóveda (la pone el cargador, como en Obsidian). */
+  dir?: string;
+  /** Datos propios de Synapse; Obsidian los ignora. */
+  synapse?: {
+    /** Extensiones de archivo que abre: el plugin no se carga hasta abrir uno. */
+    extensions?: string[];
+    /** Archivos `.wasm` que se instalan junto a `main.js`. */
+    files?: string[];
+  };
   [key: string]: any;
 }
 
@@ -32,6 +41,15 @@ export abstract class Plugin extends Component {
     super();
     this.app = app;
     this.manifest = manifest;
+  }
+
+  private readonly warned = new Set<string>();
+
+  /** Función de Obsidian que Synapse acepta sin aplicarla: se avisa una vez al autor del plugin. */
+  private warnUnsupported(method: string): void {
+    if (this.warned.has(method)) return;
+    this.warned.add(method);
+    console.warn(`[Plugin ${this.manifest.id}] ${method}() is not supported by Synapse yet: it has no effect`);
   }
 
   /**
@@ -135,20 +153,21 @@ export abstract class Plugin extends Component {
    * Registra un tipo de vista personalizado en el espacio de trabajo.
    */
   registerView(type: string, viewCreator: (leaf: WorkspaceLeaf) => View): void {
-    this.app.workspace.registerView(type, viewCreator);
+    this.register(this.app.workspace.registerView(type, viewCreator));
   }
 
   /**
    * Mapea extensiones de archivo hacia un tipo de vista registrado.
    */
   registerExtensions(extensions: string[], viewType: string): void {
-    this.app.workspace.registerExtensions(extensions, viewType);
+    this.register(this.app.workspace.registerExtensions(extensions, viewType));
   }
 
   /**
    * Registra un post-procesador de Markdown que se ejecuta al renderizar bloques de lectura o embeds.
    */
   registerMarkdownPostProcessor(postProcessor: (el: HTMLElement, ctx: any) => any): any {
+    this.warnUnsupported('registerMarkdownPostProcessor');
     return postProcessor;
   }
 
@@ -159,22 +178,22 @@ export abstract class Plugin extends Component {
     _language: string,
     handler: (source: string, el: HTMLElement, ctx: any) => any
   ): any {
+    this.warnUnsupported('registerMarkdownCodeBlockProcessor');
     return handler;
   }
 
   /**
    * Registra un manejador para esquemas de protocolo obsidian://<action>?params
    */
-  registerObsidianProtocolHandler(action: string, handler: (params: any) => any): void {
-    // Registrado y limpio al descargar el plugin
-    this.register(() => {});
+  registerObsidianProtocolHandler(_action: string, _handler: (params: any) => any): void {
+    this.warnUnsupported('registerObsidianProtocolHandler');
   }
 
   /**
    * Registra un sugestionador para el autocompletado en el editor.
    */
-  registerEditorSuggest(suggester: any): void {
-    this.register(() => {});
+  registerEditorSuggest(_suggester: any): void {
+    this.warnUnsupported('registerEditorSuggest');
   }
 
   /**

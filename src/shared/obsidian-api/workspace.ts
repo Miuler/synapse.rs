@@ -6,7 +6,7 @@ import {
   type SynapseWorkspaceLike,
 } from './types';
 import { WorkspaceLeaf } from './leaf';
-import { DefaultMarkdownView, View } from './view';
+import { DefaultMarkdownView, TextFileView, View } from './view';
 import { ExcalidrawView, VIEW_TYPE_EXCALIDRAW } from './integrations/excalidraw/excalidraw-view';
 import type { SynapseApp } from './app';
 
@@ -107,19 +107,58 @@ export class SynapseWorkspace extends Events implements SynapseWorkspaceLike {
    * Registra una vista personalizada para un tipo específico (ej. VIEW_TYPE_EXCALIDRAW).
    * Los plugins como Excalidraw invocan este método durante `plugin.onload()`.
    */
-  registerView(type: string, viewCreator: (leaf: WorkspaceLeaf) => View): void {
+  registerView(type: string, viewCreator: (leaf: WorkspaceLeaf) => View): () => void {
+    const previous = this.viewCreators.get(type);
     this.viewCreators.set(type, viewCreator);
+    // Al deshacer vuelve el visor que había (el plugin de Excalidraw reemplaza el de Synapse)
+    return () => {
+      if (this.viewCreators.get(type) !== viewCreator) return;
+      if (previous) this.viewCreators.set(type, previous);
+      else this.viewCreators.delete(type);
+    };
   }
 
   /**
    * Registra qué tipo de vista debe manejar una lista de extensiones de archivo.
    * (ej: `registerExtensions(['excalidraw', 'excalidraw.md'], 'excalidraw')`).
    */
-  registerExtensions(extensions: string[], viewType: string): void {
-    for (const ext of extensions) {
+  registerExtensions(extensions: string[], viewType: string): () => void {
+    const previous = extensions.map((ext) => {
       const clean = ext.toLowerCase().replace(/^\./, '');
+      const before = this.extensionViewTypes.get(clean);
       this.extensionViewTypes.set(clean, viewType);
+      return [clean, before] as const;
+    });
+    this.trigger('contributions-change');
+    return () => {
+      for (const [ext, before] of previous) {
+        if (this.extensionViewTypes.get(ext) !== viewType) continue;
+        if (before) this.extensionViewTypes.set(ext, before);
+        else this.extensionViewTypes.delete(ext);
+      }
+      this.trigger('contributions-change');
+    };
+  }
+
+  /** ¿Un plugin activo aporta el visor de este archivo? Markdown y Excalidraw los abre siempre Synapse. */
+  hasPluginView(path: string): boolean {
+    const type = this.getViewTypeForExtension(path.split('.').pop() ?? '');
+    return type !== 'markdown' && type !== VIEW_TYPE_EXCALIDRAW && this.viewCreators.has(type);
+  }
+
+  /** Abre el archivo con el visor de su plugin dentro de `host` (una pestaña de Synapse). */
+  async openInHost(host: HTMLElement, path: string): Promise<WorkspaceLeaf> {
+    const leaf = new WorkspaceLeaf(this.app);
+    this.leaves.add(leaf);
+    host.appendChild(leaf.containerEl);
+    const found = await this.vault.getAbstractFileByPath(path);
+    try {
+      await leaf.openFile(found instanceof TFile ? found : new TFile(this.vault, path), { active: false });
+    } catch (e) {
+      leaf.detach();
+      throw e;
     }
+    return leaf;
   }
 
   /**
@@ -265,6 +304,16 @@ export class SynapseWorkspace extends Events implements SynapseWorkspaceLike {
   /**
    * Itera sobre todas las hojas de trabajo abiertas en el espacio de trabajo.
    */
+  /** Guarda lo pendiente en los visores de plugins abiertos. */
+  async savePluginViews(inScope: (path: string) => boolean = () => true): Promise<void> {
+    for (const { view } of [...this.leaves]) {
+      if (!(view instanceof TextFileView) || !view.file) continue;
+      const { path } = view.file;
+      if (!inScope(path) || !this.hasPluginView(path) || view.getViewData() === view.data) continue;
+      await view.save().catch((e) => console.error(`[Workspace] No se pudo guardar ${path}:`, e));
+    }
+  }
+
   iterateAllLeaves(callback: (leaf: WorkspaceLeaf) => any): void {
     for (const leaf of this.leaves) {
       callback(leaf);

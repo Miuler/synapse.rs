@@ -1,0 +1,13 @@
+{
+  "id": "hello-world",
+  "name": "Hello World",
+  "version": "0.1.0",
+  "minAppVersion": "1.0.0",
+  "description": "Example plugin: UI in TypeScript and logic in Rust compiled to WebAssembly.",
+  "author": "Synapse",
+  "synapse": {
+    "files": [
+      "hello_backend.wasm"
+    ]
+  }
+}

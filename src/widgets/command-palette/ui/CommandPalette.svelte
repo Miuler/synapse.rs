@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { commandAliases, commandCategory, commandName, commandRegistry, type AppCommand } from '@entities/command';
+  import { commandAliases, commandCategory, commandName, commandRegistry, type AppCommand, type PluginCommand } from '@entities/command';
   import { Command, computeCommandScore, Dialog } from 'bits-ui';
   import { SearchBox } from '@shared/ui/search-box';
   import { i18n, t } from '@shared/lib/i18n';
@@ -30,7 +30,16 @@
     if (onClose) onClose();
   }
 
-  function executeCommand(cmd: AppCommand) {
+  const nameOf = (cmd: AppCommand | PluginCommand) => ('category' in cmd ? commandName(cmd.id, i18n.locale) : cmd.name);
+  const categoryOf = (cmd: AppCommand | PluginCommand) => commandCategory('category' in cmd ? cmd.category : 'plugins', i18n.locale);
+  const aliasesOf = (cmd: AppCommand | PluginCommand) => ('category' in cmd ? commandAliases(cmd.id, cmd.category, i18n.locale) : []);
+
+  // Se consulta al abrir la paleta: un comando puede depender del archivo activo
+  let allCommands = $derived<(AppCommand | PluginCommand)[]>(
+    isOpen ? [...commandRegistry.all, ...commandRegistry.pluginCommands.filter((c) => c.isAvailable())] : commandRegistry.all,
+  );
+
+  function executeCommand(cmd: AppCommand | PluginCommand) {
     cmd.action();
     closePalette();
   }
@@ -38,14 +47,14 @@
   // bits-ui filtra pero no reordena los elementos sin grupo: se ordenan aquí, del más parecido al menos
   let shownCommands = $derived.by(() => {
     const query = searchValue.trim();
-    if (!query) return commandRegistry.all;
-    return commandRegistry.all
+    if (!query) return allCommands;
+    return allCommands
       .map((cmd) => ({
         cmd,
         score: computeCommandScore(
-          `${commandName(cmd.id, i18n.locale)} ${commandCategory(cmd.category, i18n.locale)} ${cmd.shortcut || ''}`,
+          `${nameOf(cmd)} ${categoryOf(cmd)} ${cmd.shortcut || ''}`,
           query,
-          commandAliases(cmd.id, cmd.category, i18n.locale),
+          aliasesOf(cmd),
         ),
       }))
       .filter((r) => r.score > 0)
@@ -92,8 +101,8 @@
               value={cmd.id}
               onSelect={() => executeCommand(cmd)}
             >
-              <span class="category-tag">{commandCategory(cmd.category, i18n.locale)}</span>
-              <span class="command-name">{commandName(cmd.id, i18n.locale)}</span>
+              <span class="category-tag">{categoryOf(cmd)}</span>
+              <span class="command-name">{nameOf(cmd)}</span>
               {#if cmd.shortcut}
                 <Kbd shortcut={cmd.shortcut} />
               {/if}

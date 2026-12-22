@@ -52,7 +52,7 @@
     NEWS_TAB, UPDATE_NOTES_TAB, LAST_SEEN_VERSION_KEY,
   } from "@features/app-updates";
   import {getVersion} from "@tauri-apps/api/app";
-  import {CommunityPluginsModal} from "@features/community-plugins";
+  import {CommunityPluginsModal, PluginApprovalDialog} from "@features/community-plugins";
   import {ResizableDialog} from "@shared/ui/dialog-resize";
   import {CodeEditor, openReplacePanel, extractKeyTree, keyLineAt} from "@shared/ui/code-editor";
   import {GraphViewer} from "@features/graph-viewer";
@@ -93,6 +93,8 @@
   import { invokeTauri } from '@shared/repositories/tauri';
   import {gitApi, gitBinary, gitDialogState, repoOf, type GitRepoInfo} from "@entities/git";
   import {commandRegistry} from "@entities/command";
+  import {pluginApprovals} from "@entities/community-plugin";
+  import {PluginView} from "@features/plugin-view";
   import {vaultRepository, searchRepository, toggleDevtools, isTauriEnvironment, type GitFileStatusKind} from "@shared/repositories";
   import {systemApi, type McpRuntimeStatus} from "@shared/api";
   import {createSynapseApp, type SynapseApp, isExcalidrawMarkdown, resolvePluginViewType, createCanonicalExcalidrawContent} from "@shared/obsidian-api";
@@ -722,7 +724,7 @@
             if (pdfViewers[p]?.reload) {
               pdfViewers[p].reload();
             }
-          } else if (isStaticBinary(p)) {
+          } else if (isStaticBinary(p) || isPluginFile(p)) {
             openedNotes[p] = {
               ...openedNotes[p],
               lastReloaded: Date.now(),
@@ -797,7 +799,7 @@
             if (pdfViewers[openPath]?.reload) {
               pdfViewers[openPath].reload();
             }
-          } else if (isStaticBinary(openPath)) {
+          } else if (isStaticBinary(openPath) || isPluginFile(openPath)) {
             openedNotes[openPath] = {
               ...openedNotes[openPath],
               lastReloaded: Date.now(),
@@ -973,16 +975,85 @@
   let pluginEditorExtensions = $state<any[]>([]);
   let editorExtensionsTimeout: ReturnType<typeof setTimeout> | null = null;
   let pluginStatusBarContainer = $state<HTMLElement | null>(null);
+  let pluginIconsContainer: HTMLElement | null = null;
+  /** Cambia cuando un plugin añade o quita comandos o visores. */
+  let pluginContributions = $state(0);
+  /** Cambia al recargar un plugin: sus visores abiertos se vuelven a montar. */
+  let pluginReloads = $state(0);
+
+  function handlePluginIconsRef(el: HTMLElement | null) {
+    pluginIconsContainer = el;
+    synapseApp?.ribbon.setContainer(el);
+  }
+
+  /** ¿La pestaña de este archivo la dibuja un plugin? */
+  function isPluginFile(path: string | null | undefined): boolean {
+    void pluginContributions;
+    return !!path && !isSyntheticTab(path) && (synapseApp?.plugins.handlesFile(path) ?? false);
+  }
+
+  function handlePluginContributions(app: SynapseApp) {
+    commandRegistry.pluginCommands = app.commands.listCommands().map((cmd) => ({
+      id: cmd.id,
+      name: `${app.plugins.getPlugin(cmd.id.split(':')[0])?.manifest.name ?? 'Plugin'}: ${cmd.name}`,
+      isAvailable: () => app.commands.isAvailable(cmd),
+      action: () => app.commands.executeCommandById(cmd.id),
+    }));
+    // Si el visor de un plugin desaparece, su archivo se lee antes de mostrarlo en el de Synapse:
+    // se abrió sin contenido y el editor lo daría por vacío
+    for (const [path, note] of Object.entries(openedNotes)) {
+      if (note.encoding !== 'binary' || isStaticBinary(path) || isPdfFile(path) || app.plugins.handlesFile(path)) continue;
+      note.isLoaded = false;
+      void ensureContentLoaded(path);
+    }
+    pluginContributions++;
+  }
+
+  // Al desarrollar un plugin: recargarlo cuando se recompila
+  $effect(() => {
+    if (!pluginApprovals.devReload || !synapseApp) return;
+    const app = synapseApp;
+    let busy = false;
+    const timer = setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        if ((await app.plugins.reloadChanged()).length > 0) pluginReloads++;
+      } finally {
+        busy = false;
+      }
+    }, 1500);
+    return () => clearInterval(timer);
+  });
 
   function handlePluginStatusBarRef(el: HTMLElement | null) {
     pluginStatusBarContainer = el;
     synapseApp?.statusBar.setContainer(el);
   }
 
+  let synapseAppVault: string | undefined;
+
+  /** Al abrir otra bóveda: los plugins de la anterior se cierran y se ponen en marcha los de la nueva. */
+  async function restartPlugins() {
+    const previous = synapseApp;
+    if (previous && synapseAppVault === appSettings.lastOpenedFolder) return;
+    if (previous) {
+      synapseApp = null;
+      previous.vault.destroy();
+      for (const id of [...previous.plugins.loadedPlugins.keys()]) await previous.plugins.unloadPlugin(id);
+      commandRegistry.pluginCommands = [];
+      pluginContributions++;
+    }
+    ensureSynapseAppLoaded();
+  }
+
   function ensureSynapseAppLoaded() {
     if (!synapseApp && vaultRepository.isConnected()) {
       try {
+        const vault = appSettings.lastOpenedFolder;
+        synapseAppVault = vault;
         synapseApp = createSynapseApp(vaultRepository, {
+          authorizePlugin: pluginApprovals.authorizerFor(vault ?? ''),
           // El índice de la fachada sale de la lista que ya cargó el explorador (una sola por IPC).
           // Si la bóveda no llega a cargar una lista (p. ej. vacía), se pide al backend.
           indexSource: async () => {
@@ -996,6 +1067,11 @@
         if (pluginStatusBarContainer) {
           synapseApp.statusBar.setContainer(pluginStatusBarContainer);
         }
+        synapseApp.ribbon.setContainer(pluginIconsContainer);
+        const app = synapseApp;
+        app.workspace.on('contributions-change', () => {
+          if (synapseApp === app) handlePluginContributions(app);
+        });
         pluginEditorExtensions = synapseApp.workspace.getEditorExtensions();
         synapseApp.workspace.on('editor-extensions-change', (exts: any[]) => {
           // Debounce para esperar a que todos los plugins completen su registro antes de recrear extensiones de CodeMirror
@@ -1006,13 +1082,11 @@
         });
         vaultRepository.getEnabledPlugins().then(async (enabledList) => {
           // Los plugins esperan consultas síncronas por ruta (como en Obsidian): cargar antes el índice
-          await synapseApp?.vault.whenIndexReady();
+          await app.vault.whenIndexReady();
           for (const pluginId of enabledList) {
+            if (synapseApp !== app) return;
             try {
-              const entry = await synapseApp?.plugins.loadPlugin(pluginId);
-              if (entry) {
-                console.log(`[Workspace] Plugin de Obsidian '${entry.manifest.name}' (${entry.manifest.id}) cargado y activo.`);
-              }
+              await app.plugins.startPlugin(pluginId);
             } catch (e: any) {
               console.log(`[Workspace] Plugin '${pluginId}' no cargado automáticamente:`, e.message);
             }
@@ -1280,7 +1354,7 @@
     let initialAbsPath = vaultItem?.abs_path;
 
     // Para imágenes y PDFs no se requiere leer contenido como texto; resolveAssetUrl / readAssetDataUrl se encarga
-    if (isStaticBinary(path) || isPdfFile(path)) {
+    if (isStaticBinary(path) || isPdfFile(path) || isPluginFile(path)) {
       if (!initialAbsPath) {
         try {
           initialAbsPath = (await vaultRepository.resolveAssetFilePath(path)) ?? undefined;
@@ -2770,6 +2844,7 @@
       !isPdfFile(activeFile) &&
       !isExcelFile(activeFile) &&
       !isDocxFile(activeFile) &&
+      !isPluginFile(activeFile) &&
       openedNotes[activeFile] &&
       !openedNotes[activeFile].isLoading
     )
@@ -2785,6 +2860,7 @@
       !isPdfFile(activeSplitFile) &&
       !isExcelFile(activeSplitFile) &&
       !isDocxFile(activeSplitFile) &&
+      !isPluginFile(activeSplitFile) &&
       openedNotes[activeSplitFile] &&
       !openedNotes[activeSplitFile]?.isLoading
     )
@@ -3439,6 +3515,9 @@
               }
             }
 
+            // El visor del plugin se actualiza solo (escucha los cambios de la bóveda)
+            if (isPluginFile(matchedOpenPath)) continue;
+
             const note = openedNotes[matchedOpenPath];
             const isClean = !note || note.content === note.savedContent;
             if (isClean) {
@@ -3573,6 +3652,8 @@
       !onlyPaths || onlyPaths.some((o) => p === o || p.startsWith(`${o.replace(/\/+$/, '')}/`));
 
     for (const path of Object.keys(pendingSaves)) if (inScope(path)) cancelPendingSave(path);
+
+    await synapseApp?.workspace.savePluginViews((p) => inScope(p) && !lockedFiles.has(p));
 
     const allTabs = Array.from(new Set([...openTabPaths, ...splitTabPaths]));
     for (const p of allTabs) {
@@ -3754,7 +3835,7 @@
     }
 
     // Proteger archivos binarios o imágenes de sobreescrituras accidentales (excepto dibujos)
-    if (isStaticBinary(path)) return;
+    if (isStaticBinary(path) || openedNotes[path]?.encoding === "binary") return;
 
     // Si es un archivo PDF, delegar persistencia al visor PDF (con anotaciones incrustadas)
     if (isPdfFile(path)) {
@@ -4832,6 +4913,7 @@
 
     if (initialNotes && initialNotes.length > 0) {
       measured('store: lista inicial', () => vaultItemStore.set(initialNotes.map(toVaultItem)));
+      void restartPlugins();
       isConnectedToRust = vaultRepository.isConnected();
       await refreshGitStatus();
       refreshMcpStatus();
@@ -4847,6 +4929,7 @@
       }
     } else {
       await fetchNotesFromBackend();
+      void restartPlugins();
     }
   }
 
@@ -4874,6 +4957,8 @@
 
   async function handleOpenVaultFolder() {
     try {
+      // Después de elegir, el backend ya escribe en la bóveda nueva
+      await flushAllModifiedTabs();
       const result = await vaultApi.selectVaultFolder(appSettings.lastOpenedFolder);
       if (result) {
         isStandaloneMode = false;
@@ -4884,6 +4969,7 @@
         hasActiveWorkspaceLoaded = true;
         const newNotes = result.notes || [];
         vaultItemStore.set(newNotes.map(toVaultItem));
+        void restartPlugins();
         openTabPaths = [];
         activeTabPath = null;
         openedNotes = {};
@@ -5005,7 +5091,7 @@
   {/if}
   {#if !isDetachedWindow}
     <!-- 1. BARRA RIBBON IZQUIERDA -->
-    <Ribbon bind:activeTab={activeRibbonTab} onAction={handleRibbonAction}/>
+    <Ribbon bind:activeTab={activeRibbonTab} onAction={handleRibbonAction} onPluginIconsRef={handlePluginIconsRef}/>
 
     <!-- 2. PANEL LATERAL (EXPLORADOR DE ARCHIVOS DE LA BÓVEDA) -->
     <VaultExplorer
@@ -5230,6 +5316,7 @@
               isPdfFile(tabFile) ||
               isExcelFile(tabFile) ||
               isDocxFile(tabFile) ||
+              isPluginFile(tabFile) ||
               tabFile.startsWith('synapse://')}
           >
             {#if !tabFile.startsWith('synapse://')}
@@ -5257,7 +5344,11 @@
               </div>
             {:else}
               {#key note?.lastReloaded}
-                {#if isArchimateFile(tabFile)}
+                {#if isPluginFile(tabFile) && synapseApp}
+                  {#key pluginReloads}
+                    <PluginView app={synapseApp} path={tabFile} isActive={tabPath === activePath} />
+                  {/key}
+                {:else if isArchimateFile(tabFile)}
                   <ArchimateViewer
                     {content}
                     isActive={tabPath === activePath}
@@ -6060,6 +6151,7 @@
   <LogViewerDialog bind:open={isLogViewerOpen} />
 
   <!-- 7. GESTOR Y EXPLORADOR DE PLUGINS DE LA COMUNIDAD DE OBSIDIAN -->
+  <PluginApprovalDialog />
   <CommunityPluginsModal
     bind:open={isPluginsModalOpen}
     app={synapseApp}

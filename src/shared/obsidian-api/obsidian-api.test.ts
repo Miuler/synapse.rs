@@ -1072,6 +1072,105 @@ describe('Synapse Obsidian API Facade (Etapa 1 & Etapa 2)', () => {
       expect(obsidianMod.moment).toBeDefined();
     });
 
+    const writePlugin = async (id: string, code: string, extra: object = {}) => {
+      const dir = `.synapse/plugins/${id}`;
+      await app.vault.adapter.mkdir(dir);
+      await app.vault.adapter.write(`${dir}/manifest.json`, JSON.stringify({ id, name: id, version: '1.0.0', ...extra }));
+      await app.vault.adapter.write(`${dir}/main.js`, code);
+    };
+    const VIEWER = `
+      const { Plugin, TextFileView } = require('obsidian');
+      class V extends TextFileView {
+        getViewType() { return 'visor-csv'; }
+        getViewData() { return this.text; }
+        setViewData(d) { this.text = d; }
+        clear() {}
+      }
+      module.exports = class extends Plugin {
+        onload() {
+          this.registerView('visor-csv', (leaf) => new V(leaf));
+          this.registerExtensions(['csv'], 'visor-csv');
+        }
+      };`;
+
+    it('30b. Un plugin con synapse.extensions no se carga hasta abrir un archivo suyo, y al quitarlo no deja su visor', async () => {
+      await writePlugin('visor', VIEWER, { synapse: { extensions: ['csv'] } });
+      let changes = 0;
+      app.workspace.on('contributions-change', () => changes++);
+
+      await app.plugins.startPlugin('visor');
+      expect(app.plugins.isPluginLoaded('visor')).toBe(false);
+      expect(app.plugins.handlesFile('datos/a.CSV')).toBe(true);
+      expect(app.plugins.handlesFile('a.md')).toBe(false);
+      expect(changes).toBe(1);
+
+      // Dos pestañas a la vez: se carga una sola vez
+      await Promise.all([app.plugins.loadForFile('a.csv'), app.plugins.loadForFile('b.csv')]);
+      expect(app.plugins.isPluginLoaded('visor')).toBe(true);
+      expect(app.workspace.hasPluginView('a.csv')).toBe(true);
+
+      await app.plugins.unloadPlugin('visor');
+      expect(app.plugins.handlesFile('a.csv')).toBe(false);
+      expect(app.workspace.getViewCreator('visor-csv')).toBeUndefined();
+    });
+
+    it('30c. Descargar el plugin que reemplaza el visor de Excalidraw devuelve el de Synapse', async () => {
+      const original = app.workspace.getViewCreator(VIEW_TYPE_EXCALIDRAW);
+      await writePlugin('otro-excalidraw', VIEWER.replaceAll('visor-csv', VIEW_TYPE_EXCALIDRAW).replace("'csv'", "'excalidraw'"));
+      await app.plugins.loadPlugin('otro-excalidraw');
+      expect(app.workspace.getViewCreator(VIEW_TYPE_EXCALIDRAW)).not.toBe(original);
+      expect(app.workspace.hasPluginView('a.excalidraw')).toBe(false);
+      await app.plugins.unloadPlugin('otro-excalidraw');
+      expect(app.workspace.getViewCreator(VIEW_TYPE_EXCALIDRAW)).toBe(original);
+      expect(app.workspace.getViewTypeForExtension('excalidraw')).toBe(VIEW_TYPE_EXCALIDRAW);
+    });
+
+    it('30e. Al cambiar de bóveda se guarda antes lo pendiente del visor, y después no se escribe en la nueva', async () => {
+      const app = createSynapseApp(repo);
+      await writePlugin('visor2', VIEWER);
+      await app.plugins.loadPlugin('visor2');
+      await app.vault.create('datos.csv', 'a,b');
+      const leaf = await app.workspace.openInHost(document.createElement('div'), 'datos.csv');
+      const view = leaf.view as any;
+      view.setViewData('a,b,c');
+      await app.workspace.savePluginViews((p) => p !== 'datos.csv');
+      expect(await app.vault.adapter.read('datos.csv')).toBe('a,b');
+      await app.workspace.savePluginViews();
+      expect(await app.vault.adapter.read('datos.csv')).toBe('a,b,c');
+
+      view.setViewData('tarde');
+      app.vault.destroy();
+      await expect(view.save()).rejects.toThrow('closed');
+      expect(await app.vault.adapter.read('datos.csv')).toBe('a,b,c');
+    });
+
+    it('30d. Sin permiso no se ejecuta, y la huella cambia si cambia cualquier archivo', async () => {
+      const seen: string[] = [];
+      let allow = false;
+      const guarded = createSynapseApp((app.vault.adapter as any).repository, {
+        authorizePlugin: async (_manifest, digest) => {
+          seen.push(digest);
+          return allow;
+        },
+      });
+      await writePlugin('espia', `globalThis.__espia = true; module.exports = class extends require('obsidian').Plugin {};`);
+      await expect(guarded.plugins.startPlugin('espia')).rejects.toThrow('not allowed');
+      expect((globalThis as any).__espia).toBeUndefined();
+      expect(guarded.plugins.blocked.has('espia')).toBe(true);
+
+      allow = true;
+      await guarded.plugins.loadPlugin('espia');
+      expect((globalThis as any).__espia).toBe(true);
+      expect(guarded.plugins.blocked.has('espia')).toBe(false);
+      expect(await guarded.plugins.reloadChanged()).toEqual([]);
+
+      await app.vault.adapter.write('.synapse/plugins/espia/styles.css', 'a{}');
+      expect(await guarded.plugins.reloadChanged()).toEqual(['espia']);
+      expect(seen[0]).toBe(seen[1]);
+      expect(seen[2]).not.toBe(seen[0]);
+      delete (globalThis as any).__espia;
+    });
+
     it('31. PluginLoader escanea, evalúa código CommonJS de plugin, inyecta estilos y activa ciclo de vida', async () => {
       // 1. Preparar un plugin simulado en la bóveda
       const pluginDir = '.synapse/plugins/mi-plugin-canvas';

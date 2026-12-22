@@ -9,8 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.0.0-beta.17] - 2026-12-21
-
 ### Added
 
 - Plugins: their commands appear in the command palette and their icons in the sidebar.
@@ -18,6 +16,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Plugins: `synapse.extensions` in `manifest.json` delays loading a plugin until one of its files is opened, and `synapse.files` installs `.wasm` files next to `main.js`.
 - Plugins: «Reload on change» in the «Installed» tab reloads a plugin when it is rebuilt, for developers.
 - Plugins: example plugin with a TypeScript UI and Rust logic compiled to WebAssembly, in `examples/plugins/hello-world`.
+
+### Changed
+
+- Plugins: a vault cannot run a plugin until you allow it on your computer, and Synapse asks again if its files change.
+- Plugins: they are installed from the latest GitHub release, and the SHA-256 of each file is checked when GitHub provides it. Plugins without releases can no longer be installed.
+- Plugins: the dialogs and notices they create have the Synapse style.
+- Binary files are read faster.
+
+### Fixed
+
+- Community plugins: the «Installed» tab no longer gets stuck on «Scanning…» once the catalogue loads.
+- Plugins: opening another vault closes the plugins of the previous one, and they cannot write to the new one.
+
+## [1.0.0-beta.17] - 2026-12-21
+
+### Added
+
 - Boards: the detail of a linked task has a «Send changes» button next to its status. It reads the task from the provider, shows right there what would change (the same lines as «Push», such as «Progress: 70% → 65%») and sends only on «Confirm»; «Cancel» sends nothing, and the dialog stays open with the result. It also sends what «Send on save» held back.
 - Boards: with progress synced through «Remaining Work», changing a task's progress (in the detail, the table or the Gantt) updates its «Remaining work» at once to 100 − progress, and «Pull» keeps it in step with a local progress not yet pushed.
 - Boards: a board synced with Azure DevOps can sync task progress through «Remaining Work» read as the percentage left (progress = 100 − Remaining Work), for processes that label that field «Task % Remaining». It is an option in the board's Azure DevOps settings, off by default; «Pull» brings the progress, «Push» sends it (shown in the review as «Progress: 70% → 80%»), and progress changed on both sides is not overwritten without checking it.

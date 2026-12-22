@@ -55,3 +55,49 @@ pub struct VaultDirectoryList {
     pub files: Vec<String>,
     pub folders: Vec<String>,
 }
+
+/// Un nombre que no puede salir de su carpeta: letras, cifras, `-`, `_` y `.` (sin empezar por punto).
+fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
+/// El id de un plugin es también el nombre de su carpeta.
+pub fn is_valid_plugin_id(id: &str) -> bool {
+    is_plain_name(id)
+}
+
+/// `propietario/repositorio` de GitHub.
+pub fn is_valid_plugin_repo(repo: &str) -> bool {
+    repo.split_once('/')
+        .is_some_and(|(owner, name)| is_plain_name(owner) && is_plain_name(name))
+}
+
+/// Archivo extra que un plugin puede declarar en `synapse.files`: solo `.wasm`, junto a `main.js`.
+pub fn is_valid_plugin_file(name: &str) -> bool {
+    is_plain_name(name) && name.ends_with(".wasm")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_names_cannot_leave_their_folder() {
+        assert!(is_valid_plugin_id("obsidian-excalidraw-plugin"));
+        for id in ["", "..", ".git", "../x", "a/b", "a\\b", "C:"] {
+            assert!(!is_valid_plugin_id(id), "{id}");
+        }
+        assert!(is_valid_plugin_repo("zsviczian/obsidian-excalidraw-plugin"));
+        for repo in ["repo", "a/b/c", "a/..", "a/b?x=1", "/b"] {
+            assert!(!is_valid_plugin_repo(repo), "{repo}");
+        }
+        assert!(is_valid_plugin_file("backend.wasm"));
+        for file in ["main.js", "../backend.wasm", ".wasm"] {
+            assert!(!is_valid_plugin_file(file), "{file}");
+        }
+    }
+}

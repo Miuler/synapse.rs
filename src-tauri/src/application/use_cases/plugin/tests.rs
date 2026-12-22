@@ -145,7 +145,17 @@ async fn plugin_use_cases_validate_and_delegate() {
     assert_eq!(ok_res.version, "1.0.0");
     assert!(installed.load(Ordering::SeqCst));
 
-    UninstallPluginUseCase::new(mock)
+    let uninstall = UninstallPluginUseCase::new(mock);
+    assert!(
+        uninstall
+            .execute(UninstallPluginCommand {
+                vault_path: vault(),
+                plugin_id: "../..".into(),
+            })
+            .await
+            .is_err()
+    );
+    uninstall
         .execute(UninstallPluginCommand {
             vault_path: vault(),
             plugin_id: "test-plugin".into(),

@@ -18,12 +18,15 @@ export interface Command {
  */
 export class SynapseCommandManager {
   private readonly commands = new Map<string, Command>();
+  /** Avisa a la app de que cambió la lista de comandos. */
+  onChange?: () => void;
 
   /**
    * Registra un nuevo comando en la paleta de comandos.
    */
   addCommand(command: Command): Command {
     this.commands.set(command.id, command);
+    this.onChange?.();
     return command;
   }
 
@@ -32,6 +35,7 @@ export class SynapseCommandManager {
    */
   removeCommand(id: string): void {
     this.commands.delete(id);
+    this.onChange?.();
   }
 
   /**
@@ -46,6 +50,19 @@ export class SynapseCommandManager {
    */
   findCommand(id: string): Command | undefined {
     return this.commands.get(id);
+  }
+
+  /**
+   * ¿Se puede ejecutar ahora? Los que solo tienen `editorCallback` no: Synapse no expone su editor
+   * con la API de Obsidian.
+   */
+  isAvailable(cmd: Command): boolean {
+    if (cmd.callback) return true;
+    try {
+      return !!cmd.checkCallback?.(true);
+    } catch {
+      return false;
+    }
   }
 
   /**

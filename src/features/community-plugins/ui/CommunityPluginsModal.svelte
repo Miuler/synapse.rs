@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
   import {
     Search,
@@ -19,6 +20,7 @@
   import type { VaultRepository } from '@shared/repositories';
   import type { SynapseApp } from '@shared/obsidian-api';
   import { DialogResizeHandles, dialogOffset, persistedDialogSize } from '@shared/ui/dialog-resize';
+  import { pluginApprovals } from '@entities/community-plugin';
   import { communityPluginsState } from '../model/community-plugins.svelte';
 
   interface Props {
@@ -42,9 +44,13 @@
   // Inicializar y sincronizar datos al abrir el modal
   $effect(() => {
     if (open) {
-      searchInputValue = communityPluginsState.searchQuery;
-      communityPluginsState.refreshInstalled(app, repository);
-      communityPluginsState.loadCatalogue(repository);
+      const current = app;
+      // Solo al abrir: leen y reescriben el catálogo, y seguirlo repetiría la carga sin fin
+      untrack(() => {
+        searchInputValue = communityPluginsState.searchQuery;
+        void communityPluginsState.refreshInstalled(current, repository);
+        void communityPluginsState.loadCatalogue(repository);
+      });
     } else {
       communityPluginsState.activeSettingPluginId = null;
     }
@@ -179,6 +185,10 @@
 
             <div class="header-actions">
               {#if communityPluginsState.activeTab === 'installed'}
+                <label class="sort-selector" title={t('plugins.devReloadTitle')}>
+                  <input type="checkbox" bind:checked={pluginApprovals.devReload} />
+                  <span class="sort-label">{t('plugins.devReload')}</span>
+                </label>
                 <button
                   class="action-btn-pill"
                   title={t('plugins.checkUpdatesTitle')}

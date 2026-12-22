@@ -37,12 +37,12 @@ export class WorkspaceLeaf extends Events {
    * Determina automáticamente el tipo de vista registrado para la extensión del archivo,
    * inicializa la vista y carga el archivo invocando su ciclo de vida `onLoadFile`.
    */
-  async openFile(file: TFile, _openState?: any): Promise<void> {
+  async openFile(file: TFile, openState?: { active?: boolean }): Promise<void> {
     const targetViewType = this.app.workspace.getViewTypeForFile(file);
 
     // Si no tenemos vista o es de distinto tipo, cambiar el estado de la hoja
     if (!this.view || this.view.getViewType() !== targetViewType) {
-      await this.setViewState({ type: targetViewType, active: true });
+      await this.setViewState({ type: targetViewType, active: openState?.active ?? true });
     }
 
     // Si la vista maneja archivos de texto (TextFileView o con onLoadFile), cargar el contenido
@@ -66,6 +66,7 @@ export class WorkspaceLeaf extends Events {
   async setViewState(viewState: ViewState): Promise<void> {
     // Si ya había una vista montada, descargarla y limpiar su contenedor
     if (this.view) {
+      await this.view.onClose();
       this.view.unload();
       empty(this.containerEl);
       this.view = null;
@@ -124,9 +125,11 @@ export class WorkspaceLeaf extends Events {
    * Cierra y desacopla la hoja de trabajo, descargando su vista y liberando el DOM.
    */
   detach(): void {
-    if (this.view) {
-      this.view.unload();
+    const view = this.view;
+    if (view) {
       this.view = null;
+      void Promise.resolve(view.onClose()).catch((e) => console.error('[WorkspaceLeaf] Error en onClose():', e));
+      view.unload();
     }
     this.containerEl.remove();
     this.tabHeaderEl.remove();

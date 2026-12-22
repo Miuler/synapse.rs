@@ -1238,6 +1238,17 @@ export const en = {
     currentVersion: 'current: v{version}',
     updatePluginToTitle: 'Update plugin to version v{version}',
     updateNow: 'Update now',
+    viewFailed: 'The plugin could not open this file: {detail}',
+    devReload: 'Reload on change',
+    devReloadTitle: 'For developers: reload each plugin when its files change, without asking for permission again',
+    approval: {
+      title: 'Allow the plugin «{name}»?',
+      description: 'This vault wants to run it. By {author}. Plugins have the same access as Synapse: they can read and change your files and use the network. Allow it only if you trust it.',
+      changedTitle: 'The plugin «{name}» has changed. Allow it?',
+      changedDescription: 'Its files are not the ones you allowed before. By {author}. If you did not update it, do not allow it.',
+      allow: 'Allow',
+      deny: 'Do not run',
+    },
     errors: {
       loadCatalog: 'Could not load community plugins catalog: {detail}',
       checkUpdates: 'Error checking for plugin updates: {detail}',

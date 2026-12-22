@@ -8,7 +8,19 @@ export interface AppCommand {
   action: () => void;
 }
 
+/** Comando que aporta un plugin: su nombre ya viene escrito. */
+export interface PluginCommand {
+  id: string;
+  name: string;
+  shortcut?: undefined;
+  isAvailable: () => boolean;
+  action: () => void;
+}
+
 class CommandRegistry {
+  /** Comandos de los plugins activos (la página los mantiene al día). */
+  pluginCommands = $state.raw<PluginCommand[]>([]);
+
   // Estado reactivo de Svelte 5 para almacenar comandos registrados
   commands = $state<AppCommand[]>([]);
 

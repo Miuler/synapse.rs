@@ -125,7 +125,7 @@ Synapse is designed from the ground up so AI agents can work with your knowledge
 - **Text zoom:** `Ctrl+Wheel`, `Ctrl++`, `Ctrl+-` and `Ctrl+0`.
 - **Configurable shortcuts:** customise key bindings in `shortcuts.jsonc` (comments are preserved).
 - **Single-file mode:** open and edit individual `.md`, `.d2` or `.excalidraw` files without creating a workspace.
-- **Obsidian plugins:** compatibility with verified community extensions through a facade of its API.
+- **Obsidian plugins:** compatibility with verified community extensions through a facade of its API. To write your own, see the [example with a TypeScript UI and Rust logic](examples/plugins/hello-world).
 
 ### 8. 🎨 Default themes
 Synapse ships with built-in themes in light and dark variants. With `` Ctrl+` `` you pick one from a list without opening Settings:
@@ -266,7 +266,7 @@ If you work with sensitive information, set up your own draw.io and PlantUML ser
 What the table above doesn't say and is worth knowing (checked in the code of `src/` and `src-tauri/src/`; bundled third-party libraries have not been audited one by one):
 
 - **MCP server:** it listens only on `127.0.0.1`, but the `/mcp` endpoint requires no authentication and responds with `Access-Control-Allow-Origin: *`. While it is on, any local process (or a web page open in your browser) can send it requests. Turn it off if you don't use it.
-- **Community plugins:** `manifest.json`, `main.js` and `styles.css` are downloaded from the default branch of the plugin's repository **without verifying any hash**, and `main.js` runs inside the app. Only install plugins you have reviewed.
+- **Community plugins:** `manifest.json`, `main.js`, `styles.css` and any declared `.wasm` are downloaded from the latest GitHub release of the plugin and checked against the SHA-256 GitHub publishes for each file (it has none for files uploaded before June 2025). That proves the file is the published one, not that it is safe: `main.js` runs inside the app **with its same access**. A vault cannot run a plugin until you allow it on your computer, and Synapse asks again if its files change. Only allow plugins you trust.
 - **ACP agents:** binaries are checked against the registry's `sha256` when it provides one.
 - **YouTube:** if a note links to a video, its thumbnail is requested from `img.youtube.com`.
 - **Remote resources:** the WebView CSP is disabled (`csp: null`), so Synapse does not block a note from loading content from the network.
