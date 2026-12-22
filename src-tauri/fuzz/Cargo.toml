@@ -9,9 +9,11 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-
-[dependencies.app_lib]
-path = ".."
+# Las que usan los módulos de `domain` incluidos en el objetivo
+serde = { version = "1.0.230", features = ["derive"] }
+serde_yaml = "0.9.34"
+sha2 = "0.11"
+tracing = "0.1"
 
 [[bin]]
 name = "fuzz_markdown_parsers"
@@ -19,3 +21,6 @@ path = "fuzz_targets/fuzz_markdown_parsers.rs"
 test = false
 doc = false
 bench = false
+
+# Fuera del workspace de la app
+[workspace]

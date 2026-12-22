@@ -1,6 +1,16 @@
 #![no_main]
 
-use app_lib::domain::note::note_content::NoteContent;
+// Solo los analizadores, no la app entera: así no hace falta compilar Tauri ni WebKit
+#[allow(dead_code)]
+#[path = "../../src/domain"]
+mod domain {
+    pub mod note {
+        pub mod frontmatter;
+        pub mod note_content;
+    }
+}
+
+use domain::note::note_content::NoteContent;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
