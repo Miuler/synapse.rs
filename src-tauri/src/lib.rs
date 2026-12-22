@@ -78,6 +78,15 @@ pub fn run() {
         apply_workaround_with_options(options);
     }
 
+    #[allow(unused_mut)] // solo cambia en desarrollo
+    let mut context = tauri::generate_context!();
+    // Cada corrida e2e sirve la interfaz en su puerto; en producción va dentro del binario
+    #[cfg(dev)]
+    if let Ok(url) = std::env::var("SYNAPSE_DEV_URL") {
+        context.config_mut().build.dev_url =
+            Some(url.parse().expect("SYNAPSE_DEV_URL is not a valid URL"));
+    }
+
     let mut builder = tauri::Builder::default();
 
     #[cfg(feature = "desktop")]
@@ -479,7 +488,7 @@ pub fn run() {
                     }
                 }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
