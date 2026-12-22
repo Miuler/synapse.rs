@@ -1636,7 +1636,7 @@
         delete openedNotes[activeTabPath];
         delete tabSelections[activeTabPath];
         if (previousActivePath) {
-          tabHistory.replaceTab(previousActivePath, path);
+          tabHistory.remapPaths((p) => (p === previousActivePath ? path : p));
         }
       } else {
         openTabPaths.push(path);
@@ -4126,7 +4126,7 @@
       delete openedNotes[targetEmptyPath];
       delete tabSelections[targetEmptyPath];
       // Una pestaña vacía se olvida; un índice queda en el historial para poder volver
-      if (targetEmptyPath.startsWith('empty:')) tabHistory.replaceTab(targetEmptyPath, newRelPath);
+      if (targetEmptyPath.startsWith('empty:')) tabHistory.remapPaths((p) => (p === targetEmptyPath ? newRelPath : p));
       else {
         openedInPlace.add(`${targetEmptyPath}\n${newRelPath}`);
         recordTabVisit(newRelPath);
