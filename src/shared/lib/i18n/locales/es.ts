@@ -1476,6 +1476,7 @@ export const es: TranslationSchema = {
       paste: 'Error al pegar: {detail}',
       reload: 'Error al recargar: {detail}',
       rename: 'Error al renombrar: {detail}',
+      links: 'No se pudieron actualizar los enlaces: {detail}',
       delete: 'Error al borrar: {detail}',
       noFilesToCommit: 'Sin conexión o sin archivos seleccionados para el commit',
     },

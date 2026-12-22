@@ -22,6 +22,28 @@ export function newTabCopyId(path: string, open: string[]): string {
   return `copy:${n}:${base}`;
 }
 
+/**
+ * Pares (vieja, nueva) que cambian al renombrar o mover `from`: un tablero de carpeta arrastra
+ * su carpeta de tareas (`x.board.md` → `x.board/`).
+ */
+export function relocationPairs(from: string, to: string): [string, string][] {
+  const pairs: [string, string][] = [[from, to]];
+  const board = (p: string) => p.toLowerCase().endsWith('.board.md');
+  if (board(from) && board(to)) pairs.push([from.slice(0, -'.md'.length), to.slice(0, -'.md'.length)]);
+  return pairs;
+}
+
+/** La pestaña (archivo, copia o diff) con su ruta al día; también lo que cuelga de una carpeta. */
+export function relocatedPath(tab: string, pairs: [string, string][]): string {
+  const prefix = /^(copy:\d+:|diff:|diff-staged:)/.exec(tab)?.[0];
+  if (prefix) return prefix + relocatedPath(tab.slice(prefix.length), pairs);
+  for (const [from, to] of pairs) {
+    if (tab === from) return to;
+    if (tab.startsWith(`${from}/`)) return to + tab.slice(from.length);
+  }
+  return tab;
+}
+
 export function isSyntheticTab(p: string | null | undefined): boolean {
   if (!p) return false;
   return (

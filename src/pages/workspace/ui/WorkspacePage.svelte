@@ -106,6 +106,8 @@
   import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, ListTree, ListOrdered } from "lucide-svelte";
   import {
     isSyntheticTab,
+    relocatedPath,
+    relocationPairs,
     isTabCopy,
     baseTabPath,
     newTabCopyId,
@@ -3124,13 +3126,24 @@
     }
   }
 
+  interface RelocationEvent {
+    phase: 'start' | 'done';
+    source: string;
+    vault: string | null | undefined;
+    paths: string[];
+    moves: { from: string; to: string }[];
+  }
+
   // Rutas que ya no existen tras un renombrado: evita que un guardado tardío las recree en disco
   const renamedAwayPaths = new Set<string>();
   // Rutas que se están renombrando o moviendo: el vigilante las da por eliminadas antes de que la
   // pestaña pase a la ruta nueva, y no hay que cerrarla
   const relocatingPaths = new Set<string>();
   const isRelocating = (path: string) =>
-    [...relocatingPaths].some((p) => path === p || path.startsWith(`${p}/`));
+    [...relocatingPaths].some((from) => {
+      const pairs = relocationPairs(from, from);
+      return pairs.some(([p]) => path === p || path.startsWith(`${p}/`));
+    });
 
   /** Pide confirmación para tocar archivos protegidos (bloqueados): con cambios pendientes solo permite guardar y continuar, o cancelar. */
   async function confirmProtectedRelocation(paths: string[], action: 'rename' | 'move'): Promise<boolean> {
@@ -3153,20 +3166,33 @@
     });
   }
 
-  /** Traslada todas las referencias abiertas (pestañas, notas, historial, bloqueos) de una ruta a su nueva ubicación. */
+  /**
+   * Regla única al renombrar o mover desde la interfaz: las pestañas siguen abiertas y todas las
+   * referencias (contenido abierto, historial, recientes, bloqueos) pasan a la ruta nueva.
+   */
   async function relocateOpenPaths(relativePath: string, renamedPath: string): Promise<void> {
-    // Traduce una ruta antigua a la nueva; cubre también lo que cuelga de una carpeta renombrada
-    const remap = (path: string): string => {
-      if (path === relativePath) return renamedPath;
-      if (path.startsWith(`${relativePath}/`)) return renamedPath + path.slice(relativePath.length);
-      return path;
-    };
+    const pairs = relocationPairs(relativePath, renamedPath);
+    const remap = (path: string): string => relocatedPath(path, pairs);
     const oldName = relativePath.split('/').pop() || relativePath;
     const newBase = renamedPath.split('/').pop() || renamedPath;
     const stem = (n: string) => n.replace(/\.[^./]+$/, '');
 
     // Un guardado diferido hacia la ruta antigua ya no tiene sentido
     for (const path of Object.keys(pendingSaves)) if (remap(path) !== path) cancelPendingSave(path);
+    // El modo Lectura/Edición de tableros y copias va con la pestaña
+    for (const tab of new Set([...openTabPaths, ...splitTabPaths])) {
+      const next = remap(tab);
+      if (next === tab) continue;
+      const copyMode = copyModes.get(tab);
+      if (copyMode) {
+        copyModes.set(next, copyMode);
+        copyModes.delete(tab);
+      }
+      if (isBoardFile(tab)) {
+        const vault = appSettings.lastOpenedFolder;
+        saveVaultFlag(boardReadingKey(next), vault, loadVaultFlag(boardReadingKey(tab), vault, false));
+      }
+    }
 
     // Conservar abierta la pestaña y su contenido bajo la nueva ruta (todas las referencias)
     for (const oldPath of Object.keys(openedNotes)) {
@@ -3185,6 +3211,8 @@
       renamedAwayPaths.add(oldPath);
     }
     renamedAwayPaths.add(relativePath);
+    // Si el nombre nuevo se había usado antes, vuelve a ser un archivo que se puede guardar
+    for (const path of [renamedPath, ...Object.keys(openedNotes)]) renamedAwayPaths.delete(path);
 
     openTabPaths = openTabPaths.map(remap);
     splitTabPaths = splitTabPaths.map(remap);
@@ -3199,7 +3227,7 @@
         delete rec[oldPath];
       }
     }
-    tabHistory.replaceTab(relativePath, renamedPath);
+    tabHistory.remapPaths(remap);
     recentFiles = recentFiles.map(remap);
 
     if (Array.from(lockedFiles).some((l) => remap(l) !== l)) {
@@ -3213,6 +3241,52 @@
     await fetchNotesFromBackend();
     persistTabsState();
     scheduleGitStatusRefresh();
+  }
+
+  /** Actualiza los enlaces de las notas que apuntaban a lo renombrado y recarga las abiertas. */
+  async function updateLinks(moves: { from: string; to: string }[]): Promise<void> {
+    if (isStandaloneMode || moves.length === 0) return;
+    try {
+      const updated = await vaultApi.updateLinks(
+        moves.flatMap(({ from, to }) => relocationPairs(from, to)),
+        Array.from(lockedFiles),
+      );
+      for (const path of updated) await reloadRewrittenNote(path);
+      if (updated.length > 0) scheduleGitStatusRefresh();
+    } catch (e) {
+      console.error('No se pudieron actualizar los enlaces:', e);
+      showWorkspaceToast(t('explorer.errors.links', { detail: e instanceof Error ? e.message : String(e) }));
+    }
+  }
+
+  async function reloadRewrittenNote(path: string): Promise<void> {
+    const note = openedNotes[path];
+    if (!note || note.content !== note.savedContent) return;
+    const data = await vaultRepository.readNote(path);
+    if (!data) return;
+    note.content = data.content ?? '';
+    note.savedContent = note.content;
+    if (isDrawingTab(path, note.content)) note.lastReloaded = Date.now();
+  }
+
+  /** Avisa a las demás ventanas de la misma bóveda para que sus pestañas sigan al archivo. */
+  function announceRelocation(payload: Omit<RelocationEvent, 'source' | 'vault'>): void {
+    if (!isTauriEnvironment()) return;
+    void emit('synapse:paths-relocation', {
+      ...payload,
+      source: currentWindowLabel,
+      vault: appSettings.lastOpenedFolder,
+    } satisfies RelocationEvent);
+  }
+
+  async function handleRelocationEvent(event: RelocationEvent): Promise<void> {
+    if (event.source === currentWindowLabel || event.vault !== appSettings.lastOpenedFolder) return;
+    if (event.phase === 'start') {
+      for (const path of event.paths) relocatingPaths.add(path);
+      return;
+    }
+    for (const { from, to } of event.moves) await relocateOpenPaths(from, to);
+    for (const path of event.paths) relocatingPaths.delete(path);
   }
 
   // Renombrar desde el menú de la pestaña: se activa la pestaña y su breadcrumb abre la edición
@@ -3230,14 +3304,22 @@
   async function handleRenameItem(relativePath: string, newName: string): Promise<string> {
     if (!(await confirmProtectedRelocation([relativePath], 'rename'))) return relativePath;
 
-    // El buffer en memoria (p. ej. un Excalidraw abierto) debe estar en disco antes de mover el archivo
-    await flushAllModifiedTabs([relativePath]);
+    // Todo a disco antes: mueve el archivo y reescribe los enlaces de otras notas
+    await flushAllModifiedTabs();
+    const paths = [relativePath];
+    let moves: { from: string; to: string }[] = [];
     relocatingPaths.add(relativePath);
+    announceRelocation({ phase: 'start', paths, moves });
     try {
       const renamedPath = await vaultRepository.renameItem(relativePath, newName);
-      if (renamedPath !== relativePath) await relocateOpenPaths(relativePath, renamedPath);
+      if (renamedPath !== relativePath) {
+        moves = [{ from: relativePath, to: renamedPath }];
+        await relocateOpenPaths(relativePath, renamedPath);
+        await updateLinks(moves);
+      }
       return renamedPath;
     } finally {
+      announceRelocation({ phase: 'done', paths, moves });
       relocatingPaths.delete(relativePath);
     }
   }
@@ -3247,16 +3329,20 @@
     if (paths.length === 0) return [];
     if (!(await confirmProtectedRelocation(paths, 'move'))) return [];
 
-    await flushAllModifiedTabs(paths);
+    await flushAllModifiedTabs();
+    let moved: { from: string; to: string }[] = [];
     for (const path of paths) relocatingPaths.add(path);
+    announceRelocation({ phase: 'start', paths, moves: moved });
     try {
-      const moved = await vaultApi.moveItems(paths, destDir);
+      moved = await vaultApi.moveItems(paths, destDir);
       // Mover una carpeta y un hijo suyo a la vez: la ruta del hijo ya se trasladó con la carpeta
       for (const { from, to } of moved) {
         await relocateOpenPaths(from, to);
       }
+      await updateLinks(moved);
       return moved;
     } finally {
+      announceRelocation({ phase: 'done', paths, moves: moved });
       for (const path of paths) relocatingPaths.delete(path);
     }
   }
@@ -3430,6 +3516,7 @@
 
     let unlistenFsChange: (() => void) | undefined;
     let unlistenTabMoved: (() => void) | undefined;
+    let unlistenRelocation: (() => void) | undefined;
     let unlistenCloseRequested: (() => void) | undefined;
     if (isTauriEnvironment()) {
       try {
@@ -3482,6 +3569,12 @@
       ).then((unsub) => {
         unlistenTabMoved = unsub;
       });
+
+      listen<RelocationEvent>('synapse:paths-relocation', (event) => handleRelocationEvent(event.payload)).then(
+        (unsub) => {
+          unlistenRelocation = unsub;
+        },
+      );
 
       let fsChangeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
       listen<VaultFsChangeEvent>("vault:files-changed", async (event) => {
@@ -3639,6 +3732,7 @@
       if (unlistenFsChange) {
         unlistenFsChange();
       }
+      unlistenRelocation?.();
       if (unlistenTabMoved) {
         unlistenTabMoved();
       }
@@ -5328,7 +5422,12 @@
                 {gitStatuses}
                 onNavigateFolder={handleBreadcrumbNavigateFolder}
                 {renameRequest}
-                onRenameFile={(newName) => handleRenameItem(tabFile, newName)}
+                onRenameFile={(newName) =>
+                  handleRenameItem(tabFile, newName).catch((err) => {
+                    showWorkspaceToast(
+                      t('explorer.errors.rename', { detail: err instanceof Error ? err.message : String(err) }),
+                    );
+                  })}
                 onOpenFileWithDefaultApp={(p) => systemApi.openFileWithDefaultApp(p)}
                 onShowItemInFolder={(p) => systemApi.showItemInFolder(p)}
                 onOpenInNewWindow={handleOpenInNewWindow}

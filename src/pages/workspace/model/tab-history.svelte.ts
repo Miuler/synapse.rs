@@ -127,8 +127,8 @@ export class TabHistoryState {
     }
   }
 
-  replaceTab(oldPath: string, newPath: string) {
-    this.history = this.history.map((e) => (e.path === oldPath ? { ...e, path: newPath } : e));
+  remapPaths(remap: (path: string) => string) {
+    this.history = this.history.map((e) => ({ ...e, path: remap(e.path) }));
   }
 
   syncActiveTab(activeTabPath: string | null) {

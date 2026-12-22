@@ -12,6 +12,7 @@
   import { gitDialogState, gitApi, repoOf, repoLabel, parseGitStatusInfo, GitStatusBadge, type NormalizedGitStatus, type GitCommitFileItem } from '@entities/git';
   import { FolderIcon } from '@shared/ui/icons';
   import { openPrompt } from '@shared/ui/prompt-dialog';
+  import { stemLength } from '@shared/lib/file-name-stem';
   import { FileIcon, isImageFile, isPdfFile, isDrawingFile, isDrawioPngFile, isDiagramFile, isOfficeFile, isSupportedFile } from '@entities/file-type';
   import { medianRowPitch } from '../lib/row-pitch';
   import { buildGitTree, buildDeletedTree, childrenAt, mergeDeleted, collectFolderPaths, foldersWithUnstaged, folderGitStatuses, sortSiblings, type GitTreeNode } from '../lib/git-tree';
@@ -1910,7 +1911,7 @@
     const isFolder = node.isFolder;
     const oldName = node.name;
     const promptLabel = isFolder ? t('explorer.prompts.renameFolder') : t('explorer.prompts.renameFile');
-    const newName = (await openPrompt(promptLabel, oldName))?.trim();
+    const newName = (await openPrompt(promptLabel, oldName, isFolder ? undefined : stemLength(oldName)))?.trim();
     if (!newName || newName === oldName) return;
 
     try {

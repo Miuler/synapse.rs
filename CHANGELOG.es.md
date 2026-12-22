@@ -26,6 +26,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Renombrar o mover desde la aplicación conserva la pestaña abierta y actualiza lo que apuntaba al archivo: otras ventanas, copias y diffs de la pestaña, la carpeta de tareas de un tablero y los enlaces de otras notas. Al escribir el nombre ya no se selecciona la extensión `.board.md`.
 - Tableros: al pasar a «Hecho» una tarea con fecha antigua en el Kanban, la tarjeta ya no se esconde al momento entre las antiguas; sigue a la vista y con el foco.
 - Plugins de la comunidad: la pestaña «Instalados» ya no se queda en «Escaneando…» cuando termina de cargar el catálogo.
 - Plugins: al abrir otra bóveda, los plugins de la anterior se cierran y no pueden escribir en la nueva.

@@ -11,3 +11,4 @@ pub mod read_binary_vault_item_query;
 pub mod rename_vault_item_command;
 pub mod search_folders_query;
 pub mod write_binary_vault_item_command;
+pub mod update_links_command;

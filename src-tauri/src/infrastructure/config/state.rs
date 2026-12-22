@@ -35,6 +35,7 @@ use crate::application::use_cases::vault_item::delete_vault_item_use_case::Delet
 use crate::application::use_cases::vault_item::move_vault_items_use_case::MoveVaultItemsUseCase;
 use crate::application::use_cases::vault_item::read_binary_vault_item_use_case::ReadBinaryVaultItemUseCase;
 use crate::application::use_cases::vault_item::rename_vault_item_use_case::RenameVaultItemUseCase;
+use crate::application::use_cases::vault_item::update_links_use_case::UpdateLinksUseCase;
 use crate::application::use_cases::vault_item::write_binary_vault_item_use_case::WriteBinaryVaultItemUseCase;
 use crate::application::use_cases::version::checkout_branch_use_case::CheckoutBranchUseCase;
 use crate::application::use_cases::version::clone_repository_use_case::CloneRepositoryUseCase;
@@ -166,6 +167,7 @@ pub struct AppState {
         RenameVaultItemUseCase<VaultItemRepositoryImpl, VersionControlImpl>,
     pub move_vault_items_use_case:
         MoveVaultItemsUseCase<VaultItemRepositoryImpl, VersionControlImpl>,
+    pub update_links_use_case: UpdateLinksUseCase<NoteRepositoryImpl>,
     pub copy_vault_items_use_case: CopyVaultItemsUseCase<VaultItemRepositoryImpl>,
     pub import_external_items_use_case: ImportExternalItemsUseCase<VaultItemRepositoryImpl>,
     pub read_binary_vault_item_use_case: ReadBinaryVaultItemUseCase<VaultItemRepositoryImpl>,
@@ -369,6 +371,7 @@ impl AppState {
             save_note_use_case: SaveNoteUseCase::new(note_repository.clone()),
             read_standalone_note_use_case: ReadStandaloneNoteUseCase::new(note_repository.clone()),
             save_standalone_note_use_case: SaveStandaloneNoteUseCase::new(note_repository.clone()),
+            update_links_use_case: UpdateLinksUseCase::new(note_repository.clone()),
             get_workspace_registry_use_case: GetWorkspaceRegistryUseCase::new(
                 workspace_registry_repository.clone(),
             ),
@@ -554,6 +557,7 @@ impl AppState {
             save_note_use_case: SaveNoteUseCase::new(note_repository.clone()),
             read_standalone_note_use_case: ReadStandaloneNoteUseCase::new(note_repository.clone()),
             save_standalone_note_use_case: SaveStandaloneNoteUseCase::new(note_repository.clone()),
+            update_links_use_case: UpdateLinksUseCase::new(note_repository.clone()),
             get_workspace_registry_use_case: GetWorkspaceRegistryUseCase::new(
                 workspace_registry_repository.clone(),
             ),

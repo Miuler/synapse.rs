@@ -9,7 +9,7 @@
     requestAnimationFrame(() => {
       if (!inputEl) return;
       inputEl.focus();
-      inputEl.select();
+      inputEl.setSelectionRange(0, promptState.selectionEnd ?? inputEl.value.length);
     });
   }
 

@@ -100,6 +100,11 @@ export const vaultApi = {
     await invokeTauri('delete_vault_item', { relativePath });
   },
 
+  /** Reescribe los enlaces a lo renombrado o movido. Devuelve las notas modificadas. */
+  async updateLinks(moves: [string, string][], excluded: string[]): Promise<string[]> {
+    return await invokeTauri<string[]>('update_links_after_rename', { moves, excluded });
+  },
+
   async renameItem(relativePath: string, newName: string): Promise<string> {
     return await invokeTauri<string>('rename_vault_item', { relativePath, newName });
   },

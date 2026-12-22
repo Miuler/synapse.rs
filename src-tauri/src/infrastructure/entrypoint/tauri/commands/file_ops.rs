@@ -5,6 +5,7 @@ use crate::application::dto::vault_item::delete_vault_item_command::DeleteVaultI
 use crate::application::dto::vault_item::move_vault_items_command::MoveVaultItemsCommand;
 use crate::application::dto::vault_item::read_binary_vault_item_query::ReadBinaryVaultItemQuery;
 use crate::application::dto::vault_item::rename_vault_item_command::RenameVaultItemCommand;
+use crate::application::dto::vault_item::update_links_command::UpdateLinksCommand;
 use crate::application::dto::vault_item::write_binary_vault_item_command::WriteBinaryVaultItemCommand;
 use crate::infrastructure::config::state::AppState;
 use tauri::State;
@@ -103,6 +104,36 @@ pub fn move_vault_items(
                 engine.spawn_reconciliation();
             }
     Ok(moved)
+}
+
+/// Actualiza los enlaces de las notas tras renombrar o mover. Devuelve las notas modificadas.
+// async: recorre todas las notas de la bóveda
+#[tauri::command(async)]
+pub fn update_links_after_rename(
+    state: State<'_, AppState>,
+    moves: Vec<(String, String)>,
+    excluded: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let vault_path = {
+        let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
+        match *guard {
+            Some(ref p) => p.clone(),
+            None => return Err("no vault open".to_string()),
+        }
+    };
+
+    let updated = state.update_links_use_case.execute(UpdateLinksCommand {
+        vault_path,
+        moves,
+        excluded,
+    })?;
+
+    if !updated.is_empty()
+        && let Ok(guard) = state.navigation_engine.lock()
+            && let Some(ref engine) = *guard {
+                engine.spawn_reconciliation();
+            }
+    Ok(updated)
 }
 
 /// Pega (copia) los elementos indicados dentro de `dest_dir`.

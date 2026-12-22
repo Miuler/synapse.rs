@@ -10,3 +10,4 @@ pub mod read_binary_vault_item_use_case;
 pub mod rename_vault_item_use_case;
 pub mod search_folders_use_case;
 pub mod write_binary_vault_item_use_case;
+pub mod update_links_use_case;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stemLength } from '@shared/lib/file-name-stem';
   import { tick } from 'svelte';
   import { flushPendingWrites } from '@shared/lib/pending-writes';
   import {
@@ -255,12 +256,7 @@
       if (inputEl) {
         inputEl.focus();
         // Seleccionar solo el nombre del archivo sin su extensión para facilitar el renombrado
-        const lastDot = editValue.lastIndexOf('.');
-        if (lastDot > 0) {
-          inputEl.setSelectionRange(0, lastDot);
-        } else {
-          inputEl.select();
-        }
+        inputEl.setSelectionRange(0, stemLength(editValue));
       }
     });
   }

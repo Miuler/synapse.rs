@@ -1475,6 +1475,7 @@ export const en = {
       paste: 'Could not paste: {detail}',
       reload: 'Could not reload: {detail}',
       rename: 'Could not rename: {detail}',
+      links: 'Could not update the links: {detail}',
       delete: 'Could not delete: {detail}',
       noFilesToCommit: 'No connection or no files selected to commit',
     },
