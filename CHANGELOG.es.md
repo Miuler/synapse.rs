@@ -26,6 +26,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Tableros: al pasar a «Hecho» una tarea con fecha antigua en el Kanban, la tarjeta ya no se esconde al momento entre las antiguas; sigue a la vista y con el foco.
 - Plugins de la comunidad: la pestaña «Instalados» ya no se queda en «Escaneando…» cuando termina de cargar el catálogo.
 - Plugins: al abrir otra bóveda, los plugins de la anterior se cierran y no pueden escribir en la nueva.
 

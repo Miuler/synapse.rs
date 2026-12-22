@@ -89,7 +89,7 @@ it('tabla, Kanban y Gantt, con una tarea abierta', async () => {
   await s.browser.$(`${pane} .kanban-view .card`).waitForExist({ timeout: 10_000 });
   expect(await spanish(`${pane} .board-editor`)).toEqual([]);
 
-  await s.browser.$(`${pane} .card .comment-btn`).click();
+  await s.browser.$(`${pane} .card .comment-btn:has(span)`).click();
   await s.browser.$('.task-dialog').waitForExist({ timeout: 10_000 });
   expect(await spanish('.task-dialog')).toEqual([]);
   await s.browser.keys(['Escape']);
@@ -103,6 +103,8 @@ it('tabla, Kanban y Gantt, con una tarea abierta', async () => {
 it('la configuración del origen', async () => {
   await s.browser.$(`${pane} .issues-settings`).click();
   await s.browser.$('.source-panel').waitForExist({ timeout: 15_000 });
+  expect(await spanish('.source-panel')).toEqual([]);
+  await s.browser.$('.source-panel [role="tab"]:nth-child(2)').click();
   expect(await spanish('.source-panel')).toEqual([]);
   await s.browser.$('.source-panel input[name="mode"][value="criteria"]').click();
   expect(await spanish('.source-panel')).toEqual([]);
@@ -135,7 +137,7 @@ it('un tablero y una tarea nuevos nacen con nombres en inglés', async () => {
 it('un tablero de carpeta, el detalle de su tarea y el aviso de convertir', async () => {
   await s.browser.$('.file-tree-item[data-path="items.board.md"]').click();
   await s.browser.$(`${pane} .card[data-task="t1"]`).waitForExist({ timeout: 15_000 });
-  await s.browser.$(`${pane} .card[data-task="t1"] .comment-btn`).click();
+  await s.browser.$(`${pane} .card[data-task="t1"] .comment-btn:has(span)`).click();
   await s.browser.$('.task-dialog').waitForExist({ timeout: 10_000 });
   expect(await s.browser.$('.task-dialog').getText()).toContain('Description');
   expect(await spanish('.task-dialog')).toEqual([]);

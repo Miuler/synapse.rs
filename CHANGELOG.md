@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Boards: moving a task with an old date to «Done» in the Kanban no longer hides the card at once in the old tasks section; it stays visible and focused.
 - Community plugins: the «Installed» tab no longer gets stuck on «Scanning…» once the catalogue loads.
 - Plugins: opening another vault closes the plugins of the previous one, and they cannot write to the new one.
 

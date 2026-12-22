@@ -288,6 +288,7 @@ it('en Configuración se cambia la ruta de 1Password, o se pega un token que va 
   // También se quita desde la configuración del tablero
   await s.browser.$('.issues-settings').click();
   await s.browser.$('.issues-dialog .azure-token-remove').waitForExist({ timeout: 15_000 });
+  await s.browser.$('.issues-dialog [role="tab"]:nth-child(2)').click();
   await shot('azure-configurar-token');
   await s.browser.$('.issues-dialog .azure-token-remove').click();
   await until(() => !existsSync(keyring), 'no se quitó del llavero');
@@ -301,6 +302,7 @@ it('la configuración se guarda en el tablero y un servidor ajeno no recibe el t
   await s.browser.$('.issues-settings').click();
   const url = await s.browser.$('.issues-dialog input[name="scope"]');
   await url.waitForExist({ timeout: 15_000 });
+  await s.browser.$('.issues-dialog [role="tab"]:nth-child(2)').click();
   await shot('azure-configurar');
   await url.setValue('https://ejemplo.invalid/org/Demo');
   await s.browser.$('.issues-dialog button[type="submit"]').click();

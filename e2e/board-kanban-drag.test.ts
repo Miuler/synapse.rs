@@ -100,7 +100,7 @@ it('con la tarjeta enfocada, Shift+flechas la cambian de columna y conserva el f
   await s.browser.keys(['Shift', 'ArrowRight']);
   await until(async () => (await columns())[1].includes('Segunda'), 'no pasó a la derecha');
   await s.browser.keys(['Shift', 'ArrowRight']);
-  await until(async () => (await columns())[2].includes('Segunda'), 'no conservó el foco');
+  await until(async () => (await columns())[2].includes('Segunda'), 'no conservó el foco o se escondió entre las antiguas');
   await s.browser.keys(['Shift', 'ArrowLeft']);
   await until(() => file().includes('| t2 | Segunda | doing |'), 'no se guardó');
 }, 60_000);
@@ -114,7 +114,7 @@ const closeDialog = async () => {
 };
 
 it('el botón de comentarios de la tarjeta abre el diálogo de la tarea', async () => {
-  await s.browser.$('.tab-pane:not(.hidden) .card .comment-btn').click();
+  await s.browser.$('.tab-pane:not(.hidden) .card .comment-btn:has(span)').click();
   await dialog().waitForExist({ timeout: 5_000 });
   await closeDialog();
 }, 30_000);

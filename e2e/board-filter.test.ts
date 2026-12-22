@@ -148,7 +148,7 @@ async function pull() {
 
 it('al crear un tablero se pide el origen y su filtro, y trae solo lo que lo cumple', async () => {
   await newBoard();
-  expect(await s.browser.$('.issues-title').getText()).toBe('¿De dónde salen las tareas?');
+  expect(await s.browser.$('.issues-dialog .assistant-note').getText()).toContain('¿De dónde salen las tareas?');
   await fill('.issues-dialog input[name="scope"]', scope());
   await s.browser.$('.issues-dialog input[name="mode"][value="criteria"]').click();
   await pick('type', 'Bu', 'Bug');
@@ -191,6 +191,7 @@ it('al cambiar el filtro, lo que ya no lo cumple sigue en el tablero y queda mar
   await s.browser.$('.file-tree-item[data-path="Tablero.board.md"]').click();
   await s.browser.$(`${pane} .issues-settings`).click();
   await dialog().waitForExist({ timeout: 15_000 });
+  await s.browser.$('.issues-dialog [role="tab"]:nth-child(2)').click();
   expect(await s.browser.$('.issues-dialog input[name="mode"][value="criteria"]').isSelected()).toBe(true);
   await s.browser.$('.issues-dialog [data-criterion="type"] .chip button').click();
   await pick('type', 'Ta', 'Task');
@@ -217,6 +218,7 @@ it('cambiar de proyecto con tareas vinculadas pide confirmación antes de desvin
   const before = file('Tablero.board.md');
   await s.browser.$(`${pane} .issues-settings`).click();
   await dialog().waitForExist({ timeout: 15_000 });
+  await s.browser.$('.issues-dialog [role="tab"]:nth-child(2)').click();
   await fill('.issues-dialog input[name="scope"]', `${server.url.origin}/org/Otro`);
   await s.browser.$('.issues-dialog input[name="mode"][value="mine"]').click();
   await save();

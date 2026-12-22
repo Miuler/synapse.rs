@@ -30,7 +30,7 @@ const server = Bun.serve({
   },
 });
 
-/** Un tablero con dos tarjetas en la última columna, la que el panel deja a la vista. */
+/** Un tablero con dos tarjetas en la primera columna, la que el panel deja a la vista. */
 const TEAM = `---
 type: board
 default_view: kanban
@@ -42,8 +42,8 @@ columns:
 
 | id | Tarea | Estado | Inicio | Duración | Depende | Progreso |
 |---|---|---|---|---|---|---|
-| t1 | Primera | done | 2026-01-01 | 1d | - | 0% |
-| t2 | Segunda | done | 2026-01-01 | 1d | - | 0% |
+| t1 | Primera | todo | 2026-01-01 | 1d | - | 0% |
+| t2 | Segunda | todo | 2026-01-01 | 1d | - | 0% |
 `;
 
 let s: Session;
@@ -122,10 +122,6 @@ it('con la configuración abierta el tablero se sigue usando', async () => {
   await s.browser.$(`${pane} .kanban-view .card`).waitForExist({ timeout: 15_000 });
   await s.browser.$(`${pane} .issues-settings`).click();
   await panel().waitForExist({ timeout: 15_000 });
-  await s.browser.execute(() => {
-    const kanban = document.querySelector('.tab-pane:not(.hidden) .kanban-view')!;
-    kanban.scrollLeft = kanban.scrollWidth;
-  });
   const dialog = () => s.browser.$('.task-dialog');
   const card = (title: string) =>
     s.browser.execute((title) => {
@@ -138,7 +134,7 @@ it('con la configuración abierta el tablero se sigue usando', async () => {
 
   // Abrir y cerrar una tarea, varias veces: con el botón y con Escape, sin cerrar la configuración
   for (const how of ['botón', 'Escape', 'botón', 'Escape']) {
-    await s.browser.$(`${pane} .card[data-task="t1"] .comment-btn`).click();
+    await s.browser.$(`${pane} .card[data-task="t1"] .comment-btn:has(span)`).click();
     await dialog().waitForExist({ timeout: 5_000 });
     await s.browser.execute(() => Promise.all(document.querySelector('.task-dialog')?.getAnimations().map((a) => a.finished) ?? []));
     if (how === 'Escape') await s.browser.keys(['Escape']);

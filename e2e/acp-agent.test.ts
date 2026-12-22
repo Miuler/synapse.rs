@@ -252,8 +252,8 @@ it('registra un agente personalizado y conversa con él', async () => {
     timeoutMsg: 'la conversación cerrada no aparece en el historial',
   });
   expect(await count('.acp-pinned')).toBe(0);
-  // Delante, el número que tenía y, por ser de hoy, solo la hora
-  expect((await text('.acp-history option')).find((t) => t?.includes('hola'))).toMatch(/^#\d+ · \d{1,2}:\d{2}[^·]* · /);
+  // Delante, el número que tenía y la fecha con la hora
+  expect((await text('.acp-history option')).find((t) => t?.includes('hola'))).toMatch(/^#\d+ · \d{2}-\d{2} \d{2}:\d{2} · /);
   await s.browser.execute(() => {
     const sel = document.querySelector('.acp-history select') as HTMLSelectElement;
     sel.value = [...sel.options].find((o) => o.textContent?.includes('hola'))!.value;

@@ -22,7 +22,7 @@ it('sin calles hay una sola fila de columnas', async () => {
 
 it('por responsable hay una calle por valor, con sus tarjetas en cada columna', async () => {
   await s.browser.execute(() => {
-    const select = document.querySelector('.tab-pane:not(.hidden) .kanban-tools select') as HTMLSelectElement;
+    const select = document.querySelector('.tab-pane:not(.hidden) .board-toolbar .board-group select') as HTMLSelectElement;
     select.value = 'assignee';
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });

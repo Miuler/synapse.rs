@@ -222,6 +222,12 @@
     setTimeout(() => copied === key && (copied = null), 1200);
   }
 
+  /** Tareas vistas sin terminar: al pasarlas a «Hecho» siguen a la vista aunque su fecha sea antigua. */
+  const seenOpen = new Set<string>();
+  $effect.pre(() => {
+    for (const task of tasks) if (task.status !== 'done') seenOpen.add(task.id);
+  });
+
   const leaf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
   // Calles: una fila de columnas por valor del campo. La tarjeta solo cae en columnas de su calle
@@ -372,7 +378,7 @@
     <div class="lane-cols">
   {#each columns as col (col.id)}
     {@const colTasks = laneTasks.filter((t) => t.status === col.id)}
-    {@const oldTasks = col.id === 'done' ? colTasks.filter((t) => isOldDone(t, archiveDays)) : []}
+    {@const oldTasks = col.id === 'done' ? colTasks.filter((t) => isOldDone(t, archiveDays) && !seenOpen.has(t.id)) : []}
     {@const recentTasks = oldTasks.length ? colTasks.filter((t) => !oldTasks.includes(t)) : colTasks}
     {@const oldKey = `${laneKey}|${col.id}`}
     {@const oldOpen = openOld.has(oldKey) || (drag?.moving && drag.over?.column === col.id)}
