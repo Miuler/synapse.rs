@@ -445,7 +445,7 @@
           aria-valuemax={COLUMN_WIDTH.max}
           aria-valuenow={width}
           title={t('board.resizeColumnHint')}
-          tabindex="0"
+          tabindex={0}
           onpointerdown={(e) => startResize(e, col.id)}
           onpointermove={moveResize}
           onpointerup={endResize}

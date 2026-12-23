@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Log viewer: it opens at its own size and can be resized by dragging its edges again.
+- Dialogs: the confirm button shows «Confirm» instead of an internal name, and so do the copy buttons of notes and task details in their tooltip.
+- DBML: the diagram canvas follows the dark theme again.
+- Explorer: ignoring files refreshes the Git status even when there are open tabs.
+
 ## [1.0.0-beta.18] - 2026-12-21
 
 ### Added

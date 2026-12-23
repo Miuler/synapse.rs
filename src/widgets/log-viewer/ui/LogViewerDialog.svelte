@@ -99,9 +99,9 @@
     <Dialog.Overlay class="log-viewer-overlay" />
     <Dialog.Content
       class="log-viewer-dialog synapse-dialog"
-      style="width: {dialogSize.w}px; height: {dialogSize.h}px;"
+      style={dialogSize.style}
     >
-      <DialogResizeHandles size={dialogSize} />
+      <DialogResizeHandles onStart={dialogSize.startResize} />
 
       <div class="log-viewer-header">
         <Dialog.Title class="log-viewer-title">{t('settings.logs.viewerTitle')}</Dialog.Title>

@@ -436,6 +436,9 @@ export interface PushChange {
   conflict: boolean;
 }
 
+/** Campo de `issues.fields`, o un comentario de otra persona. */
+export type UnsupportedField = 'startDate' | 'dueDate' | 'type' | 'assignee' | 'description' | 'comment' | 'progress' | 'tags' | 'foreignComment';
+
 export interface PushPlan {
   changes: PushChange[];
   /** Tareas sin vínculo: se crean solo las que se marquen. */
@@ -445,7 +448,7 @@ export interface PushPlan {
   /** Cambiaron de columna a una que no tiene estado en el proveedor. */
   unmapped: string[];
   /** Cambios que el proveedor no admite: no se envían. */
-  unsupported: { taskId: string; field: string }[];
+  unsupported: { taskId: string; field: UnsupportedField }[];
 }
 
 /** Si un cambio lleva algo que enviar. */
@@ -524,7 +527,7 @@ export function buildPushPlan(
     }
 
     /** Si el proveedor admite cambiar `field`; si no, queda anotado. */
-    const can = (field: string) => {
+    const can = (field: UnsupportedField) => {
       if (!editable || editable.includes(field)) return true;
       plan.unsupported.push({ taskId: task.id, field });
       return false;

@@ -78,7 +78,9 @@
 
   onMount(() => {
     loadProviders()
-      .then(() => isNew && !read().source && offerSource())
+      .then(async () => {
+        if (isNew && !read().source) await offerSource();
+      })
       .catch((error) => (messages = [errorText(error)]));
   });
 

@@ -475,7 +475,7 @@
     }
     if (slash !== null) {
       // `/feedback` es de Synapse (compilación `develop`): pide al agente feedback sobre el MCP
-      const own = agentStore.feedbackAvailable && 'feedback'.startsWith(slash)
+      const own: Suggestion[] = agentStore.feedbackAvailable && 'feedback'.startsWith(slash)
         ? [{
             label: '/feedback',
             detail: t('acp.chat.feedbackDetail'),
@@ -949,8 +949,8 @@
               </ContextMenu.Portal>
             </ContextMenu.Root>
             <div class="acp-msg-actions">
-              <button type="button" class="acp-copy-reply" title={t('replyCopy.hint')} onclick={(e) => copyReply(item.id, item.text, e.currentTarget)}>
-                {#if copied === item.id}<Check size={11} /> {t('replyCopy.done')}{:else}<Copy size={11} /> {t('replyCopy.copy')}{/if}
+              <button type="button" class="acp-copy-reply" title={t('replyCopy.hint')} onclick={(e) => copyReply(String(item.id), item.text, e.currentTarget)}>
+                {#if copied === String(item.id)}<Check size={11} /> {t('replyCopy.done')}{:else}<Copy size={11} /> {t('replyCopy.copy')}{/if}
               </button>
             </div>
           </div>

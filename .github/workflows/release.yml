@@ -75,7 +75,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: python3 ci/release.py "$TAG" --generate-notes release-notes.md
 
-      # Solo tsc: los .svelte (bun run check:svelte) esperan a svelte-check con TypeScript 7 (syna-sh6i)
+      # svelte-check para src (.ts y .svelte) y tsc para la configuración; los avisos no fallan
       - name: Typecheck
         run: bun run check
 

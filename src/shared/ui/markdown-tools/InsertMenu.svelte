@@ -19,7 +19,8 @@
   }
   let { view, x, y, onClose, onBoard, noteLink = false }: Props = $props();
 
-  type Item = { id: string; icon: typeof Table2; run: () => void };
+  type ItemId = 'table' | 'note' | 'quote' | 'codeBlock' | 'taskList' | 'issue' | 'issues' | 'divider';
+  type Item = { id: ItemId; icon: typeof Table2; run: () => void };
 
   let mode = $state<'menu' | 'table'>('menu');
   let active = $state(0);

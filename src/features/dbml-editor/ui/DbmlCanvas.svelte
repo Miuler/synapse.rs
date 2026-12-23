@@ -25,7 +25,7 @@
   } from 'lucide-svelte';
   import { LaserCanvas, LaserToggle, laserShortcuts, LASER_CURSOR } from '@shared/ui/laser-pointer';
   import type { DbmlGroupBy, DbmlNodePosition, DbmlSchema } from '@shared/lib/diagrams';
-  import { t } from '@shared/lib/i18n';
+  import { t, type TranslationKey } from '@shared/lib/i18n';
   import { appSettings } from '@entities/settings';
   import {
     buildDbmlGraph,
@@ -187,20 +187,14 @@
     expandedTableIds = next;
   }
 
-  function handleNodeDblClick({ node }: { node: Node; event: MouseEvent }) {
-    if (node.type !== 'dbmlTable') return;
-    const { table } = node.data as DbmlTableNodeData;
-    toggleTableExpand(table.id);
-  }
-
-  const groupOptions: { value: DbmlGroupBy; labelKey: string }[] = [
+  const groupOptions: { value: DbmlGroupBy; labelKey: TranslationKey }[] = [
     { value: 'auto', labelKey: 'diagramViewer.dbmlGroupAuto' },
     { value: 'schema', labelKey: 'diagramViewer.dbmlGroupSchema' },
     { value: 'table_group', labelKey: 'diagramViewer.dbmlGroupTableGroup' },
     { value: 'none', labelKey: 'diagramViewer.dbmlGroupNone' },
   ];
 
-  const detailOptions: { value: DbmlDetailLevel; labelKey: string }[] = [
+  const detailOptions: { value: DbmlDetailLevel; labelKey: TranslationKey }[] = [
     { value: 'tables', labelKey: 'diagramViewer.dbmlDetailTables' },
     { value: 'keys', labelKey: 'diagramViewer.dbmlDetailKeys' },
     { value: 'all', labelKey: 'diagramViewer.dbmlDetailAll' },
@@ -236,7 +230,7 @@
       bind:nodes
       bind:edges
       {nodeTypes}
-      {colorMode}
+      forceColorMode={colorMode}
       fitView
       minZoom={0.15}
       maxZoom={3}
@@ -246,7 +240,6 @@
       panOnDrag={isLaserMode ? [1, 2] : [0, 1, 2]}
       zoomOnScroll={!isLaserMode}
       onnodedragstop={handleNodeDragStop}
-      onnodedblclick={handleNodeDblClick}
       onnodepointerenter={handleNodeMouseEnter}
       onnodepointerleave={handleNodeMouseLeave}
     >

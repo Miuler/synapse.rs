@@ -120,7 +120,8 @@ export interface TabItem {
   abs_path?: string;
   isDirty?: boolean;
   isLocked?: boolean;
-  kind?: VaultItemKind;
+  /** Además de los tipos de archivo, una imagen del agente o el índice de una carpeta. */
+  kind?: VaultItemKind | 'agent' | 'folder';
   sync_state?: VaultSyncState;
 }
 

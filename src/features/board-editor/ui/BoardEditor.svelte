@@ -167,7 +167,7 @@
     if (checkedSourceKey === key) return;
     checkedSourceKey = key;
     connectionsApi
-      .check({ provider, id: connection, name: '', server: '', org: '', project: '', user: '' })
+      .check({ provider, id: connection })
       .then(({ name }) => {
         if (name?.trim()) resolvedMe = name.trim();
       })

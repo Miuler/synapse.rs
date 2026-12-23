@@ -3,7 +3,7 @@
   import type { NormalizedGitStatus } from '../lib/git-status';
 
   interface Props {
-    status?: NormalizedGitStatus | null;
+    status?: Partial<NormalizedGitStatus> | null;
     class?: string;
   }
 

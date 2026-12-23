@@ -9,7 +9,7 @@
   import { systemApi, vaultIgnoreApi } from '@shared/api';
   import type { GitFileStatusKind } from '@shared/repositories';
   import { ContextMenu } from 'bits-ui';
-  import { gitDialogState, gitApi, repoOf, repoLabel, parseGitStatusInfo, GitStatusBadge, type NormalizedGitStatus, type GitCommitFileItem } from '@entities/git';
+  import { gitDialogState, gitApi, repoOf, repoLabel, parseGitStatusInfo, GitStatusBadge, type GitRepoInfo, type NormalizedGitStatus, type GitCommitFileItem } from '@entities/git';
   import { FolderIcon } from '@shared/ui/icons';
   import { openPrompt } from '@shared/ui/prompt-dialog';
   import { stemLength } from '@shared/lib/file-name-stem';
@@ -1149,7 +1149,7 @@
   let isContextMenuOpen = $state(false);
   $effect(() => {
     const onIgnoreChanged = () => {
-      void onReloadItems?.();
+      void onReloadItems?.([]);
     };
     window.addEventListener('synapse:vault-ignore-changed', onIgnoreChanged);
     return () => window.removeEventListener('synapse:vault-ignore-changed', onIgnoreChanged);
@@ -1172,7 +1172,7 @@
       }
       selectedPaths = [];
       contextMenuNode = null;
-      await onReloadItems?.();
+      await onReloadItems?.([]);
     } catch (err) {
       console.error('Error al ignorar elementos:', err);
     }
@@ -2314,7 +2314,7 @@
     return t('explorer.gitBranch.title', { repo, branch: gitBranch ?? '', behind, ahead });
   });
 
-  const nestedRepoTitle = (repo: { branch: string | null; changes: number }) =>
+  const nestedRepoTitle = (repo: Pick<GitRepoInfo, 'branch' | 'changes'>) =>
     t('explorer.gitBranch.nestedTitle', {
       branch: repo.branch ?? t('explorer.gitBranch.noBranch'),
       changes: repo.changes ? t('explorer.gitBranch.nestedChanges', { count: repo.changes }) : '',

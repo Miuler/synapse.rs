@@ -32,7 +32,8 @@
     pos = null;
   }
 
-  const FORMATS: { id: string; icon: typeof Bold; edit: (d: string, f: number, t: number) => FormatEdit }[] = [
+  type FormatId = 'bold' | 'italic' | 'strike' | 'h1' | 'h2' | 'h3' | 'quote' | 'code' | 'highlight' | 'link';
+  const FORMATS: { id: FormatId; icon: typeof Bold; edit: (d: string, f: number, t: number) => FormatEdit }[] = [
     { id: 'bold', icon: Bold, edit: (d, f, t) => toggleInline(d, f, t, '**') },
     { id: 'italic', icon: Italic, edit: (d, f, t) => toggleInline(d, f, t, '*') },
     { id: 'strike', icon: Strikethrough, edit: (d, f, t) => toggleInline(d, f, t, '~~') },

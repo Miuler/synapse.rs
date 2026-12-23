@@ -507,6 +507,23 @@
   {/if}
 {/snippet}
 
+{#snippet linkedText(text: string)}
+  {#each splitIssueRefs(text) as part, i (i)}
+    {#if part.target && onSelectTask}
+      <button
+        type="button"
+        class="issue-ref-link"
+        title={part.target.title}
+        onclick={() => onSelectTask(part.target!.id)}
+      >
+        {part.text}
+      </button>
+    {:else}
+      {part.text}
+    {/if}
+  {/each}
+{/snippet}
+
 {#snippet pencil(label: string, onclick: () => void, disabledHint?: string)}
   {#if !readOnly}
   <button type="button" class="pencil" aria-label={label} title={disabledHint ?? label} disabled={!!editing || !!disabledHint} {onclick}>
@@ -538,8 +555,8 @@
     <button
       type="button"
       class="pencil copy-block"
-      aria-label={t('common.copy')}
-      title={t('copy.hint')}
+      aria-label={t('replyCopy.copy')}
+      title={t('replyCopy.hint')}
       onclick={() => copyBlock(key, text)}
     >
       {#if copiedKey === key}<Check size={12} />{:else}<Copy size={12} />{/if}
@@ -600,23 +617,6 @@
         {/if}
       </div>
     {/if}
-  {/snippet}
-
-  {#snippet linkedText(text: string)}
-    {#each splitIssueRefs(text) as part, i (i)}
-      {#if part.target && onSelectTask}
-        <button
-          type="button"
-          class="issue-ref-link"
-          title={part.target.title}
-          onclick={() => onSelectTask(part.target!.id)}
-        >
-          {part.text}
-        </button>
-      {:else}
-        {part.text}
-      {/if}
-    {/each}
   {/snippet}
 
   <div class="task-columns" class:is-resizing-side={resizingSide} bind:this={columnsEl}>
@@ -1020,7 +1020,7 @@
           </dd>
         {/if}
         {#each remoteDetails as [field, value] (field)}
-          {@const linkedTarget = field === 'parent' ? findLinkedTask(value) : undefined}
+          {@const linkedTarget = field === 'parent' && value ? findLinkedTask(value) : undefined}
           <dt>{t(`board.${field}`)}</dt>
           <dd class="detail-remote">
             {#if linkedTarget && onSelectTask}

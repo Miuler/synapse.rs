@@ -4,6 +4,7 @@ export const en = {
     datePlaceholder: 'dd/mm/yyyy',
     openCalendar: 'Open calendar',
     save: 'Save',
+    confirm: 'Confirm',
     cancel: 'Cancel',
     delete: 'Delete',
     search: 'Search',

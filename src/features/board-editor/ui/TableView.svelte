@@ -55,6 +55,11 @@
     exportName,
   }: Props = $props();
 
+  /** Datos de texto que algunos proveedores dan; todos de solo lectura. */
+  const EXTRA = [
+    'severity', 'parent', 'reason', 'createdBy', 'changedBy', 'originalEstimate', 'remainingWork',
+    'completedWork', 'boardColumn', 'boardLane', 'activatedAt', 'resolvedAt', 'closedAt',
+  ] as const;
   type TableColumn = { key: TaskSortKey | 'tags'; label: string; class?: string; sortable?: boolean };
   let headers = $derived<TableColumn[]>([
     { key: 'id', label: 'ID', class: 'col-id', sortable: true },
@@ -84,11 +89,6 @@
 
   /** `2026-12-18T10:30:00Z` → `2026-12-18 10:30`. */
   const stamp = (iso?: string) => (iso ? iso.replace('T', ' ').replace(/Z$/, '').slice(0, 16) : '');
-  /** Datos de texto que algunos proveedores dan; todos de solo lectura. */
-  const EXTRA = [
-    'severity', 'parent', 'reason', 'createdBy', 'changedBy', 'originalEstimate', 'remainingWork',
-    'completedWork', 'boardColumn', 'boardLane', 'activatedAt', 'resolvedAt', 'closedAt',
-  ] as const;
   const isDate = (key: string) => key.endsWith('At');
   const leaf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 

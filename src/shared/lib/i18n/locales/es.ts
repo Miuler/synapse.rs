@@ -5,6 +5,7 @@ export const es: TranslationSchema = {
     datePlaceholder: 'dd/mm/aaaa',
     openCalendar: 'Abrir calendario',
     save: 'Guardar',
+    confirm: 'Confirmar',
     cancel: 'Cancelar',
     delete: 'Eliminar',
     search: 'Buscar',

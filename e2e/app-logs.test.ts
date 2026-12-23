@@ -73,6 +73,21 @@ it('abre el visor de logs directamente desde la paleta de comandos', async () =>
   );
   await s.browser.keys(Key.Enter);
   await s.browser.$('.log-viewer-dialog').waitForDisplayed({ timeout: 5_000 });
+
+  // Se abre con su tamaño y se estrecha arrastrando el borde derecho (centrado: cambia por los dos lados)
+  const width = () => s.browser.execute(() => (document.querySelector('.log-viewer-dialog') as HTMLElement).offsetWidth) as Promise<number>;
+  const before = await width();
+  expect(before).toBeGreaterThanOrEqual(600);
+  await s.browser.execute(() => {
+    const edge = document.querySelector('.log-viewer-dialog .dialog-resize.e') as HTMLElement;
+    const fire = (target: EventTarget, type: string, clientX: number) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 200 }));
+    fire(edge, 'pointerdown', 800);
+    fire(window, 'pointermove', 780);
+    fire(window, 'pointerup', 780);
+  });
+  await s.browser.waitUntil(async () => (await width()) === before - 40, { timeout: 5_000, timeoutMsg: 'el visor no cambió de ancho' });
+
   await s.browser.$('.log-close-btn').click();
   await s.browser.$('.log-viewer-dialog').waitForExist({ reverse: true, timeout: 5_000 });
 });

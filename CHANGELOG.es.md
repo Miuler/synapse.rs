@@ -9,6 +9,13 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Corregido
+
+- Visor de registros: se abre con su tamaño y vuelve a poder cambiarse arrastrando los bordes.
+- Diálogos: el botón de confirmar muestra «Confirmar» en lugar de un nombre interno, igual que la ayuda de los botones de copiar en las notas y en el detalle de una tarea.
+- DBML: el lienzo del diagrama vuelve a seguir el tema oscuro.
+- Explorador: al ignorar archivos se actualiza el estado de Git aunque haya pestañas abiertas.
+
 ## [1.0.0-beta.18] - 2026-12-21
 
 ### Añadido

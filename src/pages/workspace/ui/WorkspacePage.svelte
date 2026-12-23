@@ -1899,7 +1899,7 @@
         const item = vaultItemStore.get(source);
         await vaultRepository.saveNote({
           relativePath: source,
-          title: openedNotes[source].title ?? item?.name ?? '',
+          title: openedNotes[source].title ?? item?.title ?? '',
           content: next.content,
           encoding: openedNotes[source].encoding || 'UTF-8',
         });
@@ -3790,9 +3790,9 @@
   /** La pestaña pasa a mostrar lo que dejó la conversión, sin volver a guardar la tabla. */
   async function reloadConvertedBoard(path: string) {
     cancelPendingSave(path);
-    const { content } = await vaultRepository.readNote(path);
+    const data = await vaultRepository.readNote(path);
     const note = openedNotes[path];
-    if (note) note.content = note.savedContent = content;
+    if (note && data) note.content = note.savedContent = data.content ?? '';
     scheduleGitStatusRefresh();
   }
 
@@ -5768,8 +5768,8 @@
                       <button
                         type="button"
                         class="editor-outline-btn editor-copy-btn"
-                        aria-label={t('common.copy')}
-                        title={t('copy.hint')}
+                        aria-label={t('replyCopy.copy')}
+                        title={t('replyCopy.hint')}
                         onclick={() => copyNote(content, tabPath)}
                       >
                         {#if copiedNote === tabPath}<Check size={16} />{:else}<Copy size={16} />{/if}
@@ -5819,7 +5819,7 @@
                       isMarkdown={true}
                     />
                     {#if paneEditing}
-                      <NoteAiSelectionToolbar getView={() => markdownViewers[tabPath]?.getView()} aiEnabled={!isStandaloneMode && !!appSettings.lastOpenedFolder} cwd={appSettings.lastOpenedFolder} note={tabPath.split('/').pop() ?? tabPath} />
+                      <NoteAiSelectionToolbar getView={() => markdownViewers[tabPath]?.getView()} aiEnabled={!isStandaloneMode && !!appSettings.lastOpenedFolder} cwd={appSettings.lastOpenedFolder ?? ''} note={tabPath.split('/').pop() ?? tabPath} />
                     {/if}
                   </div>
                 {:else if tabFile.startsWith(AGENT_IMAGE_TAB_PREFIX)}

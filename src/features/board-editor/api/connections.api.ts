@@ -43,6 +43,6 @@ export const connectionsApi = {
   save: (connection: ConnectionInput) => invokeTauri<Connection>('issues_save_connection', { connection }),
   remove: (id: string) => invokeTauri<void>('issues_delete_connection', { id }),
   /** Con qué cuenta entra su token; `name` es `null` si el servidor no lo dice. */
-  check: ({ provider, id }: Connection) =>
+  check: ({ provider, id }: Pick<Connection, 'provider' | 'id'>) =>
     invokeTauri<{ name: string | null }>('issues_check_connection', { provider, connection: id }),
 };
