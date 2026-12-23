@@ -1762,3 +1762,41 @@ fn test_search_folder_index_and_folder_note_prioritized() {
 
     let _ = fs::remove_dir_all(&test_dir);
 }
+
+#[test]
+fn test_search_discards_scattered_matches() {
+    let test_dir = std::env::temp_dir().join("synapse_scattered_matches_test");
+    let _ = fs::remove_dir_all(&test_dir);
+    let folder = test_dir.join("Trabajo").join("Documentacion");
+    fs::create_dir_all(&folder).unwrap();
+    let conversion = "Conversion Contract -Parcial- Aprobado.pdf";
+    let guide = "Guia_Laboratorio_IBM_Data_Replication.pdf";
+    fs::write(folder.join(conversion), b"%PDF").unwrap();
+    fs::write(folder.join(guide), b"%PDF").unwrap();
+    fs::write(folder.join("Reunión.md"), "---\ntitle: Laboratorio\n---\n").unwrap();
+
+    let engine = NavigationEngine::new(test_dir.clone(), test_dir.join("cache.bin"));
+    engine.reconcile_sync();
+
+    for (query, expected) in [
+        ("kind:pdf labadora", vec![]),
+        ("labadora", vec![]),
+        ("kind:pdf labora", vec![guide]),
+        ("kind:pdf 'laboratorio", vec![guide]),
+        ("ccp", vec![conversion]),
+        ("guialab", vec![guide]),
+        // Cada palabra puede coincidir en un campo distinto (título y nombre), sin acentos
+        ("laboratorio reunion", vec!["Reunión.md"]),
+        ("trabajo ibm", vec![guide]),
+    ] {
+        let (results, _, matched) = engine.search_with_stats(query, 10);
+        let names: Vec<&str> = results
+            .iter()
+            .map(|m| m.path.rsplit('/').next().unwrap())
+            .collect();
+        assert_eq!(names, expected, "query {query:?}");
+        assert_eq!(matched, expected.len(), "count for {query:?}");
+    }
+
+    let _ = fs::remove_dir_all(&test_dir);
+}

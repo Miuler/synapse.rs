@@ -918,6 +918,7 @@ impl NavigationEngine {
 
     /// Interactive fuzzy search ranked by a composite nucleo score (see `ranking::QuickOpenScorer`):
     /// 1. Fuzzy match quality per field, weighted: file name > title > tags > path.
+    ///    Scattered matches are discarded (see `ranking::CohesionFilter`).
     /// 2. Bounded recency bonus, so a recent scattered match never beats a clean unopened one.
     /// 3. Ties: alphabetical order by file name (case-insensitive), then nucleo rank.
     ///
@@ -1012,7 +1013,6 @@ impl NavigationEngine {
             }
         }
         let snapshot = nucleo.snapshot();
-        let mut matched_count = snapshot.matched_item_count() as usize;
         // Si nucleo no terminó a tiempo o aún no tiene todas las notas inyectadas, se completa con un escaneo lineal
         let nucleo_incomplete = nucleo_running || (snapshot.item_count() as usize) < total_files;
         let tag_only = !tag_filters.is_empty() && non_tag_tokens.is_empty();
@@ -1024,17 +1024,22 @@ impl NavigationEngine {
             }) && passes_kind_filters(meta)
         };
 
+        let mut cohesion = super::ranking::CohesionFilter::new(&effective_search_query);
         let mut candidates = Vec::new();
         let mut seen_candidate_ids = HashSet::new();
-        // Take matched items (up to 5000) and preserve their original nucleo rank
-        for (nucleo_rank, item) in snapshot.matched_items(..).take(5000).enumerate() {
+        // Se cuentan todas las coincidencias válidas, pero solo se ordenan las 5000 mejores de nucleo
+        let mut matched_count = 0;
+        for (nucleo_rank, item) in snapshot.matched_items(..).enumerate() {
             let id = *item.data;
             if let Some(meta) = self.notes.get(&id) {
-                if !passes_filters(&meta) {
+                if !passes_filters(&meta) || !(tag_only || cohesion.accepts(&meta)) {
                     continue;
                 }
+                matched_count += 1;
                 seen_candidate_ids.insert(id);
-                candidates.push((meta.clone(), nucleo_rank));
+                if candidates.len() < 5000 {
+                    candidates.push((meta.clone(), nucleo_rank));
+                }
             }
         }
         drop(nucleo);
@@ -1051,16 +1056,12 @@ impl NavigationEngine {
                 if !passes_filters(meta) {
                     continue;
                 }
-                if tag_only || scorer.score(meta).is_some() {
+                if tag_only || (scorer.score(meta).is_some() && cohesion.accepts(meta)) {
+                    matched_count += 1;
                     seen_candidate_ids.insert(id);
                     candidates.push((meta.clone(), candidates.len()));
                 }
             }
-            matched_count = matched_count.max(candidates.len());
-        }
-        if !kind_filters.is_empty() {
-            // El conteo de nucleo incluye archivos de otros tipos
-            matched_count = candidates.len();
         }
 
         // Puntaje compuesto (ver `ranking.rs`): calidad difusa por campo ponderada + bonus de recencia.

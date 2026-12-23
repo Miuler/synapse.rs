@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- File search (Ctrl+O): it no longer lists files where the letters you typed are only scattered loosely across the name and path. Each word must match as consecutive letters, initials or beginnings of words.
+
 ## [1.0.0-beta.19] - 2026-12-23
 
 ### Fixed

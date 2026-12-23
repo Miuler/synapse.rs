@@ -1,7 +1,9 @@
-use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
+use nucleo_matcher::chars::{graphemes, normalize, to_lower_case};
+use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use super::model::NoteMeta;
+use crate::domain::service::match_cohesion::CohesionText;
 use crate::domain::service::quick_open_ranking::{QuickOpenCandidate, QuickOpenRanking};
 
 /// Puntaje compuesto del Quick Open (Ctrl+O) construido sobre `nucleo_matcher`.
@@ -83,4 +85,52 @@ fn field_quality(
 ) -> Option<u32> {
     let raw = pattern.score(Utf32Str::new(haystack, buf), matcher)?;
     Some(raw.saturating_mul(1000) / ideal)
+}
+
+/// Descarta las coincidencias dispersas (ver `domain::service::match_cohesion`).
+///
+/// Cada palabra de la consulta debe caber entera en un solo campo (nombre, título, etiqueta o
+/// ruta); palabras distintas pueden coincidir en campos distintos. Los operadores de nucleo
+/// (`'texto`, `^texto`, `texto$`, `!texto`) no son difusos y no pasan por esta regla.
+pub struct CohesionFilter {
+    needles: Vec<Vec<char>>,
+    text: CohesionText,
+}
+
+impl CohesionFilter {
+    pub fn new(query: &str) -> Self {
+        let needles = Pattern::parse(query, CaseMatching::Ignore, Normalization::Smart)
+            .atoms
+            .iter()
+            .filter(|atom| !atom.negative && atom.kind == AtomKind::Fuzzy)
+            .map(|atom| atom.needle_text().chars().map(fold).collect())
+            .collect();
+        Self {
+            needles,
+            text: CohesionText::default(),
+        }
+    }
+
+    pub fn accepts(&mut self, meta: &NoteMeta) -> bool {
+        let Self { needles, text } = self;
+        let mut pending: Vec<&[char]> = needles.iter().map(Vec::as_slice).collect();
+        let mut check = |field: &mut dyn Iterator<Item = char>| {
+            if !pending.is_empty() {
+                text.set(field, fold);
+                pending.retain(|needle| !text.matches(needle));
+            }
+        };
+        // La ruta incluye el nombre, pero una palabra que empieza en una carpeta y termina en el
+        // nombre también es válida (`proy/bcp`): ambos son el mismo campo «ruta».
+        check(&mut graphemes(meta.path.as_str()));
+        check(&mut graphemes(meta.title.as_str()));
+        for tag in &meta.tags {
+            check(&mut std::iter::once('#').chain(graphemes(tag.as_str())));
+        }
+        pending.is_empty()
+    }
+}
+
+fn fold(c: char) -> char {
+    to_lower_case(normalize(c))
 }
