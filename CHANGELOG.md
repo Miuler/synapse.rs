@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.19] - 2026-12-23
+
 ### Fixed
 
 - Log viewer: it opens at its own size and can be resized by dragging its edges again.
@@ -1515,6 +1517,7 @@ No heavy dependencies need to be installed; just download and run:
 > [!NOTE]
 > This is an **Alpha** version. If you find any unexpected behavior or have suggestions, you are welcome to open an issue in the repository.
 
+[1.0.0-beta.19]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.19
 [1.0.0-beta.18]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.18
 [1.0.0-beta.17]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.17
 [1.0.0-beta.16]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.16

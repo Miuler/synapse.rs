@@ -9,6 +9,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+## [1.0.0-beta.19] - 2026-12-23
+
 ### Corregido
 
 - Visor de registros: se abre con su tamaño y vuelve a poder cambiarse arrastrando los bordes.
@@ -1515,6 +1517,7 @@ No requieren instalación de dependencias pesadas; simplemente descarga y ejecut
 > [!NOTE]
 > Esta es una versión **Alpha**. Si encuentras algún comportamiento inesperado o tienes sugerencias, eres bienvenido a abrir un issue en el repositorio.
 
+[1.0.0-beta.19]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.19
 [1.0.0-beta.18]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.18
 [1.0.0-beta.17]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.17
 [1.0.0-beta.16]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.16
