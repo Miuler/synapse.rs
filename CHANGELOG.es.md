@@ -9,6 +9,8 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+## [1.0.0-beta.20] - 2026-12-26
+
 ### Añadido
 
 - Breadcrumb: el nombre del archivo se puede arrastrar hasta una carpeta del explorador para moverlo.
@@ -1527,6 +1529,7 @@ No requieren instalación de dependencias pesadas; simplemente descarga y ejecut
 > [!NOTE]
 > Esta es una versión **Alpha**. Si encuentras algún comportamiento inesperado o tienes sugerencias, eres bienvenido a abrir un issue en el repositorio.
 
+[1.0.0-beta.20]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.20
 [1.0.0-beta.19]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.19
 [1.0.0-beta.18]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.18
 [1.0.0-beta.17]: https://github.com/Miuler/synapse.rs/releases/tag/1.0.0-beta.17
