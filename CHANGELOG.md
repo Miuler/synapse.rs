@@ -9,9 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Breadcrumb: the file name can be dragged onto a folder in the explorer to move it.
+- Explorer: dragging an item near the top or bottom of the list scrolls it in that direction.
+
 ### Changed
 
 - File search (Ctrl+O): it no longer lists files where the letters you typed are only scattered loosely across the name and path. Each word must match as consecutive letters, initials or beginnings of words.
+- Explorer: «Move to…» searches and completes only folders, like Ctrl+O, instead of asking for the path to be typed.
 
 ## [1.0.0-beta.19] - 2026-12-23
 

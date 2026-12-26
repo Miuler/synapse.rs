@@ -2,27 +2,19 @@
 // El gesto es real (una ventana GTK como origen y xdotool como ratón): WebKitGTK oculta los datos a la
 // página y un evento simulado no lo reproduciría. Necesita X11 (Xephyr o xvfb), xdotool y PyGObject.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startApp, type Session } from './harness';
+import { canDrag, drag, releaseMouse, xd } from './real-drag';
 
-const GTK = "import gi;gi.require_version('Gdk','3.0');gi.require_version('Gtk','3.0');from gi.repository import Gtk";
-// Nunca en el escritorio real: movería el ratón de la persona
-const canDrag =
-  process.env.GDK_BACKEND === 'x11' &&
-  !process.env.WAYLAND_DISPLAY &&
-  !!Bun.which('xdotool') &&
-  spawnSync('python3', ['-c', GTK]).status === 0;
 const dragIt = canDrag ? it : it.skip;
 
 const SOURCE = { x: 850, y: 600 };
 let s: Session;
 let outside: string;
 let source: ChildProcess | undefined;
-
-const xd = (...args: (string | number)[]) => execFileSync('xdotool', args.map(String), { encoding: 'utf8' });
 
 beforeAll(async () => {
   if (!canDrag) return;
@@ -38,9 +30,7 @@ beforeAll(async () => {
 afterAll(async () => {
   source?.kill();
   if (canDrag) {
-    xd('mouseup', 1);
-    // El puntero real sobre la ventana interfiere con las pruebas siguientes
-    xd('mousemove', ...xd('getdisplaygeometry').trim().split(' ').map((n) => Number(n) - 1));
+    releaseMouse();
   }
   await s?.close();
   if (outside) rmSync(outside, { recursive: true, force: true });
@@ -55,19 +45,6 @@ async function point(selector: string, bottom = false): Promise<[number, number]
     selector,
     bottom,
   )) as [number, number];
-}
-
-async function drag([x1, y1]: [number, number], [x2, y2]: [number, number]) {
-  xd('mousemove', x1, y1);
-  await Bun.sleep(200);
-  xd('mousedown', 1);
-  for (let i = 1; i <= 20; i++) {
-    await Bun.sleep(30);
-    xd('mousemove', Math.round(x1 + ((x2 - x1) * i) / 20), Math.round(y1 + ((y2 - y1) * i) / 20));
-  }
-  await Bun.sleep(400);
-  xd('mousemove', x2 + 1, y2);
-  await Bun.sleep(400);
 }
 
 async function dragFromOutside(files: string[], to: [number, number]) {
@@ -116,7 +93,7 @@ dragIt('lo no soltado no se puede importar', async () => {
         ),
       join(outside, file),
     ) as Promise<string>;
-  expect(await importing('secreto.md')).toContain('portapapeles');
+  expect(await importing('secreto.md')).toContain('Not in clipboard');
   expect(existsSync(join(s.vault, 'secreto.md'))).toBe(false);
 });
 

@@ -13,12 +13,35 @@ export interface NativeDrop {
 /** Se emite en el elemento bajo el cursor, al soltar. */
 export const NATIVE_DROP = 'synapse-native-drop';
 
-let internal: string[] | null = null;
-let over: { el: Element; at: number } | null = null;
+/** Rutas de la bóveda (JSON) en los datos de un arrastre propio. */
+export const DRAG_MIME = 'application/x-synapse-vault-paths';
 
-/** Empieza un arrastre desde el explorador: los datos del evento no llegan a destino en Linux. */
+let internal: string[] | null = null;
+let over: { x: number; y: number; at: number } | null = null;
+
+/** Empieza un arrastre propio: los datos del evento no llegan a destino en Linux. */
 export function startInternalDrag(paths: string[]): void {
   internal = paths;
+}
+
+/** `file://` de una ruta absoluta, con cada segmento codificado (espacios, acentos…). */
+export function fileUri(absPath: string): string {
+  const normalized = absPath.replace(/\\/g, '/');
+  const encoded = normalized.split('/').map(encodeURIComponent).join('/');
+  return `file://${normalized.startsWith('/') ? '' : '/'}${encoded}`;
+}
+
+/**
+ * Pone elementos de la bóveda en un arrastre. Como un explorador de archivos: al soltarlo en otra
+ * aplicación (Telegram, el gestor de archivos…) recibe los archivos; dentro de Synapse es mover.
+ */
+export function dragVaultItems(e: DragEvent, items: { path: string; absPath: string }[]): void {
+  if (!e.dataTransfer) return;
+  const paths = items.map((i) => i.path);
+  e.dataTransfer.setData(DRAG_MIME, JSON.stringify(paths));
+  startInternalDrag(paths);
+  e.dataTransfer.setData('text/uri-list', items.map((i) => fileUri(i.absPath)).join('\r\n'));
+  e.dataTransfer.effectAllowed = 'copyMove';
 }
 
 export function endInternalDrag(): void {
@@ -29,7 +52,7 @@ export function endInternalDrag(): void {
   }, 500);
 }
 
-/** Rutas de un arrastre del explorador en curso, o `null`. */
+/** Rutas de un arrastre propio en curso, o `null`. */
 export function internalDragPaths(): string[] | null {
   return internal;
 }
@@ -57,7 +80,7 @@ async function elementAt(x: number, y: number): Promise<Element | null> {
 /** Atiende el soltado nativo de esta ventana. Devuelve cómo dejar de hacerlo. */
 export function listenNativeDrop(): () => void {
   const onDragOver = (e: DragEvent) => {
-    if (e.target instanceof Element) over = { el: e.target, at: Date.now() };
+    over = { x: e.clientX, y: e.clientY, at: Date.now() };
   };
   window.addEventListener('dragover', onDragOver, true);
   const off = getCurrentWebview().onDragDropEvent(async ({ payload }) => {
@@ -66,7 +89,8 @@ export function listenNativeDrop(): () => void {
     const detail: NativeDrop = { paths, internal: internal !== null };
     internal = null;
     // En Linux la página sí ve por dónde pasa el cursor: es más fiable que convertir coordenadas
-    const el = over && Date.now() - over.at < 1500 ? over.el : await elementAt(payload.position.x, payload.position.y);
+    // (el elemento se busca ahora: la lista pudo desplazarse bajo el cursor quieto)
+    const el = over && Date.now() - over.at < 1500 ? document.elementFromPoint(over.x, over.y) : await elementAt(payload.position.x, payload.position.y);
     over = null;
     if (paths.length) el?.dispatchEvent(new CustomEvent(NATIVE_DROP, { bubbles: true, detail }));
   });

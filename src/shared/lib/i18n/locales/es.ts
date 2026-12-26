@@ -1336,10 +1336,17 @@ export const es: TranslationSchema = {
       pumlSample: '@startuml\nAlice -> Bob: Hola\n@enduml\n',
       dbmlSample: 'Table usuarios {\n  id integer [pk]\n  nombre varchar\n}\n',
     },
+    move: {
+      titleOne: 'Mover «{name}» a…',
+      titleMultiple: 'Mover {count} elementos a…',
+      placeholder: 'Buscar carpeta...',
+      vaultRoot: 'Raíz de la bóveda',
+      noFolders: 'No se encontraron carpetas',
+      moveHere: 'Mover aquí',
+    },
     prompts: {
       createSubfolder: 'Crear subcarpeta en "{dir}":',
       createFolder: 'Nombre de la nueva carpeta:',
-      moveTo: 'Mover a la carpeta (ruta relativa, vacío = raíz):',
       renameFolder: 'Nuevo nombre de la carpeta:',
       renameFile: 'Nuevo nombre del archivo:',
     },

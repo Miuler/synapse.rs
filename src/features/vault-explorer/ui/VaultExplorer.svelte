@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ResizeHandle } from '@shared/ui/resize-handle';
-  import { carriesFiles, endInternalDrag, internalDragPaths, NATIVE_DROP, startInternalDrag, type NativeDrop } from '@shared/lib/native-drop';
+  import { carriesFiles, DRAG_MIME, dragVaultItems, endInternalDrag, internalDragPaths, NATIVE_DROP, type NativeDrop } from '@shared/lib/native-drop';
   import { flushPendingWrites } from '@shared/lib/pending-writes';
   import { tick, untrack } from 'svelte';
   import type { VaultItem } from '@entities/vault-item';
@@ -22,6 +22,9 @@
   import { t } from '@shared/lib/i18n';
   import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, EyeOff, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut } from 'lucide-svelte';
   import VaultDeleteDialog, { type ItemToDelete } from './VaultDeleteDialog.svelte';
+  import VaultMoveDialog from './VaultMoveDialog.svelte';
+  import { edgeScrollSpeed } from '../lib/edge-scroll';
+  import { movablePaths } from '../lib/move-targets';
   import VaultRestoreDialog from './VaultRestoreDialog.svelte';
   import { measured } from '@shared/lib/perf-probe';
   import { exportDiagram, isExportableDiagram, type DiagramExportFormat } from '../lib/export-diagram';
@@ -991,7 +994,8 @@
     const outside = (e: PointerEvent) => {
       const t = e.target as Element | null;
       if (!t || sidebarPanelEl?.contains(t)) return;
-      if (t.closest('.synapse-ribbon, [role="menu"], [role="dialog"], [role="alertdialog"], [data-context-menu-content]')) return;
+      // El archivo del breadcrumb se puede arrastrar hasta aquí
+      if (t.closest('.synapse-ribbon, .breadcrumb-file-trigger, [role="menu"], [role="dialog"], [role="alertdialog"], [data-context-menu-content]')) return;
       onDismiss?.();
     };
     window.addEventListener('resize', measure);
@@ -1521,9 +1525,7 @@
   // Mueve elementos a `destDir` y refresca el árbol (origen y destino)
   async function moveToDirectory(paths: string[], destDir: string) {
     // Descarta movimientos inútiles o imposibles: mismo lugar, o una carpeta dentro de sí misma
-    const valid = paths.filter(
-      (p) => parentDir(p) !== destDir && destDir !== p && !destDir.startsWith(`${p}/`)
-    );
+    const valid = movablePaths(paths, destDir);
     if (valid.length === 0) return;
     try {
       const moved = onMoveItems ? await onMoveItems(valid, destDir) : await vaultApi.moveItems(valid, destDir);
@@ -1561,17 +1563,20 @@
     }
   }
 
-  // Comando "Mover a…": pide la carpeta destino (ruta relativa, vacío = raíz)
-  async function handleMoveTo() {
-    const paths = getSelectedRelativePaths();
-    if (paths.length === 0) return;
-    const answer = await openPrompt(t('explorer.prompts.moveTo'), getTargetDirectory(false));
-    if (answer === null) return;
-    await moveToDirectory(paths, answer.trim().replace(/^\/+|\/+$/g, ''));
+  // Comando "Mover a…": lo que se va a mover mientras se elige la carpeta destino
+  let pathsToMove = $state<string[]>([]);
+
+  function handleMoveTo() {
+    pathsToMove = [...getSelectedRelativePaths()];
+  }
+
+  async function confirmMoveTo(destDir: string) {
+    const paths = pathsToMove;
+    pathsToMove = [];
+    await moveToDirectory(paths, destDir);
   }
 
   // Arrastrar y soltar
-  const DRAG_MIME = 'application/x-synapse-vault-paths';
   let dragOverPath = $state<string | null>(null);
 
   function handleNodeDragStart(e: DragEvent, node: VaultTreeNode) {
@@ -1581,20 +1586,7 @@
       lastFocusedPath = node.relativePath;
       anchorPath = node.relativePath;
     }
-    e.dataTransfer.setData(DRAG_MIME, JSON.stringify(selectedPaths));
-    startInternalDrag([...selectedPaths]);
-    // Como un explorador de archivos: al soltarlo en otra aplicación (Telegram, el gestor de
-    // archivos…) recibe los archivos. Dentro del árbol sigue siendo mover.
-    const uris = selectedPaths.map((p) => fileUri(getFullAbsolutePath(p)));
-    e.dataTransfer.setData('text/uri-list', uris.join('\r\n'));
-    e.dataTransfer.effectAllowed = 'copyMove';
-  }
-
-  /** `file://` de una ruta absoluta, con cada segmento codificado (espacios, acentos…). */
-  function fileUri(absPath: string): string {
-    const normalized = absPath.replace(/\\/g, '/');
-    const encoded = normalized.split('/').map(encodeURIComponent).join('/');
-    return `file://${normalized.startsWith('/') ? '' : '/'}${encoded}`;
+    dragVaultItems(e, selectedPaths.map((p) => ({ path: p, absPath: getFullAbsolutePath(p) })));
   }
 
   function dropDirFor(node: VaultTreeNode | null): string {
@@ -1611,15 +1603,84 @@
     // Lo propio se mueve; lo que viene de otra aplicación se copia
     e.dataTransfer.dropEffect = internal ? 'move' : 'copy';
     dragOverPath = node ? dropDirFor(node) : '';
+    dragPoint = { x: e.clientX, y: e.clientY };
+    if (!edgeScrollFrame) edgeScrollFrame = requestAnimationFrame((now) => edgeScroll(now, now));
   }
+
+  /** Carpeta donde caería lo soltado sobre `el`. */
+  function dropDirAt(el: Element | null): string {
+    const item = el?.closest('.file-tree-item[data-path]');
+    const path = item?.getAttribute('data-path') ?? '';
+    return item?.classList.contains('folder') ? path : parentDir(path);
+  }
+
+  // Al arrastrar junto al borde superior o inferior, la lista se desplaza hacia ese lado. Va por
+  // fotogramas porque con el cursor quieto pueden no llegar más `dragover`.
+  let dragPoint: { x: number; y: number } | null = null;
+  let edgeScrollFrame = 0;
+
+  function edgeScroll(now: number, last: number, carry = 0) {
+    edgeScrollFrame = 0;
+    const el = sidebarContentEl;
+    if (!el || !dragPoint) return;
+    const { top, bottom } = el.getBoundingClientRect();
+    // El navegador puede redondear `scrollTop`: lo que no llega a un píxel se guarda para el siguiente
+    const delta = carry + (edgeScrollSpeed(dragPoint.y, top, bottom) * Math.min(now - last, 50)) / 1000;
+    const step = Math.trunc(delta);
+    const before = el.scrollTop;
+    if (step) el.scrollTop += step;
+    if (el.scrollTop !== before) dragOverPath = dropDirAt(document.elementFromPoint(dragPoint.x, dragPoint.y));
+    edgeScrollFrame = requestAnimationFrame((next) => edgeScroll(next, now, delta - step));
+  }
+
+  function stopEdgeScroll() {
+    cancelAnimationFrame(edgeScrollFrame);
+    edgeScrollFrame = 0;
+    dragPoint = null;
+  }
+
+  /** Elemento del árbol en el que se entró por último: salir de otro es solo pasar de una fila a la siguiente. */
+  let dragEntered: EventTarget | null = null;
+
+  function handleDragLeaveTree(e: DragEvent) {
+    if (e.target !== dragEntered) return;
+    stopEdgeScroll();
+    dragOverPath = null;
+  }
+
+  // El arrastre puede empezar fuera del árbol (breadcrumb) o acabar con su fila ya desmontada
+  $effect(() => {
+    const end = () => {
+      stopEdgeScroll();
+      dragOverPath = null;
+    };
+    // Se atiende en la ventana: al desplazarse la lista puede desmontarse la fila que avisaría de la salida
+    const enter = (e: DragEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      dragEntered = el;
+      if (!dragPoint) return;
+      if (!el || !sidebarContentEl?.contains(el)) return end();
+      // WebKitGTK no envía `dragover` hasta el siguiente movimiento
+      dragPoint = { x: e.clientX, y: e.clientY };
+      dragOverPath = dropDirAt(el);
+    };
+    window.addEventListener('dragenter', enter, true);
+    window.addEventListener('dragend', end, true);
+    window.addEventListener('drop', end, true);
+    return () => {
+      window.removeEventListener('dragenter', enter, true);
+      window.removeEventListener('dragend', end, true);
+      window.removeEventListener('drop', end, true);
+      stopEdgeScroll();
+    };
+  });
 
   /** Soltado nativo (en Linux, todos los que llevan archivos): `el` es donde cayó. */
   async function handleNativeDrop(e: Event) {
     const { paths, internal } = (e as CustomEvent<NativeDrop>).detail;
+    stopEdgeScroll();
     dragOverPath = null;
-    const item = (e.target as Element | null)?.closest?.('.file-tree-item[data-path]');
-    const path = item?.getAttribute('data-path') ?? '';
-    const destDir = item?.classList.contains('folder') ? path : parentDir(path);
+    const destDir = dropDirAt(e.target as Element | null);
     if (internal) await moveToDirectory(paths, destDir);
     else if (!isPasting) await pasteCreated(() => vaultApi.importExternalItems(paths, destDir), destDir);
   }
@@ -1631,6 +1692,7 @@
   });
 
   function handleDragEnd() {
+    stopEdgeScroll();
     dragOverPath = null;
     endInternalDrag();
   }
@@ -2482,7 +2544,7 @@
             bind:this={sidebarContentEl}
             class:drop-target-root={dragOverPath === ''}
             ondragover={(e) => handleDragOverTarget(e, null)}
-            ondragleave={() => { if (dragOverPath === '') dragOverPath = null; }}
+            ondragleave={handleDragLeaveTree}
             ondrop={(e) => handleDropOnTarget(e, null)}
             class="sidebar-content"
             bind:clientHeight={treeViewportHeight}
@@ -3114,6 +3176,10 @@
   onCancel={cancelDelete}
 />
 
+{#if pathsToMove.length > 0}
+  <VaultMoveDialog paths={pathsToMove} onSelect={confirmMoveTo} onClose={() => (pathsToMove = [])} />
+{/if}
+
 <VaultRestoreDialog
   bind:open={isRestoreDialogOpen}
   items={itemsToRestore}
@@ -3144,7 +3210,6 @@
       draggable="true"
       ondragstart={(e) => handleNodeDragStart(e, node)}
       ondragover={(e) => handleDragOverTarget(e, node)}
-      ondragleave={() => { if (dragOverPath === node.relativePath) dragOverPath = null; }}
       ondrop={(e) => handleDropOnTarget(e, node)}
       ondragend={handleDragEnd}
       class:selected={isSelected(node.relativePath)}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { i18n, t } from '@shared/lib/i18n';
   import { ContextMenu } from 'bits-ui';
-  import { internalDragPaths, NATIVE_DROP, type NativeDrop } from '@shared/lib/native-drop';
+  import { DRAG_MIME, internalDragPaths, NATIVE_DROP, type NativeDrop } from '@shared/lib/native-drop';
   import {
     agentStore,
     AgentIcon,
@@ -682,7 +682,6 @@
   }
 
   // Arrastrar notas desde el explorador al chat
-  const DRAG_MIME = 'application/x-synapse-vault-paths';
   function onDrop(e: DragEvent) {
     dragOver = false;
     const raw = e.dataTransfer?.getData(DRAG_MIME);

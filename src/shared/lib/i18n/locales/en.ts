@@ -1335,10 +1335,17 @@ export const en = {
       pumlSample: '@startuml\nAlice -> Bob: Hello\n@enduml\n',
       dbmlSample: 'Table users {\n  id integer [pk]\n  name varchar\n}\n',
     },
+    move: {
+      titleOne: 'Move "{name}" to…',
+      titleMultiple: 'Move {count} items to…',
+      placeholder: 'Search folder...',
+      vaultRoot: 'Vault root',
+      noFolders: 'No folders found',
+      moveHere: 'Move here',
+    },
     prompts: {
       createSubfolder: 'Create subfolder in "{dir}":',
       createFolder: 'New folder name:',
-      moveTo: 'Move to folder (relative path, empty = root):',
       renameFolder: 'New folder name:',
       renameFile: 'New file name:',
     },

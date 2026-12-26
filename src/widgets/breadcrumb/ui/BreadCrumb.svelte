@@ -1,6 +1,7 @@
 <script lang="ts">
   import { stemLength } from '@shared/lib/file-name-stem';
   import { tick } from 'svelte';
+  import { dragVaultItems, endInternalDrag } from '@shared/lib/native-drop';
   import { flushPendingWrites } from '@shared/lib/pending-writes';
   import {
     ChevronRight,
@@ -29,6 +30,8 @@
     path?: string;
     /** Ruta absoluta del archivo, para «Copiar ruta completa». */
     fullPath?: string;
+    /** Ruta del archivo en la bóveda, para arrastrarlo a una carpeta del explorador; sin ella no se arrastra. */
+    dragPath?: string;
     /** Pedido externo de renombrar (p. ej. desde el menú de la pestaña); cambia `n` en cada pedido. */
     renameRequest?: { path: string; n: number } | null;
     readOnly?: boolean;
@@ -48,6 +51,7 @@
   let {
     path = '',
     fullPath = '',
+    dragPath,
     renameRequest = null,
     readOnly = false,
     class: customClass = '',
@@ -358,7 +362,14 @@
               <ContextMenu.Root>
                 <ContextMenu.Trigger>
                   {#snippet child({ props })}
-                    <div {...props} class="breadcrumb-file-trigger">
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <div
+                      {...props}
+                      class="breadcrumb-file-trigger"
+                      draggable={!!dragPath}
+                      ondragstart={(e) => dragPath && dragVaultItems(e, [{ path: dragPath, absPath: fullPath }])}
+                      ondragend={endInternalDrag}
+                    >
                       <button
                         type="button"
                         class="breadcrumb-btn file-btn"

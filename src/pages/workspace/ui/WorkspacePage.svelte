@@ -5417,6 +5417,7 @@
               <BreadCrumb
                 path={isStandaloneMode ? (tabPath.split(/[\\/]/).pop() || tabPath) : tabPath}
                 fullPath={isStandaloneMode || !appSettings.lastOpenedFolder ? tabFile : `${appSettings.lastOpenedFolder.replace(/[\\/]+$/, '')}/${tabFile}`}
+                dragPath={isStandaloneMode ? undefined : tabFile}
                 readOnly={isStandaloneMode}
                 {isGitRepo}
                 {gitStatuses}

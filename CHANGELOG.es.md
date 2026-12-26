@@ -9,9 +9,15 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- Breadcrumb: el nombre del archivo se puede arrastrar hasta una carpeta del explorador para moverlo.
+- Explorador: al arrastrar un elemento cerca del inicio o del final de la lista, esta se desplaza hacia ese lado.
+
 ### Cambiado
 
 - Búsqueda de archivos (Ctrl+O): ya no aparecen archivos en los que las letras escritas solo están sueltas y repartidas entre el nombre y la ruta. Cada palabra debe coincidir como letras seguidas, iniciales o comienzos de palabra.
+- Explorador: «Mover a…» busca y autocompleta solo carpetas, como Ctrl+O, en vez de pedir que se escriba la ruta.
 
 ## [1.0.0-beta.19] - 2026-12-23
 
