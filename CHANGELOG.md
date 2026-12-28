@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Breadcrumb: folders now have a context menu (show in folder, copy relative, full and Synapse path).
+
 ## [1.0.0-beta.20] - 2026-12-28
 
 ### Added

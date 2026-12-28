@@ -95,7 +95,7 @@
   // Normalizar y dividir la ruta
   let cleanPath = $derived(
     path && !path.startsWith('empty:')
-      ? path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+      ? path.replace(/^(copy:\d+:)+/, '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
       : ''
   );
 
@@ -117,6 +117,17 @@
       return { name: segment, path: accumulated };
     });
   });
+
+  // Raíz de la bóveda deducida de la ruta completa; vacía si no encaja
+  let vaultRoot = $derived(
+    cleanPath && fullPath.endsWith(cleanPath) ? fullPath.slice(0, fullPath.length - cleanPath.length).replace(/[\\/]+$/, '') : ''
+  );
+  let vaultName = $derived(vaultRoot.split(/[\\/]/).pop() ?? '');
+
+  function copySynapsePath(relativePath: string) {
+    const ref = `@${vaultName.replace(/\s+/g, '_')}:/${relativePath}`;
+    navigator.clipboard.writeText(/\s/.test(ref) ? `\`${ref}\`` : ref);
+  }
 
   // Estado de Git normalizado para el archivo actual
   let fileGitStatus = $derived.by(() => {
@@ -332,15 +343,52 @@
       <ol class="breadcrumb-list">
         {#each folders as folder, i (folder.path)}
           <li class="breadcrumb-item" style="flex-shrink: {folders.length - i + 1};">
-            <button
-              type="button"
-              class="breadcrumb-btn folder-btn"
-              onclick={() => onNavigateFolder?.(folder.path)}
-              title={t('breadcrumb.navigateFolderTitle', { folder: folder.name })}
-            >
-              <FolderIcon name={folder.name} size={14} class="breadcrumb-icon" />
-              <span class="segment-text">{folder.name}</span>
-            </button>
+            <ContextMenu.Root>
+              <ContextMenu.Trigger>
+                {#snippet child({ props })}
+                  <button
+                    {...props}
+                    tabindex={0}
+                    type="button"
+                    class="breadcrumb-btn folder-btn"
+                    onclick={() => onNavigateFolder?.(folder.path)}
+                    title={t('breadcrumb.navigateFolderTitle', { folder: folder.name })}
+                  >
+                    <FolderIcon name={folder.name} size={14} class="breadcrumb-icon" />
+                    <span class="segment-text">{folder.name}</span>
+                  </button>
+                {/snippet}
+              </ContextMenu.Trigger>
+
+              <ContextMenu.Portal>
+                <ContextMenu.Content class="breadcrumb-context-menu">
+                  {#if onShowItemInFolder}
+                    <ContextMenu.Item class="context-menu-item" onSelect={() => onShowItemInFolder(folder.path)}>
+                      <FolderSearch size={14} class="context-menu-item-icon" />
+                      <span>{t('breadcrumb.showInFolder')}</span>
+                    </ContextMenu.Item>
+                    <ContextMenu.Separator class="context-menu-divider" />
+                  {/if}
+                  <ContextMenu.Item class="context-menu-item" onSelect={() => navigator.clipboard.writeText(folder.path)}>
+                    <Copy size={14} class="context-menu-item-icon" />
+                    <span>{t('breadcrumb.copyRelativePath')}</span>
+                  </ContextMenu.Item>
+                  {#if vaultRoot}
+                    <ContextMenu.Item
+                      class="context-menu-item"
+                      onSelect={() => navigator.clipboard.writeText(`${vaultRoot}/${folder.path}`)}
+                    >
+                      <Copy size={14} class="context-menu-item-icon" />
+                      <span>{t('breadcrumb.copyFullPath')}</span>
+                    </ContextMenu.Item>
+                    <ContextMenu.Item class="context-menu-item" onSelect={() => copySynapsePath(folder.path)}>
+                      <Copy size={14} class="context-menu-item-icon" />
+                      <span>{t('breadcrumb.copySynapsePath')}</span>
+                    </ContextMenu.Item>
+                  {/if}
+                </ContextMenu.Content>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
             <span class="separator" aria-hidden="true">
               <ChevronRight size={13} />
             </span>
@@ -443,20 +491,11 @@
                         <Copy size={14} class="context-menu-item-icon" />
                         <span>{t('breadcrumb.copyFullPath')}</span>
                       </ContextMenu.Item>
-                      {#if path && fullPath.endsWith(path)}
-                        {@const vaultName = fullPath.slice(0, fullPath.length - path.length).replace(/[\\/]+$/, '').split(/[\\/]/).pop()}
-                        {#if vaultName}
-                          <ContextMenu.Item
-                            class="context-menu-item"
-                            onSelect={() => {
-                              const ref = `@${vaultName.replace(/\s+/g, '_')}:/${path}`;
-                              navigator.clipboard.writeText(/\s/.test(ref) ? `\`${ref}\`` : ref);
-                            }}
-                          >
-                            <Copy size={14} class="context-menu-item-icon" />
-                            <span>{t('breadcrumb.copySynapsePath')}</span>
-                          </ContextMenu.Item>
-                        {/if}
+                      {#if vaultName}
+                        <ContextMenu.Item class="context-menu-item" onSelect={() => copySynapsePath(cleanPath)}>
+                          <Copy size={14} class="context-menu-item-icon" />
+                          <span>{t('breadcrumb.copySynapsePath')}</span>
+                        </ContextMenu.Item>
                       {/if}
                     {/if}
 

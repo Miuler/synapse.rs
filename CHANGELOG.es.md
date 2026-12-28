@@ -9,6 +9,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Corregido
+
+- Breadcrumb: las carpetas ya tienen menú contextual (mostrar en carpeta, copiar ruta relativa, completa y Synapse).
+
 ## [1.0.0-beta.20] - 2026-12-28
 
 ### Añadido
