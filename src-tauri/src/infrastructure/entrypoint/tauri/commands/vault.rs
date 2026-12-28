@@ -49,6 +49,7 @@ pub fn get_note_meta(
 pub fn get_vault_directory_children(
     state: State<'_, AppState>,
     parent_path: Option<String>,
+    include_unsupported: Option<bool>,
 ) -> Result<Vec<VaultEntryNode>, String> {
     let vault_guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
     let engine_guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
@@ -143,7 +144,10 @@ pub fn get_vault_directory_children(
                 }
                 if ft.is_dir() {
                     folders.insert(full_rel);
-                } else if ft.is_file() && state.file_types.is_supported_file(&file_name) {
+                } else if ft.is_file()
+                    && (include_unsupported.unwrap_or(false)
+                        || state.file_types.is_supported_file(&file_name))
+                {
                     files
                         .entry(full_rel.clone())
                         .or_insert_with(|| VaultEntryNode {

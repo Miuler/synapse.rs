@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Explorer: a toolbar button shows or hides the files the app cannot open, dimmed and marked with a “?” icon; clicking one shows it in the system file manager.
+
 ### Fixed
 
 - GitHub boards: tasks are referenced as `GH#n`; the «In progress» column is kept (as a label); labels can be changed; other assignees are preserved; discarded issues count as cancelled; more than 100 results are fetched; several labels in the filter match any of them.

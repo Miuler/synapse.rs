@@ -9,6 +9,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
+### Añadido
+
+- Explorador: un botón de la barra muestra u oculta los archivos que la app no sabe abrir, atenuados y con un icono «?»; al pulsar uno se muestra en el gestor de archivos del sistema.
+
 ### Corregido
 
 - Tableros de GitHub: las tareas se referencian como `GH#n`; la columna «En curso» se conserva (como etiqueta); las etiquetas se pueden cambiar; los demás asignados se mantienen; las issues descartadas cuentan como canceladas; se traen más de 100 resultados; varias etiquetas en el filtro valen cualquiera.

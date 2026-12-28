@@ -1336,6 +1336,11 @@ export const es: TranslationSchema = {
       pumlSample: '@startuml\nAlice -> Bob: Hola\n@enduml\n',
       dbmlSample: 'Table usuarios {\n  id integer [pk]\n  nombre varchar\n}\n',
     },
+    unsupported: {
+      show: 'Mostrar archivos no soportados',
+      hide: 'Ocultar archivos no soportados',
+      fileHint: 'Archivo no soportado: clic para mostrarlo en el gestor de archivos',
+    },
     move: {
       titleOne: 'Mover «{name}» a…',
       titleMultiple: 'Mover {count} elementos a…',

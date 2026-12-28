@@ -20,7 +20,7 @@
   import { boardFolder } from '@shared/lib/board-protection';
   import { nestBoardFolders } from '../lib/board-folders';
   import { t } from '@shared/lib/i18n';
-  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, EyeOff, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut } from 'lucide-svelte';
+  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, EyeOff, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut, FileQuestionMark } from 'lucide-svelte';
   import VaultDeleteDialog, { type ItemToDelete } from './VaultDeleteDialog.svelte';
   import VaultMoveDialog from './VaultMoveDialog.svelte';
   import { edgeScrollSpeed } from '../lib/edge-scroll';
@@ -171,7 +171,7 @@
 
   // Archivos borrados que Git aún tiene (solo los tipos que el explorador muestra)
   let deletedTree = $derived.by(() =>
-    isGitRepo && gitStatuses ? buildDeletedTree(gitStatuses, getGitStatusInfo, (p) => isSupportedFile(p)) : [],
+    isGitRepo && gitStatuses ? buildDeletedTree(gitStatuses, getGitStatusInfo, (p) => showUnsupportedFiles || isSupportedFile(p)) : [],
   );
 
   // Una carpeta borrada sin nada pendiente dentro ya está en stage: se pinta como tal, no en rojo
@@ -199,9 +199,18 @@
     if (parentPath === '') rootLoadFailed = !nodes;
   }
 
+  // Los archivos que la app no sabe abrir: ocultos salvo que se pidan con el botón de la barra
+  let showUnsupportedFiles = $state(false);
+
+  async function toggleUnsupportedFiles() {
+    showUnsupportedFiles = !showUnsupportedFiles;
+    // Las carpetas ya cargadas (abiertas o no) se vuelven a pedir
+    await Promise.all(Object.keys(folderChildren).map((folder) => loadDirectory(folder)));
+  }
+
   async function fetchDirectory(parentPath: string): Promise<VaultTreeNode[] | null> {
     try {
-      const entries = await vaultApi.getDirectoryChildren(parentPath);
+      const entries = await vaultApi.getDirectoryChildren(parentPath, showUnsupportedFiles);
       const nodes: VaultTreeNode[] = entries.map((entry) => ({
         name: entry.name,
         relativePath: entry.relative_path,
@@ -774,6 +783,8 @@
   function handleActivateNode(node: VaultTreeNode) {
     if (node.isFolder) {
       openFolderOrIndex(node);
+    } else if (showUnsupportedFiles && !isSupportedFile(node.relativePath)) {
+      handleShowItemInFolder(node.relativePath);
     } else if (/\.(doc|dot)$/i.test(node.relativePath)) {
       handleOpenFileWithDefaultApp(node.relativePath);
     } else {
@@ -961,6 +972,8 @@
       // Ya no está en disco: se ve lo que se borró
       const info = getFileGitStatus(node.relativePath);
       handleOpenDiff(node.relativePath, info?.index === 'D' && info?.worktree !== 'D');
+    } else if (showUnsupportedFiles && !isSupportedFile(node.relativePath)) {
+      handleShowItemInFolder(node.relativePath);
     } else if (/\.(doc|dot)$/i.test(node.relativePath)) {
       handleOpenFileWithDefaultApp(node.relativePath);
     } else {
@@ -2509,6 +2522,19 @@
               >
                 <Crosshair size={14} />
               </button>
+              {#if isConnectedToRust && !isStandalone}
+                <button
+                  type="button"
+                  class="sidebar-action-btn unsupported-files-btn"
+                  class:active={showUnsupportedFiles}
+                  onclick={toggleUnsupportedFiles}
+                  title={showUnsupportedFiles ? t('explorer.unsupported.hide') : t('explorer.unsupported.show')}
+                  aria-label={t('explorer.unsupported.show')}
+                  aria-pressed={showUnsupportedFiles}
+                >
+                  <FileQuestionMark size={14} />
+                </button>
+              {/if}
               {#if onTogglePin}
                 <button
                   type="button"
@@ -3265,6 +3291,7 @@
   {:else}
     {@const rawGitStatus = isGitRepo && gitStatuses ? (gitStatuses[node.relativePath] ?? gitStatuses[node.relativePath.replace(/^\.\//, '')]) : undefined}
     {@const fileGitStatus = getGitStatusInfo(rawGitStatus)}
+    {@const unsupported = showUnsupportedFiles && !isSupportedFile(node.relativePath)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
@@ -3279,6 +3306,8 @@
       class:selected={isSelected(node.relativePath)}
       class:context-target={isContextMenuOpen && (contextMenuNode?.relativePath === node.relativePath || isSelected(node.relativePath))}
       class:is-ghost={node.item?.sync_state === 'ghost'}
+      class:is-unsupported={unsupported}
+      title={unsupported ? t('explorer.unsupported.fileHint') : undefined}
       class:git-staged={fileGitStatus?.index && !fileGitStatus?.worktree}
       class:git-modified={fileGitStatus?.worktree === 'M'}
       class:git-untracked={fileGitStatus?.worktree === '?'}
@@ -3307,12 +3336,16 @@
           {/if}
         </span>
       {/if}
-      <FileIcon
-        path={node.relativePath}
-        name={node.name}
-        size={14}
-        class="file-icon {fileGitStatus?.worktree === 'M' ? 'file-icon-modified' : fileGitStatus?.index ? 'file-icon-staged' : fileGitStatus?.worktree === '?' ? 'file-icon-untracked' : fileGitStatus?.is_stashed ? 'file-icon-stashed' : ''}"
-      />
+      {#if unsupported}
+        <FileQuestionMark size={14} class="file-icon" />
+      {:else}
+        <FileIcon
+          path={node.relativePath}
+          name={node.name}
+          size={14}
+          class="file-icon {fileGitStatus?.worktree === 'M' ? 'file-icon-modified' : fileGitStatus?.index ? 'file-icon-staged' : fileGitStatus?.worktree === '?' ? 'file-icon-untracked' : fileGitStatus?.is_stashed ? 'file-icon-stashed' : ''}"
+        />
+      {/if}
       <span class="file-name" title={node.name}>{node.name}</span>
 
       {#if node.item?.sync_state === 'ghost'}
@@ -3440,6 +3473,11 @@
   .rust-badge-btn:hover {
     background: var(--accent, #0969da);
     color: var(--on-accent);
+  }
+
+  .file-tree-item.is-unsupported {
+    opacity: 0.6;
+    font-style: italic;
   }
 
   .sidebar-header-actions {

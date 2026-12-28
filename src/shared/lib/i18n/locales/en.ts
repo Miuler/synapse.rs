@@ -1335,6 +1335,11 @@ export const en = {
       pumlSample: '@startuml\nAlice -> Bob: Hello\n@enduml\n',
       dbmlSample: 'Table users {\n  id integer [pk]\n  name varchar\n}\n',
     },
+    unsupported: {
+      show: 'Show unsupported files',
+      hide: 'Hide unsupported files',
+      fileHint: 'Unsupported file: click to show it in the file manager',
+    },
     move: {
       titleOne: 'Move "{name}" to…',
       titleMultiple: 'Move {count} items to…',

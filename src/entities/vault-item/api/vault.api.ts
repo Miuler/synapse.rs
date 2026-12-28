@@ -63,8 +63,9 @@ export const vaultApi = {
     return await invokeTauri<VaultFileDto | null>('get_note_meta', { relativePath });
   },
 
-  async getDirectoryChildren(parentPath?: string): Promise<VaultEntryNodeDto[]> {
-    return await invokeTauri<VaultEntryNodeDto[]>('get_vault_directory_children', { parentPath });
+  /** `includeUnsupported`: también los archivos que la app no sabe abrir. */
+  async getDirectoryChildren(parentPath?: string, includeUnsupported = false): Promise<VaultEntryNodeDto[]> {
+    return await invokeTauri<VaultEntryNodeDto[]>('get_vault_directory_children', { parentPath, includeUnsupported });
   },
 
   async getVaultFilesCount(): Promise<number> {
