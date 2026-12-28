@@ -86,6 +86,8 @@ function toRich(box: HTMLElement): { html: string; text: string } {
     const spaced = /^\s/.test(input.nextSibling?.textContent ?? '');
     input.replaceWith(document.createTextNode(`${done ? TASK_DONE : TASK_OPEN}${spaced ? '' : ' '}`));
   }
+  // Imágenes del chat: la ruta escrita en el mensaje, no la URL interna con la que se cargan
+  for (const img of box.querySelectorAll<HTMLImageElement>('img[data-chat-src]')) img.setAttribute('src', img.dataset.chatSrc ?? '');
   cleanAttributes(box);
   const text = [...box.childNodes].map((n) => toPlain(n)).join('').replace(/\n{3,}/g, '\n\n').trim();
   return { html: box.innerHTML, text };

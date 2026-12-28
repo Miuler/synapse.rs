@@ -56,6 +56,8 @@
   import { tick, untrack } from 'svelte';
   import { OctopusIcon } from '@shared/ui/icons';
   import { renderAgentMarkdown, renderUserMarkdown, vaultPathOfLink, formatRaw } from '../lib/markdown';
+  import { chatImages } from '../lib/chat-images';
+  import { noteOfMessages } from '../lib/image-paths';
   import { blockCopy, singleBlockCopy } from '../lib/copy-blocks';
   import { taskAwareCopy, richCopyOfElement, writeRichClipboard } from '@shared/lib/rich-copy';
   import { appSettings } from '@entities/settings';
@@ -93,6 +95,8 @@
   /** El chat de una pregunta aparte (`/btw`): sin otras `/btw` ni `/fork`, ni modo, cuota o menciones a conversaciones. */
   const isAside = $derived(conv.isAside);
   const items = $derived(conv.history.length ? [...conv.history, ...conv.items] : conv.items);
+  /** Nota base de las imágenes con ruta relativa de cada mensaje. */
+  const imageNotes = $derived(noteOfMessages(items));
 
   // Enlaces en las respuestas: notas de la bóveda se abren en Synapse; el resto, fuera
   /** Tamaño del mensaje de otro agente, para el resumen cerrado. */
@@ -885,7 +889,7 @@
               <span class="acp-incoming-size">{incomingSize(item.text)}</span>
             </summary>
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <div class="markdown" onclick={onMessageClick}>{@html renderAgentMarkdown(item.text)}</div>
+            <div class="markdown" onclick={onMessageClick} {@attach chatImages(item.text, imageNotes.get(item.id))}>{@html renderAgentMarkdown(item.text)}</div>
             <button type="button" class="acp-incoming-copy" title={t('acp.chat.copyIncomingTitle')} onclick={() => navigator.clipboard?.writeText(item.text)}>
               <Copy size={11} /> {t('acp.chat.copyText')}
             </button>
@@ -899,7 +903,7 @@
                 {t('acp.chat.fromHeader', { agent: item.from.agent, handle: item.from.handle })}
               </div>{/if}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <div class="acp-user-text" onclick={onMessageClick}>{@html renderUserMarkdown(item.text, item.mentions)}</div>
+            <div class="acp-user-text" onclick={onMessageClick} {@attach chatImages(item.text, imageNotes.get(item.id))}>{@html renderUserMarkdown(item.text, item.mentions)}</div>
             {#if item.attachments.length}
               <div class="acp-chips sent">
                 {#each item.attachments as a, i (i)}
@@ -931,7 +935,7 @@
               <ContextMenu.Trigger disabled={replyMenu?.id !== item.id}>
                 {#snippet child({ props })}
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                  <div {...props} class="acp-msg agent markdown" data-reply={item.id} onclick={onMessageClick} onpointerdowncapture={(e) => aimReplyMenu(e, item.id)}>{@html renderAgentMarkdown(item.text)}</div>
+                  <div {...props} class="acp-msg agent markdown" data-reply={item.id} onclick={onMessageClick} onpointerdowncapture={(e) => aimReplyMenu(e, item.id)} {@attach chatImages(item.text, imageNotes.get(item.id))}>{@html renderAgentMarkdown(item.text)}</div>
                 {/snippet}
               </ContextMenu.Trigger>
               <ContextMenu.Portal>
@@ -1902,6 +1906,13 @@
   }
   .acp-msg.markdown {
     white-space: normal;
+  }
+  .acp-user-text :global(img),
+  .acp-incoming :global(.markdown img),
+  .acp-msg.agent :global(img) {
+    max-width: 100%;
+    max-height: 320px;
+    object-fit: contain;
   }
   .acp-msg.markdown :global(p) {
     margin: 0 0 0.6em;

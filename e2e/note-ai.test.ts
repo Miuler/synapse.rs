@@ -11,6 +11,8 @@ let s: Session;
 let base: string[] = [];
 const FAKE_AGENT = join(import.meta.dirname, 'fixtures/note-ai-agent.ts');
 const NOTE = '# Nota\n\nPárrafo largo que hay que resumir.\n\nLENTO párrafo.\n';
+/** Imagen del ancho dado, para saber cuál se cargó. */
+const svg = (width: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="10"><rect width="${width}" height="10"/></svg>`;
 
 const lines = () =>
   s.browser.execute(() => [...document.querySelectorAll('.cm-content .cm-line')].map((l) => l.textContent)) as Promise<string[]>;
@@ -50,7 +52,7 @@ async function selectLine(index: number) {
 const clickAction = (action: string) => s.browser.$(`[data-testid="note-ai-toolbar"] button[data-action="${action}"]`).click();
 
 beforeAll(async () => {
-  s = await startApp({ 'nota.md': NOTE }, { isolated: true });
+  s = await startApp({ 'nota.md': NOTE, 'a/foto.svg': svg(11), 'b/foto.svg': svg(22), 'b/otra.md': '# Otra\n' }, { isolated: true });
   await s.browser.$('.file-tree-item[data-path="nota.md"]').waitForExist({ timeout: 30_000 });
   await s.browser.execute(() => (document.querySelector('.file-tree-item[data-path="nota.md"]') as HTMLElement).click());
   await paneReady(s);
@@ -154,6 +156,22 @@ it('parar durante la carga deja la nota intacta', async () => {
   expect(await body()).toEqual(base);
   expect(await s.browser.$('[data-testid="note-ai-result"]').isExisting()).toBe(false);
 }, 60_000);
+
+it('las imágenes con ruta relativa se cargan respecto a la nota adjunta, en el mensaje y en la respuesta', async () => {
+  await withStore(`
+    st.noteChat.push({ type: 'user', text: '![mía](foto.svg)', attachments: [{ kind: 'file', path: 'b/otra.md', name: 'otra.md' }] });
+    st.noteChat.push({ type: 'agent', text: '![suya](foto.svg) ![otra](../a/foto.svg) ![falta](no-existe.svg)' });
+  `);
+  const widths = () =>
+    s.browser.execute(() =>
+      ['mía', 'suya', 'otra', 'falta'].map((alt) => {
+        const img = document.querySelector<HTMLImageElement>(`[data-testid="note-ai-window"] img[alt="${alt}"]`);
+        return img?.hasAttribute('src') ? img.naturalWidth : null;
+      }),
+    ) as Promise<(number | null)[]>;
+  await s.browser.waitUntil(async () => JSON.stringify(await widths()) === '[22,22,11,null]', { timeout: 10_000 }).catch(() => {});
+  expect(await widths()).toEqual([22, 22, 11, null]);
+}, 30_000);
 
 it('minimizar deja la estrellita y la «x» cierra el chat', async () => {
   await s.browser.$('[data-testid="note-ai-minimize"]').click();
