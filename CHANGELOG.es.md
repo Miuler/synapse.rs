@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Tableros de GitHub: las tareas se referencian como `GH#n`; la columna «En curso» se conserva (como etiqueta); las etiquetas se pueden cambiar; los demás asignados se mantienen; las issues descartadas cuentan como canceladas; se traen más de 100 resultados; varias etiquetas en el filtro valen cualquiera.
 - Breadcrumb: las carpetas ya tienen menú contextual (mostrar en carpeta, copiar ruta relativa, completa y Synapse).
 
 ## [1.0.0-beta.20] - 2026-12-28

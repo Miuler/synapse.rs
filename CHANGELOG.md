@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- GitHub boards: tasks are referenced as `GH#n`; the «In progress» column is kept (as a label); labels can be changed; other assignees are preserved; discarded issues count as cancelled; more than 100 results are fetched; several labels in the filter match any of them.
 - Breadcrumb: folders now have a context menu (show in folder, copy relative, full and Synapse path).
 
 ## [1.0.0-beta.20] - 2026-12-28

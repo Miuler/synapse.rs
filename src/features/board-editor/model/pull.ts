@@ -5,7 +5,7 @@ import { fetchActivity, fetchIssues, filterQuery, type IssueError } from '../api
 import { changedIssues, receive } from './activity';
 import type { BoardDocument } from './board.svelte';
 import type { TaskFile } from './folder-board';
-import { applyPull, columnOf, usesFilter, type IssueProvider, type IssueSource } from './issue-sync';
+import { applyPull, asColumnState, columnOf, usesFilter, type IssueProvider, type IssueSource } from './issue-sync';
 
 export interface PullConflict {
   taskId: string;
@@ -55,8 +55,10 @@ export async function pullIssues(
     }
     query = compiled;
   }
-  const { items, requested, matched } = await fetchIssues(source, query, linkedIds(read()));
+  const { items: fetched, requested, matched } = await fetchIssues(source, query, linkedIds(read()));
   if (read().source?.scope !== source.scope) return [];
+  // También lo que se guarda en los archivos de cada tarea ve la columna como estado, no como etiqueta
+  const items = fetched.map((item) => asColumnState(read(), declared, item));
   const today = new Date().toLocaleDateString('sv-SE');
   const apply = () => applyPull(read(), declared, items, requested, today, matched);
   // En un tablero de carpeta, además, la actividad de lo que cambió

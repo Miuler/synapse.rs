@@ -127,6 +127,7 @@ export interface IssueProvider {
   task_prefix: string;
   scope_example: string;
   filter_criteria?: Criterion[];
+  capabilities?: { state_change: 'field' | 'open_closed' | 'transition' };
 }
 
 function statesOf(source: IssueSource, provider: IssueProvider, column: string): string[] {
@@ -146,6 +147,35 @@ export function columnOf(doc: BoardDocument, provider: IssueProvider, state: Iss
     doc.columns.find((c) => c.id === state.category)?.id ??
     listing((column) => statesOf(doc.source!, provider, column))
   );
+}
+
+const NATIVE_STATES = ['open', 'closed'];
+
+/** Las etiquetas que hacen de columna donde el proveedor solo sabe de abierta o cerrada (GitHub). */
+function stateLabels(doc: BoardDocument, provider: IssueProvider): string[] {
+  if (provider.capabilities?.state_change !== 'open_closed') return [];
+  return doc.columns
+    .flatMap((c) => statesOf(doc.source!, provider, c.id))
+    .filter((name) => !NATIVE_STATES.includes(name.toLowerCase()));
+}
+
+/** La tarea tal como la entiende el tablero: la etiqueta de columna es su estado, no una etiqueta más. */
+export function asColumnState(doc: BoardDocument, provider: IssueProvider, item: Issue): Issue {
+  const names = stateLabels(doc, provider).map((n) => n.toLowerCase());
+  if (names.length === 0) return item;
+  const isState = (label: string) => names.includes(label.toLowerCase());
+  const label = item.labels?.find(isState);
+  const labels = (item.labels ?? []).filter((l) => !isState(l));
+  if (!label || item.state.name !== 'open') return { ...item, labels };
+  const column = columnOf(doc, provider, { name: label, category: '' as Issue['state']['category'] });
+  return { ...item, labels, state: { name: label, category: (column ?? 'todo') as Issue['state']['category'] } };
+}
+
+/** Donde el estado es abierta o cerrada, la columna viaja como etiqueta junto a las demás. */
+function withStateLabel(doc: BoardDocument, provider: IssueProvider, fields: IssueFields, state: string, labels: string[]): IssueFields {
+  if (!stateLabels(doc, provider).length) return fields;
+  const native = NATIVE_STATES.includes(state.toLowerCase());
+  return { ...fields, state: native ? state : 'open', tags: [...labels, ...(native ? [] : [state])] };
 }
 
 const REMOTE_OPTIONAL = [
@@ -259,6 +289,7 @@ export function applyPull(
   matched?: string[],
 ): PullResult {
   const source = doc.source!;
+  items = items.map((item) => asColumnState(doc, provider, item));
   const byId = new Map(items.map((item) => [item.id, item]));
   const links: Record<string, IssueLink> = {};
   const conflicts: string[] = [];
@@ -465,14 +496,14 @@ export interface PushContext {
   editable?: string[];
 }
 
-/** Referencia que Azure DevOps usa para una tarea enlazada (`AB#12`). */
-const refOf = (link: IssueLink) => `AB#${link.id}`;
+/** Referencia de una tarea enlazada: `AB#12` en Azure DevOps, `GH#12` en GitHub. */
+const refOf = (source: IssueSource, link: IssueLink) => `${source.provider === 'github' ? 'GH' : 'AB'}#${link.id}`;
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 /** Las predecesoras del proveedor como ids locales: solo las de tareas enlazadas de este tablero. */
 function localPredecessors(refs: readonly string[] | undefined, source: IssueSource): string[] {
   const links = Object.entries(source.links ?? {});
-  return (refs ?? []).flatMap((ref) => links.filter(([, link]) => refOf(link) === ref).map(([id]) => id));
+  return (refs ?? []).flatMap((ref) => links.filter(([, link]) => refOf(source, link) === ref).map(([id]) => id));
 }
 
 /** Las dependencias de fin a inicio sin retraso de una tarea cuya tarea enlazada está en el tablero. */
@@ -487,7 +518,7 @@ export function buildPushPlan(
   { descriptions = {}, editable }: PushContext = {},
 ): PushPlan {
   const source = doc.source!;
-  const byId = new Map(items.map((item) => [item.id, item]));
+  const byId = new Map(items.map((item) => [item.id, asColumnState(doc, provider, item)]));
   const plan: PushPlan = { changes: [], unlinked: [], missing: [], unmapped: [], unsupported: [] };
 
   for (const task of doc.tasks) {
@@ -573,9 +604,9 @@ export function buildPushPlan(
     // Las dependencias de fin a inicio sin retraso van al proveedor como predecesoras; las que el tablero no conoce se conservan
     if (editable?.includes('dependsOn')) {
       const current = item.predecessors ?? [];
-      const linkedRefs = new Set(Object.values(source.links ?? {}).map(refOf));
+      const linkedRefs = new Set(Object.values(source.links ?? {}).map((link) => refOf(source, link)));
       const wanted = [
-        ...new Set([...linkedPredecessors(task, source).map((id) => refOf(source.links![id])), ...current.filter((ref) => !linkedRefs.has(ref))]),
+        ...new Set([...linkedPredecessors(task, source).map((id) => refOf(source, source.links![id])), ...current.filter((ref) => !linkedRefs.has(ref))]),
       ];
       if (!sameSet(wanted, current)) {
         change.predecessors = wanted;
@@ -719,7 +750,12 @@ export async function runPush(
         }).filter(([, value]) => value !== undefined),
       );
       if (Object.keys(fields).length) {
-        const item = await writer.update(change.item.id, change.item.revision, fields);
+        const doc = read();
+        const sent =
+          change.state !== undefined || change.tags !== undefined
+            ? withStateLabel(doc, provider, fields, change.state ?? change.item.state.name, change.tags ?? change.item.labels ?? [])
+            : fields;
+        const item = asColumnState(doc, provider, await writer.update(change.item.id, change.item.revision, sent));
         if (change.title !== undefined) link.title = cellText(item.title);
         if (change.predecessors !== undefined) link.predecessors = localPredecessors(item.predecessors, read().source!);
         if (change.state !== undefined) {
@@ -767,7 +803,7 @@ export async function runPush(
       const task = doc.tasks.find((t) => t.id === taskId);
       if (!task || doc.source?.links?.[taskId]) continue;
       const description = descriptions[taskId] || undefined;
-      let item = await writer.create(
+      const created = await writer.create(
         task.type || doc.source?.issue_type?.trim() || provider.default_issue_type,
         task.title,
         {
@@ -778,6 +814,7 @@ export async function runPush(
           iteration: task.iteration ?? doc.source?.new_iteration,
         },
       );
+      let item = asColumnState(doc, provider, created);
       // Nace en su estado inicial; la columna de la tarea se envía después
       const initial = columnOf(doc, provider, item.state) ?? doc.columns[0]?.id ?? 'todo';
       const link: IssueLink = {
@@ -796,10 +833,12 @@ export async function runPush(
       // El avance de aquí también va, si el tablero lo toma del proveedor
       const progress = doc.source?.progress_from && task.progress > 0 ? task.progress : undefined;
       if (moves || progress !== undefined) {
-        item = await writer.update(item.id, item.revision, {
+        const fields: IssueFields = {
           ...(moves && { state }),
           ...(progress !== undefined && { remaining_work: 100 - progress }),
-        });
+        };
+        const sent = moves ? withStateLabel(doc, provider, fields, state, item.labels ?? []) : fields;
+        item = asColumnState(doc, provider, await writer.update(item.id, item.revision, sent));
         if (moves) {
           link.state = item.state.name;
           link.column = task.status;

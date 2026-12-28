@@ -422,3 +422,62 @@ describe('etiquetas', () => {
     expect(change).toMatchObject({ tags: ['A'], conflict: true });
   });
 });
+
+describe('GitHub: solo abierta o cerrada', () => {
+  const github: IssueProvider = {
+    ...provider,
+    id: 'github',
+    default_states: { todo: ['open'], doing: ['in progress'], done: ['closed'] },
+    capabilities: { state_change: 'open_closed' },
+  };
+  const open = (labels: string[]): Issue => ({
+    ...item(1, 'A', 'open'),
+    state: { name: 'open', category: 'todo' },
+    labels,
+  });
+  const writer = (sent: unknown[]): IssueWriter => ({
+    update: async (_id, _rev, changes) => {
+      sent.push(changes);
+      return open(changes.tags ?? []);
+    },
+    create: async () => open([]),
+    comment: async () => null,
+    editComment: async () => null,
+  });
+
+  it('la etiqueta de columna decide la columna y no se ve como etiqueta', () => {
+    const doc = board([], {});
+    doc.source!.provider = 'github';
+    const out = applyPull(doc, github, [open(['in progress', 'bug'])], ['1'], '2026-02-02');
+    expect(out.doc.tasks[0]).toMatchObject({ status: 'doing', tags: ['bug'] });
+  });
+
+  it('al mover a En curso se envía la etiqueta, y al volver a traer se queda', async () => {
+    let doc = board([{ ...task('t1', 'A', 'doing'), tags: ['bug'] }], {
+      t1: { ...link(1, 'A', 'open', 'todo'), tags: ['bug'] },
+    });
+    doc.source!.provider = 'github';
+    const sent: unknown[] = [];
+    const plan = buildPushPlan(doc, github, [open(['bug'])]);
+    await runPush(github, writer(sent), () => doc, (id, l) => (doc.source!.links![id] = l), plan.changes, []);
+    expect(sent[0]).toMatchObject({ state: 'open', tags: ['bug', 'in progress'] });
+    doc = applyPull(doc, github, [open(['bug', 'in progress'])], ['1'], '2026-02-02').doc;
+    expect(doc.tasks[0]).toMatchObject({ status: 'doing', tags: ['bug'] });
+  });
+
+  it('una tarea creada en En curso nace con su etiqueta', async () => {
+    const doc = board([{ ...task('t1', 'A', 'doing'), tags: ['bug'] }]);
+    doc.source!.provider = 'github';
+    const sent: unknown[] = [];
+    await runPush(
+      github,
+      { ...writer(sent), create: async () => open(['bug']) },
+      () => doc,
+      (id, l) => (doc.source!.links = { ...doc.source!.links, [id]: l }),
+      [],
+      ['t1'],
+    );
+    expect(sent[0]).toMatchObject({ state: 'open', tags: ['bug', 'in progress'] });
+    expect(doc.source!.links!.t1).toMatchObject({ state: 'in progress', column: 'doing', tags: ['bug'] });
+  });
+});
