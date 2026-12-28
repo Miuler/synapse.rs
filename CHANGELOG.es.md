@@ -9,7 +9,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [Sin publicar] (Unreleased)
 
-## [1.0.0-beta.20] - 2026-12-26
+## [1.0.0-beta.20] - 2026-12-28
 
 ### Añadido
 
@@ -20,6 +20,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 - Búsqueda de archivos (Ctrl+O): ya no aparecen archivos en los que las letras escritas solo están sueltas y repartidas entre el nombre y la ruta. Cada palabra debe coincidir como letras seguidas, iniciales o comienzos de palabra.
 - Explorador: «Mover a…» busca y autocompleta solo carpetas, como Ctrl+O, en vez de pedir que se escriba la ruta.
+
+### Seguridad
+
+- Linux: se actualiza la biblioteca de D-Bus (`zbus`) para corregir un fallo con el que otro programa podía dejar a Synapse sin acceso al llavero ni a las notificaciones ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
 
 ## [1.0.0-beta.19] - 2026-12-23
 

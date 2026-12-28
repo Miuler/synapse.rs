@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.0.0-beta.20] - 2026-12-26
+## [1.0.0-beta.20] - 2026-12-28
 
 ### Added
 
@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - File search (Ctrl+O): it no longer lists files where the letters you typed are only scattered loosely across the name and path. Each word must match as consecutive letters, initials or beginnings of words.
 - Explorer: «Move to…» searches and completes only folders, like Ctrl+O, instead of asking for the path to be typed.
+
+### Security
+
+- Linux: updated the D-Bus library (`zbus`) to fix a flaw that let another program cut Synapse off from the keyring and notifications ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
 
 ## [1.0.0-beta.19] - 2026-12-23
 
