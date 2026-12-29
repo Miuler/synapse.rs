@@ -19,6 +19,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Breadcrumb: las carpetas ya tienen menú contextual (mostrar en carpeta, copiar ruta relativa, completa y Synapse).
 - Chat de agentes e IA de la nota: ya se ven las imágenes con ruta relativa a la nota, en los mensajes y en las respuestas.
 - Explorador: los archivos que la app no sabe abrir y las carpetas vacías ya aparecen y desaparecen solos cuando otro programa los crea o los borra, sin tener que recargar.
+- Notas: las imágenes y los dibujos de Excalidraw incrustados se actualizan cuando su archivo cambia en disco, y también al recargar.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

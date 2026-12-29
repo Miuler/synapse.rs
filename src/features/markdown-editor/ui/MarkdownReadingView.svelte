@@ -12,7 +12,7 @@
   import { appSettings } from '@entities/settings';
   import { renderUnifiedDiagramSvg, renderExcalidrawToSvg } from '@shared/lib/diagrams';
   import { vaultRepository, type GitFileStatusKind } from '@shared/repositories';
-  import { resolveVaultImageUrl, parseImageDimensions } from '../lib/image-resolver';
+  import { onVaultImagesChanged, resolveVaultImageUrl, parseImageDimensions } from '../lib/image-resolver';
   import { resolveMarkdownWikilinks } from '../lib/link-resolver';
   import { applyFolds, revealFolded, setAllFolds, toggleFold } from '../lib/reading-fold';
   import { findHeadingIndex, type HeadingTarget } from '../lib/heading-anchor';
@@ -715,6 +715,7 @@
   onMount(() => {
     renderDiagrams();
     renderImages();
+    return onVaultImagesChanged(() => void renderImages());
   });
 
   // Lee las notas que se incrustan con `![[nota#Título]]`

@@ -2,10 +2,13 @@ import { EditorView, Decoration, type DecorationSet, WidgetType } from '@codemir
 import { StateField, type EditorState } from '@codemirror/state';
 import { activeFilePathFacet } from './mermaid-extension';
 import { onNavigateFacet } from './wikilink-extension';
-import { extractImageTokens, resolveVaultImageUrl, type ImageToken } from './image-resolver';
+import { extractImageTokens, onVaultImagesChanged, resolveVaultImageUrl, type ImageToken } from './image-resolver';
 import { renderExcalidrawToSvg } from '@shared/lib/diagrams';
 import { vaultRepository } from '@shared/repositories';
 import { t } from '@shared/lib/i18n';
+
+/** Cómo dejar de escuchar los cambios de las imágenes, por el DOM de cada widget. */
+const stopWatching = new WeakMap<HTMLElement, () => void>();
 
 class ImageWidget extends WidgetType {
   constructor(
@@ -85,7 +88,7 @@ class ImageWidget extends WidgetType {
       const isDark = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark';
 
       // Cargar contenido del archivo de la bóveda y renderizar con caché
-      (async () => {
+      const renderDrawing = async () => {
         try {
           // Resolver ruta relativa completa
           let targetPath = this.token.src.trim().replace(/^['"]|['"]$/g, '').split('#')[0].trim();
@@ -102,7 +105,7 @@ class ImageWidget extends WidgetType {
           }
 
           const svgString = await renderExcalidrawToSvg(note.content, targetPath, isDark);
-          loadingPlaceholder.remove();
+          imgContainer.replaceChildren();
 
           if (svgString) {
             const svgWrapper = document.createElement('div');
@@ -130,7 +133,7 @@ class ImageWidget extends WidgetType {
             throw new Error(t('readingView.drawingSvgFailed'));
           }
         } catch (err: any) {
-          loadingPlaceholder.remove();
+          imgContainer.replaceChildren();
           const errorEl = document.createElement('div');
           errorEl.className = 'cm-image-error';
           errorEl.innerHTML = `
@@ -144,7 +147,9 @@ class ImageWidget extends WidgetType {
           imgContainer.appendChild(errorEl);
         }
         view.requestMeasure();
-      })();
+      };
+      void renderDrawing();
+      stopWatching.set(container, onVaultImagesChanged(() => void renderDrawing()));
 
       card.appendChild(imgContainer);
 
@@ -188,13 +193,18 @@ class ImageWidget extends WidgetType {
       view.focus();
     });
 
-    img.onload = () => {
+    const clearStatus = () => {
       loadingPlaceholder.remove();
+      imgContainer.querySelector('.cm-image-error')?.remove();
+    };
+
+    img.onload = () => {
+      clearStatus();
       view.requestMeasure();
     };
 
     img.onerror = () => {
-      loadingPlaceholder.remove();
+      clearStatus();
       const errorEl = document.createElement('div');
       errorEl.className = 'cm-image-error';
       errorEl.innerHTML = `
@@ -210,14 +220,18 @@ class ImageWidget extends WidgetType {
     };
 
     // Resolver URL asíncronamente
-    resolveVaultImageUrl(this.token.src, this.basePath).then((resolvedUrl) => {
-      if (resolvedUrl) {
+    const loadImage = async () => {
+      const resolvedUrl = await resolveVaultImageUrl(this.token.src, this.basePath);
+      if (!resolvedUrl) {
+        img.remove();
+        img.onerror?.(new Event('error'));
+      } else if (img.src !== resolvedUrl || !img.isConnected) {
         img.src = resolvedUrl;
         imgContainer.appendChild(img);
-      } else {
-        img.onerror?.(new Event('error'));
       }
-    });
+    };
+    void loadImage();
+    stopWatching.set(container, onVaultImagesChanged(() => void loadImage()));
 
     card.appendChild(imgContainer);
 
@@ -231,6 +245,11 @@ class ImageWidget extends WidgetType {
 
     container.appendChild(card);
     return container;
+  }
+
+  destroy(dom: HTMLElement) {
+    stopWatching.get(dom)?.();
+    stopWatching.delete(dom);
   }
 
   ignoreEvent(event: Event): boolean {

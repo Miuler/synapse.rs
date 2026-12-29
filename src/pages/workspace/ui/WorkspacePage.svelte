@@ -24,7 +24,7 @@
   import {agentStore} from "@entities/acp-agent";
   import {WelcomeScreen} from "@widgets/welcome-screen";
   import {VaultExplorer, listenDiagramRenderRequests} from "@features/vault-explorer";
-  import {MarkdownViewer, TableInsertButton, HeadingOutline, splitNavigationTarget, extractHeadingTree, headingPathAt, type HeadingTarget} from "@features/markdown-editor";
+  import {MarkdownViewer, TableInsertButton, refreshVaultImages, HeadingOutline, splitNavigationTarget, extractHeadingTree, headingPathAt, type HeadingTarget} from "@features/markdown-editor";
   import {MermanViewer} from "@features/merman-editor";
   import {MermaidViewer} from "@features/mermaid-editor";
   import {D2Viewer} from "@features/d2-editor";
@@ -760,6 +760,9 @@
   }
 
   async function handleReloadItems(targets: string[], reloadedFiles?: string[]) {
+    // Las imágenes incrustadas en las notas también se vuelven a leer
+    refreshVaultImages();
+
     // 1. Recargar metadatos generales de notas de la bóveda
     try {
       const notes = await vaultRepository.getNotes();

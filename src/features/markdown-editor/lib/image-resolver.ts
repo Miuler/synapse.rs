@@ -15,6 +15,56 @@ export interface ImageToken {
 
 const imageUrlCache = new Map<string, string>();
 
+const VAULT_IMAGE = /\.(?:png|jpe?g|webp|gif|svg|bmp|ico|avif|tiff?|excalidraw(?:\.md|\.json)?)$/i;
+
+// El webview guarda en caché cada URL de asset: una imagen que cambia en disco necesita otra URL
+let baseVersion = Date.now();
+/** Versión de las imágenes cambiadas desde entonces, por ruta relativa a la bóveda. */
+const changedVersions = new Map<string, number>();
+const imageListeners = new Set<() => void>();
+let lastVersion = baseVersion;
+
+/** Las imágenes de esas rutas (todas, si no se indican) se vuelven a leer del disco. */
+export function refreshVaultImages(paths?: string[]) {
+  const images = paths?.map((p) => p.replace(/\\/g, '/').replace(/^\.\//, '')).filter((p) => VAULT_IMAGE.test(p));
+  if (images?.length === 0) return;
+  lastVersion = Math.max(Date.now(), lastVersion + 1);
+  if (images) {
+    for (const path of images) changedVersions.set(path, lastVersion);
+  } else {
+    baseVersion = lastVersion;
+    changedVersions.clear();
+  }
+  imageUrlCache.clear();
+  for (const listener of [...imageListeners]) listener();
+}
+
+/** Avisa cuando hay que volver a pedir las imágenes; devuelve cómo dejar de escuchar. */
+export function onVaultImagesChanged(listener: () => void): () => void {
+  watchVaultImages();
+  imageListeners.add(listener);
+  return () => imageListeners.delete(listener);
+}
+
+let watching = false;
+function watchVaultImages() {
+  if (watching || !isTauriEnvironment()) return;
+  watching = true;
+  vaultApi
+    .onFilesChanged(({ paths, deleted }) => refreshVaultImages([...paths, ...deleted]))
+    .catch((err) => {
+      watching = false;
+      console.warn('No se pudieron vigilar los cambios de las imágenes:', err);
+    });
+}
+
+function versionedUrl(url: string, absPath: string): string {
+  const path = absPath.replace(/\\/g, '/');
+  let version = baseVersion;
+  for (const [changed, v] of changedVersions) if (path.endsWith(`/${changed}`)) version = Math.max(version, v);
+  return `${url}${url.includes('?') ? '&' : '?'}v=${version}`;
+}
+
 /**
  * Parsea especificaciones de tamaño comunes en Markdown / Obsidian, ej:
  * "Mi foto|300" -> width: "300px"
@@ -133,17 +183,21 @@ export async function resolveVaultImageUrl(rawSrc: string, basePath?: string | n
   // el webview lo lee directamente, sin pasar la imagen en base64 por el IPC. La data URL queda
   // como último recurso si la ruta no se puede resolver.
   if (isTauriEnvironment()) {
+    watchVaultImages();
+    const startedAt = lastVersion;
+    // Si algo cambió mientras se resolvía, esa URL ya es vieja: no se guarda
+    const remember = (url: string) => {
+      if (startedAt === lastVersion) imageUrlCache.set(cacheKey, url);
+      return url;
+    };
     try {
       const absPath = await vaultApi.resolveAssetFilePath(cleanSrc, basePath);
       if (absPath) {
-        const url = vaultApi.resolveAssetUrl(absPath);
-        imageUrlCache.set(cacheKey, url);
-        return url;
+        return remember(versionedUrl(vaultApi.resolveAssetUrl(absPath), absPath));
       }
       const dataUrl = await vaultApi.readAssetDataUrl(cleanSrc, basePath);
       if (dataUrl) {
-        imageUrlCache.set(cacheKey, dataUrl);
-        return dataUrl;
+        return remember(dataUrl);
       }
     } catch (err) {
       console.warn(`Error resolviendo ruta para imagen "${cleanSrc}":`, err);

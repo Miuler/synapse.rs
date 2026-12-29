@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Breadcrumb: folders now have a context menu (show in folder, copy relative, full and Synapse path).
 - Agent chat and note AI: images with a path relative to the note are now shown in messages and replies.
 - Explorer: files the app cannot open and empty folders now appear and disappear on their own when another program creates or deletes them, without having to reload.
+- Notes: embedded images and Excalidraw drawings are refreshed when their file changes on disk, and also when reloading.
 
 ## [1.0.0-beta.20] - 2026-12-28
 
