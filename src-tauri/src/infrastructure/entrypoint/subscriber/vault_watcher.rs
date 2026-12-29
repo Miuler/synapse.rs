@@ -22,7 +22,8 @@ use std::sync::RwLock;
 pub struct VaultFsChangeEvent {
     pub paths: Vec<String>,
     pub deleted: Vec<String>,
-    /// Creados o modificados que no se indexan: archivos no soportados y carpetas (acaban en `/`).
+    /// Creados o modificados que no se indexan: carpetas (acaban en `/`) y, solo si el explorador
+    /// los muestra, archivos no soportados.
     #[serde(default)]
     pub untracked: Vec<String>,
     /// Borrados que no estaban en el índice.
@@ -127,6 +128,7 @@ pub fn process_paths_batch(
     next_id: &Arc<AtomicU32>,
     on_change: &Arc<Mutex<Option<ChangeCallback>>>,
     observers: &Arc<RwLock<Vec<VaultChangeListener>>>,
+    show_unsupported: &AtomicBool,
     paths: Vec<PathBuf>,
 ) {
     if paths.is_empty() {
@@ -134,6 +136,7 @@ pub fn process_paths_batch(
     }
     let large_batch = paths.len() >= LARGE_BATCH_PATHS;
     let ignore_matcher = build_vault_ignore_matcher(vault_path);
+    let show_unsupported = show_unsupported.load(Ordering::Relaxed);
 
     let mut existing_paths = HashSet::new();
     let mut deleted_paths = HashSet::new();
@@ -212,7 +215,7 @@ pub fn process_paths_batch(
                     .is_some_and(|name| file_types.is_supported_file(name));
                 if supported {
                     existing_paths.insert(abs_path.clone());
-                } else {
+                } else if show_unsupported {
                     untracked.push(rel_path.to_string_lossy().replace('\\', "/"));
                 }
             }
@@ -235,7 +238,7 @@ pub fn process_paths_batch(
                     .any(|item| item.value().path.starts_with(&dir_prefix));
                 if is_tracked_dir {
                     deleted_paths.insert(rel_str);
-                } else {
+                } else if show_unsupported {
                     untracked_deleted.push(rel_str);
                 }
             }
@@ -542,6 +545,7 @@ impl VaultFsWatcher {
         shutdown_flag: Arc<AtomicBool>,
         on_change: Arc<Mutex<Option<ChangeCallback>>>,
         observers: Arc<RwLock<Vec<VaultChangeListener>>>,
+        show_unsupported: Arc<AtomicBool>,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let (tx, rx) = mpsc::channel::<PathBuf>();
         let filter_vault_path = vault_path.clone();
@@ -673,6 +677,7 @@ impl VaultFsWatcher {
                             &next_id,
                             &worker_on_change,
                             &worker_observers,
+                            &show_unsupported,
                             paths_to_process,
                         );
                     }

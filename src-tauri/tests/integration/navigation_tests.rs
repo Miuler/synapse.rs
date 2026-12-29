@@ -931,6 +931,38 @@ fn test_reload_paths_files_and_directories() {
 }
 
 #[test]
+fn test_fs_watcher_unsupported_files_only_when_shown() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let vault = dir.path().to_path_buf();
+    let engine = Arc::new(NavigationEngine::new(vault.clone(), cache.path().join("cache.bin")));
+    let (tx, rx) = std::sync::mpsc::channel();
+    engine.set_on_fs_change(Arc::new(move |evt| {
+        let _ = tx.send(evt);
+    }));
+    engine.spawn_fs_watcher(std::time::Duration::from_millis(50));
+    let wait = std::time::Duration::from_secs(5);
+
+    // Oculto: ni al crearlo ni al borrarlo. La carpeta, que llega después, sí avisa.
+    fs::write(vault.join("oculto.bin"), "x").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    fs::remove_file(vault.join("oculto.bin")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    fs::create_dir(vault.join("carpeta")).unwrap();
+    let evt = rx.recv_timeout(wait).unwrap();
+    assert_eq!(evt.untracked, ["carpeta/"]);
+    assert!(evt.untracked_deleted.is_empty());
+
+    engine.show_unsupported.store(true, Ordering::Relaxed);
+    fs::write(vault.join("visible.bin"), "x").unwrap();
+    assert_eq!(rx.recv_timeout(wait).unwrap().untracked, ["visible.bin"]);
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    while rx.try_recv().is_ok() {}
+    fs::remove_file(vault.join("visible.bin")).unwrap();
+    assert_eq!(rx.recv_timeout(wait).unwrap().untracked_deleted, ["visible.bin"]);
+}
+
+#[test]
 fn test_fs_watcher_creation_modification_and_deletion() {
     use std::io::Write;
 

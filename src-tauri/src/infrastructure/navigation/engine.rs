@@ -59,6 +59,8 @@ pub struct NavigationEngine {
         Mutex<Option<crate::infrastructure::entrypoint::subscriber::vault_watcher::ChangeCallback>>,
     >,
     pub change_listeners: Arc<RwLock<Vec<VaultChangeListener>>>,
+    /// El explorador muestra los archivos no soportados: el vigilante también avisa de ellos.
+    pub show_unsupported: Arc<AtomicBool>,
 }
 
 impl NavigationEngine {
@@ -170,6 +172,7 @@ impl NavigationEngine {
             file_types,
             sidebar_width: Arc::new(AtomicU32::new(initial_sidebar_width)),
             folders: Arc::new(folders),
+            show_unsupported: Arc::new(AtomicBool::new(false)),
             expanded_folders: Arc::new(expanded_folders),
             locked_files: Arc::new(locked_files),
             diff_visual_mode: Arc::new(RwLock::new(initial_diff_visual_mode)),
@@ -264,6 +267,7 @@ impl NavigationEngine {
             Arc::clone(&self.shutdown_flag),
             Arc::clone(&self.on_fs_change),
             Arc::clone(&self.change_listeners),
+            Arc::clone(&self.show_unsupported),
         ) {
             Ok(watcher) => {
                 if let Ok(mut lock) = self.fs_watcher.lock() {

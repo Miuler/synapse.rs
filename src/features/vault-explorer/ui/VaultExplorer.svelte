@@ -1883,8 +1883,8 @@
   }
 
   /**
-   * Cambios en disco que no pasan por el índice (archivos no soportados y carpetas, que acaban
-   * en `/`). Solo recarga las carpetas ya cargadas cuyo contenido cambia; devuelve si hubo alguna.
+   * Cambios en disco que no pasan por el índice: carpetas (acaban en `/`) y archivos no soportados
+   * (el vigilante solo avisa de estos si se están mostrando). Solo recarga las carpetas ya cargadas cuyo contenido cambia; devuelve si hubo alguna.
    */
   export async function refreshUntracked(changed: string[], deleted: string[]): Promise<boolean> {
     const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
@@ -1893,7 +1893,7 @@
     for (const entry of changed) {
       const isFolder = entry.endsWith('/');
       const path = isFolder ? entry.slice(0, -1) : entry;
-      if ((isFolder || showUnsupportedFiles) && !isListed(path)) folders.add(parentOf(path));
+      if (!isListed(path)) folders.add(parentOf(path));
     }
     for (const path of deleted) if (isListed(path)) folders.add(parentOf(path));
     const loaded = [...folders].filter((folder) => folderChildren[folder]);

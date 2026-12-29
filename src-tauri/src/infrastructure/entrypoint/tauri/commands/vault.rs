@@ -57,6 +57,13 @@ pub fn get_vault_directory_children(
         return Ok(Vec::new());
     };
 
+    // Solo el explorador lo indica, y vuelve a pedir las carpetas al cambiarlo o al abrir otra bóveda
+    if let Some(show) = include_unsupported {
+        engine
+            .show_unsupported
+            .store(show, std::sync::atomic::Ordering::Relaxed);
+    }
+
     let ignore_matcher =
         crate::infrastructure::entrypoint::subscriber::vault_watcher::build_vault_ignore_matcher(
             vault_path,
