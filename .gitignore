@@ -27,6 +27,7 @@ src-tauri/target
 *.sw?
 
 .synapse
+index.md
 
 # Archivos generados por herramientas, no del proyecto
 skills/
