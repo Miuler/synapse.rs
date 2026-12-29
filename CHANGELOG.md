@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Agent chat and note AI: images with a path relative to the note are now shown in messages and replies.
 - Explorer: files the app cannot open and empty folders now appear and disappear on their own when another program creates or deletes them, without having to reload.
 - Notes: embedded images and Excalidraw drawings are refreshed when their file changes on disk, and also when reloading.
+- Startup: a file opened while the app is still loading is no longer covered by an empty tab.
+- Diagram search: in very large diagrams the mark now covers the whole match.
+
+### Changed
+
+- Dependencies updated, among them Mermaid 13, D2 0.5, Merman 0.14, Three.js 0.188 and KaTeX 0.19, which fixes a minor security notice.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

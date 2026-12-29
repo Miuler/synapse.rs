@@ -25,6 +25,12 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Chat de agentes e IA de la nota: ya se ven las imágenes con ruta relativa a la nota, en los mensajes y en las respuestas.
 - Explorador: los archivos que la app no sabe abrir y las carpetas vacías ya aparecen y desaparecen solos cuando otro programa los crea o los borra, sin tener que recargar.
 - Notas: las imágenes y los dibujos de Excalidraw incrustados se actualizan cuando su archivo cambia en disco, y también al recargar.
+- Arranque: un archivo abierto mientras la app todavía carga ya no queda tapado por una pestaña vacía.
+- Búsqueda en diagramas: en los muy grandes la marca ya cubre toda la coincidencia.
+
+### Cambiado
+
+- Dependencias actualizadas, entre ellas Mermaid 13, D2 0.5, Merman 0.14, Three.js 0.188 y KaTeX 0.19, que corrige un aviso de seguridad leve.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

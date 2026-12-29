@@ -119,6 +119,10 @@
     timer = undefined;
     matches = measure();
     show(0);
+    // Con el diagrama alejado el webview redondea a píxeles enteros: ya acercado, se mide bien
+    tick().then(() => {
+      if (!timer) matches = measure();
+    });
   }
 
   function step(by: number) {
