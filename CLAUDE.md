@@ -2,6 +2,10 @@
 
 This file provides instructions and context for AI coding agents working on this project.
 
+**The project rules are in [AGENTS.md](AGENTS.md): read it before changing anything.**
+
+@AGENTS.md
+
 ## Build & Test
 
 _Add your build and test commands here_

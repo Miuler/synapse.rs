@@ -24,7 +24,7 @@
   import {agentStore} from "@entities/acp-agent";
   import {WelcomeScreen} from "@widgets/welcome-screen";
   import {VaultExplorer, listenDiagramRenderRequests} from "@features/vault-explorer";
-  import {MarkdownViewer, TableInsertButton, refreshVaultImages, HeadingOutline, splitNavigationTarget, extractHeadingTree, headingPathAt, type HeadingTarget} from "@features/markdown-editor";
+  import {MarkdownViewer, TableInsertButton, HeadingOutline, splitNavigationTarget, extractHeadingTree, headingPathAt, type HeadingTarget} from "@features/markdown-editor";
   import {MermanViewer} from "@features/merman-editor";
   import {MermaidViewer} from "@features/mermaid-editor";
   import {D2Viewer} from "@features/d2-editor";
@@ -93,7 +93,7 @@
     loadSupportedFileTypes,
     DEFAULT_APP_CONFIG,
   } from "@entities/file-type";
-  import {vaultApi, vaultItemStore, toVaultItem, toVaultFile, type VaultItem, type OpenedNote, type MarkdownViewMode} from "@entities/vault-item";
+  import {vaultApi, vaultItemStore, toVaultItem, toVaultFile, type VaultItem, type OpenedNote, type MarkdownViewMode, refreshVaultImages } from "@entities/vault-item";
   import { measured } from '@shared/lib/perf-probe';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { invokeTauri } from '@shared/repositories/tauri';
@@ -3045,7 +3045,8 @@
         if (openTabPaths.length === 0) {
           await restoreSidebarWidth();
           const restored = await restoreOpenTabsState();
-          if (!restored) {
+          // Mientras se restauraban, el usuario pudo abrir ya un archivo: no taparlo
+          if (!restored && openTabPaths.length === 0) {
             handleNewEmptyTab();
           }
           await refreshGitStatus();

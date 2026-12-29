@@ -12,12 +12,12 @@
   import { appSettings } from '@entities/settings';
   import { renderUnifiedDiagramSvg, renderExcalidrawToSvg } from '@shared/lib/diagrams';
   import { vaultRepository, type GitFileStatusKind } from '@shared/repositories';
-  import { onVaultImagesChanged, resolveVaultImageUrl, parseImageDimensions } from '../lib/image-resolver';
+  import { parseImageDimensions } from '../lib/image-resolver';
   import { resolveMarkdownWikilinks } from '../lib/link-resolver';
   import { applyFolds, revealFolded, setAllFolds, toggleFold } from '../lib/reading-fold';
   import { findHeadingIndex, type HeadingTarget } from '../lib/heading-anchor';
   import { expandSectionEmbeds, type EmbedLoader } from '../lib/section-embed';
-  import { vaultApi } from '@entities/vault-item';
+  import { vaultApi, onVaultImagesChanged, resolveVaultImageUrl } from '@entities/vault-item';
   import { mountBoardReferences } from '@entities/board';
   import { extractYouTubeId, getYouTubeThumbnailUrl } from '../lib/youtube';
   import { extractFrontmatterAndBody } from '../lib/frontmatter-extractor';

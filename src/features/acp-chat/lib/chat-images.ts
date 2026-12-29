@@ -1,4 +1,4 @@
-import { resolveVaultImageUrl } from '@features/markdown-editor';
+import { resolveVaultImageUrl } from '@entities/vault-item';
 import { localImagePath } from './image-paths';
 
 /**

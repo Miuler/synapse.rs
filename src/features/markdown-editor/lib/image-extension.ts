@@ -2,7 +2,8 @@ import { EditorView, Decoration, type DecorationSet, WidgetType } from '@codemir
 import { StateField, type EditorState } from '@codemirror/state';
 import { activeFilePathFacet } from './mermaid-extension';
 import { onNavigateFacet } from './wikilink-extension';
-import { extractImageTokens, onVaultImagesChanged, resolveVaultImageUrl, type ImageToken } from './image-resolver';
+import { onVaultImagesChanged, resolveVaultImageUrl } from '@entities/vault-item';
+import { extractImageTokens, type ImageToken } from './image-resolver';
 import { renderExcalidrawToSvg } from '@shared/lib/diagrams';
 import { vaultRepository } from '@shared/repositories';
 import { t } from '@shared/lib/i18n';

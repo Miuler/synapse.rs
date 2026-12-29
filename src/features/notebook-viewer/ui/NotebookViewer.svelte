@@ -9,7 +9,7 @@
   import { t } from '@shared/lib/i18n';
   import { isExternalUrl } from '@shared/lib/external-link';
   import { DomFindBar } from '@shared/ui/find-bar';
-  import { onVaultImagesChanged, resolveVaultImageUrl } from '@features/markdown-editor';
+  import { onVaultImagesChanged, resolveVaultImageUrl } from '@entities/vault-item';
   import { parseNotebook, reuseCells, type Notebook } from '../lib/notebook';
   import type { NotebookView } from '../lib/render';
 
