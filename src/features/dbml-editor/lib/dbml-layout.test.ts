@@ -134,6 +134,25 @@ describe('dbml-layout', () => {
     expect(ordersNode?.parentId).toBe(groupNodeId('schema', 'billing'));
   });
 
+  it('reserva espacio para las notas largas de grupo y las recorta si las tablas guardadas no dejan hueco', () => {
+    const conNota = (note: string): DbmlSchema => ({
+      ...SAMPLE_SCHEMA,
+      table_groups: [{ ...SAMPLE_SCHEMA.table_groups[0], note }],
+    });
+    const larga = 'Organization, Practitioner, Patient. Incluye tablas de apoyo de la plataforma '.repeat(2);
+    const tablaY = (s: DbmlSchema) =>
+      buildDbmlGraph(s, { groupBy: 'table_group' }).nodes.find((n) => n.id === tableNodeId('auth.users'))!
+        .position.y;
+    expect(tablaY(conNota(larga))).toBeGreaterThan(tablaY(conNota('Corta')));
+
+    const lineas = (savedPositions = {}) =>
+      buildDbmlGraph(conNota(larga), { groupBy: 'table_group', savedPositions }).nodes.find(
+        (n) => n.type === 'dbmlGroup',
+      )!.data.noteLines as number;
+    expect(lineas()).toBeGreaterThanOrEqual(4);
+    expect(lineas({ [tableNodeId('auth.users')]: { x: 28, y: 54 } })).toBe(1);
+  });
+
   it('en modo none no genera contenedores de grupo y conserva enums y notas', () => {
     const { nodes } = buildDbmlGraph(SAMPLE_SCHEMA, { groupBy: 'none' });
     expect(nodes.some((n) => n.type === 'dbmlGroup')).toBe(false);

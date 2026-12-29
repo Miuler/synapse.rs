@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- DBML diagrams: notes written in the header of a `TableGroup` or a table (`[note: '...']`) are now shown, and long group notes no longer end up behind the tables.
 - GitHub boards: tasks are referenced as `GH#n`; the «In progress» column is kept (as a label); labels can be changed; other assignees are preserved; discarded issues count as cancelled; more than 100 results are fetched; several labels in the filter match any of them.
 - Breadcrumb: folders now have a context menu (show in folder, copy relative, full and Synapse path).
 - Agent chat and note AI: images with a path relative to the note are now shown in messages and replies.

@@ -32,6 +32,16 @@ Table billing.orders {
 Ref: billing.orders.user_id > auth.users.id [delete: cascade]
 `;
 
+// Notas en la cabecera (`[note: ...]`), la del grupo lo bastante larga para ocupar varias líneas.
+const HEADER_NOTES_DBML = `Table platform.operator [note: 'Nota de tabla en cabecera'] {
+  id integer [pk]
+}
+
+TableGroup platform [color: #E67E22, note: 'HL7 FHIR R4: Organization, Practitioner, Patient. Incluye tablas de apoyo de la plataforma'] {
+  platform.operator
+}
+`;
+
 const BROKEN_DBML = `Table broken {
   id integer [pk]
 `;
@@ -39,6 +49,7 @@ const BROKEN_DBML = `Table broken {
 beforeAll(async () => {
   s = await startApp({
     'esquema.dbml': SAMPLE_DBML,
+    'notas.dbml': HEADER_NOTES_DBML,
     'roto.dbml': BROKEN_DBML,
   });
   await s.browser.$('.file-tree-item[data-path="esquema.dbml"]').waitForExist({ timeout: 30_000 });
@@ -126,4 +137,25 @@ it('exporta un archivo .dbml a SVG y PNG desde el explorador', async () => {
   expect(svg).toContain('<svg');
   expect(svg).toContain('users');
   expect(readFileSync(join(s.vault, 'esquema.png')).subarray(0, 4).equals(PNG_SIGNATURE)).toBe(true);
+}, 60_000);
+
+it('muestra las notas de cabecera de tablas y grupos sin que las tablas las tapen', async () => {
+  await s.browser.$('.file-tree-item[data-path="notas.dbml"]').click();
+  await s.browser.$('[data-dbml-table="platform.operator"]').waitForExist({ timeout: 15_000 });
+  await s.browser.$('.dbml-group-note').waitForExist({ timeout: 10_000 });
+  const r = await s.browser.execute(() => {
+    const note = document.querySelector('[data-dbml-group="platform"] .dbml-group-note')!;
+    const span = note.querySelector('span')!;
+    const table = document.querySelector('[data-dbml-table="platform.operator"]')!;
+    return {
+      group: note.textContent ?? '',
+      table: table.textContent ?? '',
+      gap: table.getBoundingClientRect().top - note.getBoundingClientRect().bottom,
+      clipped: span.scrollHeight - span.clientHeight,
+    };
+  });
+  expect(r.group).toContain('Incluye tablas de apoyo de la plataforma');
+  expect(r.table).toContain('Nota de tabla en cabecera');
+  expect(r.gap).toBeGreaterThanOrEqual(0);
+  expect(r.clipped).toBeLessThanOrEqual(1);
 }, 60_000);

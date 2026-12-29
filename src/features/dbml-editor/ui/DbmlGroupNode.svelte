@@ -26,7 +26,7 @@
     <span class="dbml-group-count">{groupData.count}</span>
   </div>
   {#if groupData.showNotes && groupData.note}
-    <div class="dbml-group-note">
+    <div class="dbml-group-note" title={groupData.note} style:--note-lines={groupData.noteLines}>
       <MessageSquareText size={11} />
       <span>{groupData.note}</span>
     </div>
@@ -85,11 +85,26 @@
 
   .dbml-group-note {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 5px;
-    padding: 4px 12px;
+    padding: 2px 12px;
     font-size: 11px;
+    line-height: 14px;
     color: var(--text-secondary, #57606a);
     font-style: italic;
+  }
+
+  .dbml-group-note :global(svg) {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .dbml-group-note span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--note-lines, 1);
+    line-clamp: var(--note-lines, 1);
+    overflow: hidden;
+    min-width: 0;
   }
 </style>

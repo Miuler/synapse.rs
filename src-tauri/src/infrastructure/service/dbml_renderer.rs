@@ -1,6 +1,6 @@
 use charts_rs::{DiagramLanguage, DiagramSeverity, dbml_to_svg_with_theme, validate_diagram};
 use dbml_rs::ast::{
-    Attribute, DatabaseType, Nullable, Relation, SchemaBlock, Value,
+    Attribute, DatabaseType, NoteBlock, Nullable, Relation, SchemaBlock, Value,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -277,6 +277,14 @@ fn qualified_id(schema: Option<&str>, name: &str) -> String {
     }
 }
 
+/// Nota de una tabla o grupo: el bloque `Note: '...'` o, si no hay, el atributo `[note: '...']`
+/// de la cabecera, que `dbml-rs` deja entre los atributos sin interpretar.
+fn resolve_note(block: Option<&NoteBlock>, attrs: Option<&[Attribute]>) -> Option<String> {
+    block
+        .map(|n| n.value.value.to_string())
+        .or_else(|| attrs.and_then(|a| find_attr_string(a, "note")))
+}
+
 fn find_attr_string(attrs: &[Attribute], key: &str) -> Option<String> {
     attrs.iter().find_map(|attr| {
         if attr.key.to_string.eq_ignore_ascii_case(key) {
@@ -382,7 +390,10 @@ fn convert_schema(ast: &SchemaBlock<'_>) -> DbmlSchemaDto {
             name,
             schema,
             alias,
-            note: tbl.note.as_ref().map(|n| n.value.value.to_string()),
+            note: resolve_note(
+                tbl.note.as_ref(),
+                tbl.settings.as_ref().map(|s| s.attributes.as_slice()),
+            ),
             header_color,
             columns,
         });
@@ -500,7 +511,10 @@ fn convert_schema(ast: &SchemaBlock<'_>) -> DbmlSchemaDto {
                 .collect();
             DbmlTableGroupDto {
                 name: tg.ident.to_string.clone(),
-                note: tg.note.as_ref().map(|n| n.value.value.to_string()),
+                note: resolve_note(
+                    tg.note.as_ref(),
+                    tg.settings.as_ref().map(|s| s.attributes.as_slice()),
+                ),
                 color,
                 tables: group_tables,
             }
@@ -713,6 +727,34 @@ Ref: billing.orders.user_id > auth.users.id [delete: cascade]
         assert_eq!(schema.refs[0].to_table, "auth.users");
         assert_eq!(schema.refs[0].relation, "n-1");
         assert_eq!(schema.refs[1].on_delete.as_deref(), Some("cascade"));
+    }
+
+    #[test]
+    fn lee_notas_de_cabecera_en_tablas_y_grupos() {
+        let source = r#"
+Table a.uno [headercolor: #3498db, note: 'Nota de tabla'] {
+  id integer [pk]
+}
+
+Table a.dos [note: 'Cabecera'] {
+  id integer [pk]
+  Note: 'Bloque'
+}
+
+TableGroup g [color: #E67E22, note: 'Operadores, auditoría y soporte'] {
+  a.uno
+  a.dos
+}
+"#;
+        let res = parse_dbml_schema(source);
+        let schema = res.schema.expect("esquema válido");
+        assert_eq!(schema.tables[0].note.as_deref(), Some("Nota de tabla"));
+        assert_eq!(schema.tables[1].note.as_deref(), Some("Bloque"));
+        assert_eq!(
+            schema.table_groups[0].note.as_deref(),
+            Some("Operadores, auditoría y soporte")
+        );
+        assert_eq!(schema.table_groups[0].color.as_deref(), Some("#E67E22"));
     }
 
     #[test]

@@ -20,6 +20,8 @@ export interface DbmlGroupNodeData extends Record<string, unknown> {
   note: string | null;
   color: string;
   showNotes: boolean;
+  /** Líneas de la nota que caben entre la cabecera y la primera tabla. */
+  noteLines: number;
   count: number;
 }
 
@@ -75,6 +77,12 @@ const COLUMN_NOTE_H = 18;
 const GROUP_PAD_X = 28;
 const GROUP_PAD_TOP = 54;
 const GROUP_PAD_BOTTOM = 28;
+// Medidas de la nota del grupo; deben coincidir con los estilos de DbmlGroupNode.svelte.
+const GROUP_HEADER_H = 36;
+const GROUP_NOTE_PAD_Y = 4;
+const GROUP_NOTE_LINE_H = 14;
+const GROUP_NOTE_SIDE_W = 40;
+const GROUP_NOTE_CHAR_W = 6;
 const GROUP_GAP_X = 48;
 const GROUP_GAP_Y = 44;
 const INNER_GAP_X = 44;
@@ -115,6 +123,12 @@ export function estimateTableHeight(
     if (showNotes && col.note) h += COLUMN_NOTE_H;
   }
   return Math.max(h + 12, 84);
+}
+
+/** Líneas que ocupa la nota de un grupo al ajustarse a su ancho (estimación holgada). */
+export function estimateGroupNoteLines(note: string, groupWidth: number): number {
+  const charsPerLine = Math.max(1, Math.floor((groupWidth - GROUP_NOTE_SIDE_W) / GROUP_NOTE_CHAR_W));
+  return Math.max(1, Math.ceil(note.length / charsPerLine));
 }
 
 export function formatRelationLabel(rel: DbmlRelation): string {
@@ -281,7 +295,11 @@ export function buildDbmlGraph(
     const childLayouts: { table: DbmlTable; x: number; y: number; h: number }[] = [];
 
     let innerX = GROUP_PAD_X;
-    let innerY = GROUP_PAD_TOP + (showNotes && grp.note ? 24 : 0);
+    const defaultGroupW = GROUP_PAD_X * 2 + colsPerRow * TABLE_WIDTH + (colsPerRow - 1) * INNER_GAP_X;
+    let innerY = GROUP_PAD_TOP;
+    if (showNotes && grp.note) {
+      innerY += 24 + (estimateGroupNoteLines(grp.note, defaultGroupW) - 1) * GROUP_NOTE_LINE_H;
+    }
     let innerRowH = 0;
     let maxRight = GROUP_PAD_X + TABLE_WIDTH;
 
@@ -306,6 +324,12 @@ export function buildDbmlGraph(
 
     const maxBottom = childLayouts.reduce((acc, c) => Math.max(acc, c.y + c.h), innerY + innerRowH);
     const groupW = maxRight + GROUP_PAD_X;
+    // Con posiciones guardadas puede haber menos hueco: la nota se recorta en vez de quedar bajo las tablas.
+    const firstTableY = Math.min(...childLayouts.map((c) => c.y));
+    const noteLines = Math.max(
+      1,
+      Math.floor((firstTableY - GROUP_HEADER_H - GROUP_NOTE_PAD_Y) / GROUP_NOTE_LINE_H),
+    );
     const groupH = maxBottom + GROUP_PAD_BOTTOM;
 
     if (cursorX > 40 && cursorX + groupW > MAX_ROW_WIDTH) {
@@ -331,6 +355,7 @@ export function buildDbmlGraph(
         note: grp.note,
         color: grp.color,
         showNotes,
+        noteLines,
         count: grp.tables.length,
       } satisfies DbmlGroupNodeData,
     });

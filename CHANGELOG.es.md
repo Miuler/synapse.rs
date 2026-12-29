@@ -19,6 +19,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Diagramas DBML: ya se ven las notas escritas en la cabecera de un `TableGroup` o de una tabla (`[note: '...']`), y las notas largas de grupo ya no quedan tapadas por las tablas.
 - Tableros de GitHub: las tareas se referencian como `GH#n`; la columna «En curso» se conserva (como etiqueta); las etiquetas se pueden cambiar; los demás asignados se mantienen; las issues descartadas cuentan como canceladas; se traen más de 100 resultados; varias etiquetas en el filtro valen cualquiera.
 - Breadcrumb: las carpetas ya tienen menú contextual (mostrar en carpeta, copiar ruta relativa, completa y Synapse).
 - Chat de agentes e IA de la nota: ya se ven las imágenes con ruta relativa a la nota, en los mensajes y en las respuestas.
