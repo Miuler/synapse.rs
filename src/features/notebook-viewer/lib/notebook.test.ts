@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { ansiToHtml } from './ansi';
-import { parseNotebook } from './notebook';
+import { describeOutput, parseNotebook, reuseCells } from './notebook';
 
 const nb = (cells: unknown[], extra = {}) => parseNotebook(JSON.stringify({ nbformat: 4, cells, ...extra }));
-const outputs = (...list: unknown[]) => nb([{ cell_type: 'code', source: '', outputs: list }]).cells[0].outputs;
+const outputs = (...list: unknown[]) => nb([{ cell_type: 'code', source: '', outputs: list }]).cells[0].outputs.map(describeOutput);
 
 describe('parseNotebook', () => {
   it('lee las celdas, el lenguaje y los textos en lista de líneas', () => {
@@ -16,8 +16,12 @@ describe('parseNotebook', () => {
       { metadata: { language_info: { name: 'R' } } },
     );
     expect(language).toBe('r');
-    expect(cells.map((c) => [c.type, c.source, c.count])).toEqual([['markdown', '# Uno\ndos', null], ['code', 'x', 3], ['raw', 'crudo', null]]);
-    expect(cells[0].attachments).toEqual({ 'a.png': 'data:image/png;base64,QUJD' });
+    expect(cells.map((c) => [c.cell_type, c.source, c.execution_count])).toEqual([
+      ['markdown', '# Uno\ndos', null],
+      ['code', 'x', 3],
+      ['markdown', '```\ncrudo\n```', null],
+    ]);
+    expect(cells[0].attachments).toEqual({ 'a.png': { 'image/png': 'QUJD' } });
   });
 
   it('junta la salida de texto seguida y separa la de errores', () => {
@@ -31,7 +35,8 @@ describe('parseNotebook', () => {
   it('elige la versión más fiel de cada resultado', () => {
     const data = (d: object) => outputs({ output_type: 'display_data', data: d })[0];
     expect(data({ 'text/plain': '<Figure>', 'image/png': 'QUJD' })).toEqual({ type: 'image', src: 'data:image/png;base64,QUJD' });
-    expect(data({ 'text/plain': 'df', 'text/html': '<table></table>' })).toEqual({ type: 'html', text: '<table></table>' });
+    expect(data({ 'text/plain': 'df', 'text/html': '<table></table>' })).toEqual({ type: 'default' });
+    expect(data({ 'text/latex': '$x$', 'text/plain': 'x' })).toEqual({ type: 'default' });
     expect(data({ 'text/plain': '42' })).toEqual({ type: 'text', text: '42' });
     // Gráfico interactivo: no se ejecuta
     expect(data({ 'text/html': '<div></div><script>1</script>', 'text/plain': 'x' })).toEqual({ type: 'unsupported', mime: 'text/html' });
@@ -48,7 +53,17 @@ describe('parseNotebook', () => {
       }),
     );
     expect(cells[0].source).toBe('## T');
-    expect(cells[1]).toMatchObject({ source: 'x', count: 1, outputs: [{ type: 'text', text: '1' }] });
+    expect(cells[1]).toMatchObject({ source: 'x', execution_count: 1 });
+    expect(cells[1].outputs.map(describeOutput)).toEqual([{ type: 'text', text: '1' }]);
+  });
+
+  it('al recargar conserva las celdas que no cambiaron, también las repetidas', () => {
+    const code = (source: string) => ({ cell_type: 'code', source, outputs: [] });
+    const before = nb([code('a'), code('a'), code('b')]);
+    const after = reuseCells(nb([code('a'), code('c'), code('a')]), before);
+    expect(after.cells[0]).toBe(before.cells[0]);
+    expect(after.cells[2]).toBe(before.cells[1]);
+    expect(after.cells[1].source).toBe('c');
   });
 
   it('rechaza lo que no es un cuaderno', () => {

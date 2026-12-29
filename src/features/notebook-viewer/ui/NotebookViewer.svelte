@@ -1,6 +1,8 @@
 <script lang="ts">
   // Visor de cuadernos de Jupyter (.ipynb) en solo lectura: celdas de texto y de código con los
-  // resultados que tienen guardados. No ejecuta nada.
+  // resultados que tienen guardados. Los pinta jupyter-kit, que se carga al abrir el primero. No
+  // ejecuta nada.
+  import { onDestroy } from 'svelte';
   import { ExternalLink, TriangleAlert } from 'lucide-svelte';
   import { vaultRepository } from '@shared/repositories';
   import { systemApi } from '@shared/api';
@@ -8,10 +10,8 @@
   import { isExternalUrl } from '@shared/lib/external-link';
   import { DomFindBar } from '@shared/ui/find-bar';
   import { onVaultImagesChanged, resolveVaultImageUrl } from '@features/markdown-editor';
-  import '@shared/lib/markdown-callouts/callouts.css';
-  import { ansiToHtml } from '../lib/ansi';
-  import { parseNotebook, type Notebook } from '../lib/notebook';
-  import { cellLanguage, loadHighlighter, renderNotebookHtml, renderNotebookMarkdown, type Highlighter } from '../lib/render';
+  import { parseNotebook, reuseCells, type Notebook } from '../lib/notebook';
+  import type { NotebookView } from '../lib/render';
 
   interface Props {
     /** Ruta relativa a la bóveda */
@@ -28,9 +28,17 @@
   let notebook = $state.raw<Notebook | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
-  let highlight = $state.raw<Highlighter | null>(null);
+  let host = $state<HTMLDivElement | null>(null);
+  let view: (NotebookView & { language: string }) | null = null;
   let scroller = $state<HTMLDivElement | null>(null);
+  let shownPath = '';
   let generation = 0;
+
+  function closeView() {
+    view?.destroy();
+    view = null;
+  }
+  onDestroy(closeView);
 
   async function load(file: string) {
     const gen = ++generation;
@@ -41,12 +49,19 @@
         await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
         return read();
       });
-      if (gen !== generation) return;
-      notebook = next;
+      const { mountNotebook } = await import('../lib/render');
+      if (gen !== generation || !host) return;
+      const shown = reuseCells(next, file === shownPath ? notebook : null);
+      if (view && view.language !== shown.language) closeView(); // el lenguaje se fija al crearla
+      if (view) view.update(shown);
+      else view = { ...mountNotebook(host, shown, (root) => void loadImages(root)), language: shown.language };
+      notebook = shown;
+      shownPath = file;
       error = null;
     } catch (e) {
       if (gen !== generation) return;
       console.error('[NotebookViewer] No se pudo leer el cuaderno.', { path: file, error: e });
+      closeView();
       notebook = null;
       error = t('notebookViewer.errorCorrupt');
     }
@@ -59,22 +74,14 @@
     return () => generation++;
   });
 
-  void loadHighlighter().then(
-    (h) => (highlight = h),
-    (e) => console.warn('No se pudo cargar el coloreado de código:', e),
-  );
-
   // Imágenes de la bóveda: al pintar, y otra vez si cambian en disco
-  async function loadImages() {
-    for (const img of scroller?.querySelectorAll<HTMLImageElement>('img[data-vault-src]') ?? []) {
+  async function loadImages(root: HTMLElement | null) {
+    for (const img of root?.querySelectorAll<HTMLImageElement>('img[data-vault-src]') ?? []) {
       const url = await resolveVaultImageUrl(img.dataset.vaultSrc!, path);
       if (url && img.src !== url) img.src = url;
     }
   }
-  $effect(() => {
-    if (notebook && scroller) void loadImages();
-  });
-  $effect(() => onVaultImagesChanged(() => void loadImages()));
+  $effect(() => onVaultImagesChanged(() => void loadImages(host)));
 
   // Un enlace relativo sacaría al webview de la app: se abre en Synapse
   function onClick(event: MouseEvent) {
@@ -126,44 +133,10 @@
         <p class="error-title">{error}</p>
         <p class="error-path">{path}</p>
       </div>
-    {:else if notebook}
-      <div class="notebook-body">
-        {#if !notebook.cells.length}<p class="notebook-empty">{t('notebookViewer.empty')}</p>{/if}
-        {#each notebook.cells as cell, i (i)}
-          {#if cell.type === 'markdown'}
-            <div class="nb-cell nb-markdown markdown-body">{@html renderNotebookMarkdown(cell.source, cell.attachments)}</div>
-          {:else}
-            <div class="nb-cell nb-code">
-              {#if cell.source.trim()}
-                {@const colored = cell.type === 'code' ? highlight?.(cell.source, cellLanguage(cell.source, notebook.language)) : null}
-                <div class="nb-row">
-                  <span class="nb-prompt">{cell.type === 'code' ? `[${cell.count ?? ' '}]` : ''}</span>
-                  <pre class="nb-source"><code>{#if colored}{@html colored}{:else}{cell.source}{/if}</code></pre>
-                </div>
-              {/if}
-              {#each cell.outputs as output, j (j)}
-                <div class="nb-row">
-                  <span class="nb-prompt"></span>
-                  <div class="nb-output" class:nb-stderr={output.type === 'text' && output.stream === 'stderr'} class:nb-traceback={output.type === 'error'}>
-                    {#if output.type === 'text' || output.type === 'error'}
-                      <pre>{@html ansiToHtml(output.text)}</pre>
-                    {:else if output.type === 'image'}
-                      <img src={output.src} alt={t('notebookViewer.outputImage')} />
-                    {:else if output.type === 'html'}
-                      <div class="nb-html">{@html renderNotebookHtml(output.text)}</div>
-                    {:else if output.type === 'markdown'}
-                      <div class="markdown-body">{@html renderNotebookMarkdown(output.text)}</div>
-                    {:else if output.type === 'unsupported'}
-                      <p class="nb-unsupported">{t('notebookViewer.unsupportedOutput', { type: output.mime })}</p>
-                    {/if}
-                  </div>
-                </div>
-              {/each}
-            </div>
-          {/if}
-        {/each}
-      </div>
+    {:else if notebook && !notebook.cells.length}
+      <p class="notebook-empty">{t('notebookViewer.empty')}</p>
     {/if}
+    <div class="notebook-body" class:hidden={!!error} bind:this={host}></div>
   </div>
 </div>
 
@@ -220,54 +193,71 @@
     margin: 0 auto;
     padding: 20px 24px 60px;
   }
-  .nb-cell {
-    margin-bottom: 14px;
+  .hidden {
+    display: none;
   }
-  .nb-markdown {
-    padding-left: 56px;
-  }
-  .nb-markdown :global(img),
-  .nb-output :global(img) {
-    max-width: 100%;
-  }
-  .nb-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 4px;
-  }
-  .nb-prompt {
-    flex: 0 0 48px;
-    padding-top: 9px;
-    text-align: right;
-    font-family: var(--code-font, monospace);
-    font-size: 11px;
-    color: var(--text-secondary);
-    user-select: none;
-  }
-  pre {
+  .notebook-empty {
     margin: 0;
-    font-family: var(--code-font, monospace);
+    padding: 20px 24px 0;
+    text-align: center;
     font-size: 13px;
+    font-style: italic;
+    color: var(--text-secondary);
+  }
+
+  /* El tema de jupyter-kit pone la forma; los colores fijos se cambian por los del tema de Synapse */
+  .notebook-body :global(.jknb-root) {
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .notebook-body :global(.jknb-root .cell) {
+    margin: 0 0 12px;
+    border-left-color: transparent;
+  }
+  .notebook-body :global(.jknb-root pre),
+  .notebook-body :global(.jknb-root code) {
+    font-family: var(--code-font, monospace);
     line-height: 1.5;
+    color: var(--text-primary);
   }
-  .nb-source {
-    flex: 1;
-    min-width: 0;
-    padding: 8px 12px;
-    overflow-x: auto;
-    border: 1px solid var(--border-primary);
-    border-radius: 6px;
+  .notebook-body :global(.jknb-root .prompt) {
+    font-family: var(--code-font, monospace);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .notebook-body :global(.jknb-root .input_area),
+  .notebook-body :global(.jknb-root .text_cell_render pre) {
     background: var(--bg-secondary);
+    border-color: var(--border-primary);
+    border-radius: 6px;
   }
-  .nb-source code {
+  .notebook-body :global(.jknb-root .input_area pre) {
+    padding: 8px 12px;
+  }
+  .notebook-body :global(.jknb-root pre code) {
     padding: 0;
     border: 0;
     background: none;
-    font: inherit;
-    color: inherit;
   }
-  /* `contain`: el HTML de un resultado no puede salirse de su sitio ni tapar la app */
-  .nb-output {
+  .notebook-body :global(.jknb-root .text_cell_render blockquote) {
+    border-left-color: var(--border-primary);
+    color: var(--text-secondary);
+  }
+  .notebook-body :global(.jknb-root .text_cell_render a) {
+    color: var(--accent);
+  }
+  /* `contain`: el HTML de una celda no puede salirse de su sitio ni tapar la app */
+  .notebook-body :global(.jknb-root .text_cell_render) {
+    contain: paint;
+  }
+  .notebook-body :global(.jknb-root .output_area) {
+    display: flex;
+    margin-top: 4px;
+  }
+  .notebook-body :global(.jknb-root .output_subarea) {
     flex: 1;
     min-width: 0;
     max-height: 600px;
@@ -276,74 +266,68 @@
     contain: paint;
     border-radius: 6px;
   }
-  .nb-output pre {
+  .notebook-body :global(.jknb-root .output_subarea pre) {
+    padding: 0;
     white-space: pre-wrap;
     word-break: break-word;
   }
-  .nb-output img {
+  .notebook-body :global(.jknb-root .output_html table:not(.dataframe)) {
+    border-collapse: collapse;
+  }
+  .notebook-body :global(.jknb-root .output_html table:not(.dataframe) :is(th, td)) {
+    padding: 4px 8px;
+    border: 1px solid var(--border-primary);
+  }
+  .notebook-body :global(.jknb-root .nb-output-image img) {
     display: block;
     background: #fff;
   }
-  .nb-stderr {
+  .notebook-body :global(.jknb-root .nb-stderr) {
     background: color-mix(in srgb, #d29922 12%, transparent);
   }
-  .nb-traceback {
+  .notebook-body :global(.jknb-root .nb-output-error) {
     background: color-mix(in srgb, #cf222e 10%, transparent);
   }
-  .nb-unsupported,
-  .notebook-empty {
-    margin: 4px 0;
+  .notebook-body :global(.jknb-root .nb-output-unsupported) {
     font-size: 13px;
     font-style: italic;
     color: var(--text-secondary);
   }
-  .nb-html {
-    font-size: 13px;
-  }
-  .nb-html :global(table) {
-    border-collapse: collapse;
-  }
-  .nb-html :global(th),
-  .nb-html :global(td) {
-    padding: 4px 10px;
-    border: 1px solid var(--border-primary);
-    text-align: right;
-  }
-  .nb-html :global(th) {
-    background: var(--bg-secondary);
-  }
 
-  .nb-source :global(.hljs-keyword),
-  .nb-source :global(.hljs-literal),
-  .nb-source :global(.hljs-built_in) {
+  .notebook-body :global(.tok-keyword) {
     color: var(--syntax-keyword, #cf222e);
   }
-  .nb-source :global(.hljs-comment) {
+  .notebook-body :global(.tok-comment) {
     color: var(--syntax-comment, #6e7781);
     font-style: italic;
   }
-  .nb-source :global(.hljs-string) {
+  .notebook-body :global(.tok-string),
+  .notebook-body :global(.tok-string2) {
     color: var(--syntax-string, #0a3069);
   }
-  .nb-source :global(.hljs-number) {
+  .notebook-body :global(.tok-number),
+  .notebook-body :global(.tok-bool),
+  .notebook-body :global(.tok-null) {
     color: var(--syntax-number, #0550ae);
   }
-  .nb-source :global(.hljs-title) {
+  .notebook-body :global(.tok-definition),
+  .notebook-body :global(.tok-functionName) {
     color: var(--syntax-function, #8250df);
   }
-  .nb-source :global(.hljs-meta),
-  .nb-source :global(.hljs-type) {
+  .notebook-body :global(.tok-typeName),
+  .notebook-body :global(.tok-className),
+  .notebook-body :global(.tok-meta) {
     color: var(--syntax-type, #953800);
   }
 
-  .nb-output :global(.ansi-bold) { font-weight: 600; }
-  .nb-output :global(.ansi-1) { color: #d1363f; }
-  .nb-output :global(.ansi-2) { color: #2c974b; }
-  .nb-output :global(.ansi-3) { color: #b7791f; }
-  .nb-output :global(.ansi-4) { color: #3b82d6; }
-  .nb-output :global(.ansi-5) { color: #a855c7; }
-  .nb-output :global(.ansi-6) { color: #1f97a3; }
-  .nb-output :global(.ansi-7) { color: var(--text-secondary); }
+  .notebook-body :global(.ansi-bold) { font-weight: 600; }
+  .notebook-body :global(.ansi-1) { color: #d1363f; }
+  .notebook-body :global(.ansi-2) { color: #2c974b; }
+  .notebook-body :global(.ansi-3) { color: #b7791f; }
+  .notebook-body :global(.ansi-4) { color: #3b82d6; }
+  .notebook-body :global(.ansi-5) { color: #a855c7; }
+  .notebook-body :global(.ansi-6) { color: #1f97a3; }
+  .notebook-body :global(.ansi-7) { color: var(--text-secondary); }
 
   .notebook-error {
     display: flex;

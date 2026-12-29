@@ -12,7 +12,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Añadido
 
 - Reproductor de vídeo y audio: los archivos `.mp4`, `.webm`, `.mp3`, `.wav` y `.ogg` se reproducen en una pestaña.
-- Cuadernos de Jupyter (`.ipynb`): se ven el texto, el código y los resultados guardados, en solo lectura, y la búsqueda de contenido encuentra el texto y el código de sus celdas.
+- Cuadernos de Jupyter (`.ipynb`): se ven el texto, las fórmulas, el código y los resultados guardados, en solo lectura, y la búsqueda de contenido encuentra el texto y el código de sus celdas.
 - Visor 3D: también se abren modelos `.gltf`, `.stl`, `.obj` y `.3mf`, con sus materiales y texturas.
 - Explorador: un botón de la barra muestra u oculta los archivos que la app no sabe abrir, atenuados y con un icono «?»; al pulsar uno se muestra en el gestor de archivos del sistema.
 - Modelos 3D: los archivos `.glb` se abren en una pestaña donde el modelo se puede girar, acercar y mover con el ratón. La vista se actualiza cuando el archivo cambia en disco, sin perder la cámara.
