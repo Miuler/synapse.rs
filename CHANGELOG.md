@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Explorer: a toolbar button shows or hides the files the app cannot open, dimmed and marked with a “?” icon; clicking one shows it in the system file manager.
+- 3D models: `.glb` files open in a tab where the model can be rotated, zoomed and moved with the mouse. The view is refreshed when the file changes on disk, keeping the camera.
 
 ### Fixed
 

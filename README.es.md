@@ -72,7 +72,7 @@ Más opciones de verificación (`sha256sum`, `gh attestation verify`) en [SECURI
 
 ### 3. 🔍 Búsqueda Rápida e Indexación Profunda
 - **Quick Open (`Ctrl+O`):** Búsqueda difusa en memoria mediante Nucleo Matcher (< 2 ms de respuesta).
-- **Filtros por categoría (`kind:`):** Acota búsquedas por tipo de recurso: `kind:pdf`, `kind:markdown`, `kind:d2`, `kind:mermaid`, `kind:excalidraw`, `kind:bpmn`, `kind:word`, `kind:excel` o `kind:code`.
+- **Filtros por categoría (`kind:`):** Acota búsquedas por tipo de recurso: `kind:pdf`, `kind:markdown`, `kind:d2`, `kind:mermaid`, `kind:excalidraw`, `kind:bpmn`, `kind:word`, `kind:excel`, `kind:model` o `kind:code`.
 - **Filtro de encabezados (`hs:` / `headings:`):** Busca secciones y subtítulos directamente desde `Ctrl+O` o la búsqueda global (`Ctrl+Shift+F`), mostrando el título indexado y el texto inmediato.
 - **Búsqueda Full-Text (Tantivy):** Motor de texto completo en Rust estilo Lucene que entiende identificadores (`camelCase`, `snake_case`, `kebab-case`) y busca dentro de `.pdf`, Word (`.docx`), hojas de cálculo (por hojas y filas), XML/BPMN/ArchiMate (sin ruido de coordenadas) y rutas de claves YAML/JSON.
 

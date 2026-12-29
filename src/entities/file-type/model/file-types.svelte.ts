@@ -10,6 +10,7 @@ export interface SupportedFileTypes {
   code: string[];
   word?: string[];
   excel?: string[];
+  models?: string[];
 }
 
 export interface IgnoredConfig {
@@ -84,6 +85,7 @@ class FileTypesManager {
       this.fileTypes.code,
       this.fileTypes.word,
       this.fileTypes.excel,
+      this.fileTypes.models,
     ];
     for (const group of groups) {
       if (!Array.isArray(group)) continue;
@@ -213,6 +215,11 @@ class FileTypesManager {
     return this.isWordFile(path) || this.isExcelFile(path);
   }
 
+  /** Modelo 3D (`.glb`): se ve en Synapse, en solo lectura. */
+  isModelFile(path: string | null | undefined): boolean {
+    return this.matchesExtension(path, this.fileTypes.models || ['glb']);
+  }
+
   isSupportedFile(path: string | null | undefined): boolean {
     return (
       this.isImageFile(path) ||
@@ -223,7 +230,8 @@ class FileTypesManager {
       this.isDrawioFile(path) ||
       this.isPdfFile(path) ||
       this.isCodeFile(path) ||
-      this.isOfficeFile(path)
+      this.isOfficeFile(path) ||
+      this.isModelFile(path)
     );
   }
 }
@@ -249,4 +257,5 @@ export const isWordFile = (path: string | null | undefined) => fileTypesManager.
 export const isDocxFile = (path: string | null | undefined) => fileTypesManager.isDocxFile(path);
 export const isExcelFile = (path: string | null | undefined) => fileTypesManager.isExcelFile(path);
 export const isOfficeFile = (path: string | null | undefined) => fileTypesManager.isOfficeFile(path);
+export const isModelFile = (path: string | null | undefined) => fileTypesManager.isModelFile(path);
 export const isSupportedFile = (path: string | null | undefined) => fileTypesManager.isSupportedFile(path);

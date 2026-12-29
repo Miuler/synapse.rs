@@ -9,6 +9,7 @@
     Workflow,
     Binary,
     FileCog,
+    FileBox,
     FileSpreadsheet,
     Bot,
     Folder,
@@ -42,7 +43,7 @@
   const fileExt = $derived((extension || fileName.split('.').pop() || '').toLowerCase());
 
   // Clasificador de tipos de archivo para theming y variantes de icono
-  type FileCategory = 'agent' | 'folder' | 'markdown' | 'rust' | 'code' | 'image' | 'pdf' | 'word' | 'excel' | 'json' | 'config' | 'diagram' | 'git' | 'binary' | 'default';
+  type FileCategory = 'agent' | 'folder' | 'markdown' | 'rust' | 'code' | 'image' | 'pdf' | 'word' | 'excel' | 'json' | 'config' | 'diagram' | 'git' | 'binary' | 'model' | 'default';
 
   const category = $derived((): FileCategory => {
     if (kind === 'agent') return 'agent';
@@ -51,6 +52,7 @@
     if (kind === 'pdf') return 'pdf';
     if (kind === 'image') return 'image';
     if (kind === 'markdown') return 'markdown';
+    if (kind === 'model') return 'model';
 
     if (fileName === '.gitignore' || fileName === '.gitmodules') return 'git';
     if (fileName.endsWith('.lock') || fileName.endsWith('.lockb')) return 'config';
@@ -64,6 +66,7 @@
     if (fileTypesManager.isPdfFile(fileName) || fileExt === 'pdf') return 'pdf';
     if (fileTypesManager.isWordFile(fileName) || ['docx', 'doc', 'docm', 'dot', 'dotx'].includes(fileExt)) return 'word';
     if (fileTypesManager.isExcelFile(fileName) || ['xlsx', 'xls', 'xlsm', 'xlt', 'xltx'].includes(fileExt)) return 'excel';
+    if (fileTypesManager.isModelFile(fileName)) return 'model';
     if (fileExt === 'txt') return 'code';
     if (fileTypesManager.isMarkdownFile(fileName)) return 'markdown';
     if (fileTypesManager.isImageFile(fileName)) return 'image';
@@ -146,6 +149,8 @@
   <FileText {size} {strokeWidth} class="synapse-file-icon synapse-file-word {className}" />
 {:else if category() === 'excel'}
   <FileSpreadsheet {size} {strokeWidth} class="synapse-file-icon synapse-file-excel {className}" />
+{:else if category() === 'model'}
+  <FileBox {size} {strokeWidth} class="synapse-file-icon synapse-file-model {className}" />
 {:else if category() === 'json'}
   <FileJson {size} {strokeWidth} class="synapse-file-icon synapse-file-json {className}" />
 {:else if category() === 'config'}
@@ -179,6 +184,10 @@
 
   :global(.synapse-file-icon.synapse-file-excel) {
     color: var(--icon-file-excel-color, #107c41);
+  }
+
+  :global(.synapse-file-icon.synapse-file-model) {
+    color: var(--icon-file-model-color, #0f8b8d);
   }
 
   :global(.synapse-file-icon.synapse-file-rs) {

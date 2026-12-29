@@ -15,6 +15,8 @@ pub struct SupportedFileTypes {
     pub word: Vec<String>,
     #[serde(default)]
     pub excel: Vec<String>,
+    #[serde(default)]
+    pub models: Vec<String>,
 }
 
 impl Default for SupportedFileTypes {
@@ -37,6 +39,7 @@ impl SupportedFileTypes {
             &self.code,
             &self.word,
             &self.excel,
+            &self.models,
         ];
         for group in groups {
             for ext in group {
@@ -132,6 +135,15 @@ impl SupportedFileTypes {
         self.is_word_file(filename) || self.is_excel_file(filename)
     }
 
+    /// Verifica si un nombre de archivo o ruta coincide con un modelo 3D (.glb)
+    pub fn is_model_file(&self, filename: &str) -> bool {
+        let lower = filename.to_lowercase();
+        self.models.iter().any(|ext| {
+            let clean = ext.trim_start_matches('.').to_lowercase();
+            lower.ends_with(&format!(".{}", clean))
+        })
+    }
+
     /// Verifica si un nombre de archivo o ruta coincide con un diagrama (Mermaid, D2, PlantUML...)
     pub fn is_diagram_file(&self, filename: &str) -> bool {
         let lower = filename.to_lowercase();
@@ -153,8 +165,8 @@ impl SupportedFileTypes {
     /// Identificador del tipo de un archivo según su nombre, el mismo que usa el filtro `kind:xxx`.
     ///
     /// Sigue el orden de `content_extractor` (los dibujos antes que Markdown, porque
-    /// `.excalidraw.md` también es Markdown) y añade `image` y `excel`, que no se indexan en el
-    /// contenido pero sí aparecen en Quick Open. Un `.md` de Obsidian Excalidraw reconocible solo
+    /// `.excalidraw.md` también es Markdown) y añade `image`, `excel` y `model`, que no se indexan
+    /// en el contenido pero sí aparecen en Quick Open. Un `.md` de Obsidian Excalidraw reconocible solo
     /// por su frontmatter se clasifica como `markdown`.
     pub fn kind_name(&self, filename: &str) -> Option<&'static str> {
         if self.is_pdf_file(filename) {
@@ -177,6 +189,8 @@ impl SupportedFileTypes {
             Some("code")
         } else if self.is_image_file(filename) {
             Some("image")
+        } else if self.is_model_file(filename) {
+            Some("model")
         } else {
             None
         }
@@ -239,6 +253,21 @@ mod tests {
     }
 
     #[test]
+    fn test_supported_file_types_contains_glb() {
+        let types = SupportedFileTypes::default();
+        assert!(types.models.contains(&"glb".to_string()));
+        assert!(types.is_model_file("pieza.glb"));
+        assert!(types.is_model_file("modelos/Casa.GLB"));
+        assert!(!types.is_model_file("glb"));
+        assert!(!types.is_model_file("pieza.glb.md"));
+        assert!(types.is_supported_file("modelos/Casa.GLB"));
+        assert!(types.all_extensions().contains(&"glb".to_string()));
+        // Los demás formatos 3D no tienen visor
+        assert!(!types.is_supported_file("pieza.stl"));
+        assert!(!types.is_supported_file("pieza.obj"));
+    }
+
+    #[test]
     fn test_kind_name_classifies_by_filename() {
         let types = SupportedFileTypes::default();
         assert_eq!(types.kind_name("nota.md"), Some("markdown"));
@@ -246,6 +275,7 @@ mod tests {
         assert_eq!(types.kind_name("informe.docx"), Some("word"));
         assert_eq!(types.kind_name("presupuesto.xlsx"), Some("excel"));
         assert_eq!(types.kind_name("foto.png"), Some("image"));
+        assert_eq!(types.kind_name("modelos/Casa.GLB"), Some("model"));
         assert_eq!(types.kind_name("flujo.mermaid"), Some("mermaid"));
         assert_eq!(types.kind_name("arquitectura/Red.D2"), Some("d2"));
         assert_eq!(types.kind_name("payroll.cbl"), Some("code"));

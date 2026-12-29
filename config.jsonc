@@ -73,6 +73,11 @@
       "ods"
     ],
 
+    // Modelos 3D (glTF binario): se ven en Synapse, en solo lectura
+    "models": [
+      "glb"
+    ],
+
     // Código fuente y texto estructurado
     "code": [
       "txt",

@@ -12,6 +12,7 @@ const types: KindClassifier = {
   isDiagramFile: ends('mermaid', 'd2'),
   isCodeFile: ends('cbl'),
   isImageFile: ends('png'),
+  isModelFile: ends('glb'),
 };
 
 describe('kind-filter', () => {
@@ -25,6 +26,7 @@ describe('kind-filter', () => {
     expect(fileKindName('a/Manual.PDF', types)).toBe('pdf');
     expect(fileKindName('d.excalidraw.md', types)).toBe('excalidraw');
     expect(fileKindName('nota.md', types)).toBe('markdown');
+    expect(fileKindName('modelos/Casa.GLB', types)).toBe('model');
     expect(fileKindName('x.zzz', types)).toBeNull();
   });
 

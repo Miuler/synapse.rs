@@ -2588,6 +2588,17 @@ export const es: TranslationSchema = {
     hiddenMany: '{count} ocultas',
     readOnlyHint: 'Solo lectura · Alt+RePág/AvPág cambia de hoja',
   },
+  modelViewer: {
+    ariaLabel: 'Modelo 3D',
+    loading: 'Cargando modelo 3D…',
+    hint: 'Arrastrar: girar · Rueda: acercar · Arrastrar con el botón derecho: mover',
+    resetView: 'Restablecer vista',
+    resetViewTitle: 'Volver a la vista inicial',
+    errorCorrupt: 'No se pudo leer el modelo 3D: el archivo está dañado o no es un .glb válido',
+    errorEmpty: 'El modelo 3D está vacío: no tiene nada que mostrar',
+    errorCompression: 'Este modelo 3D usa una compresión que Synapse no sabe leer (Draco o KTX2)',
+    errorWebgl: 'WebGL no está disponible, así que no se pueden mostrar modelos 3D',
+  },
   imageViewer: {
     defaultAlt: 'Imagen',
     ariaLabel: 'Visor de imagen',

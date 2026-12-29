@@ -39,6 +39,7 @@
   import {PdfViewer} from "@features/pdf-viewer";
   import {SpreadsheetViewer} from "@features/spreadsheet-viewer";
   import {DocxViewer} from "@features/docx-viewer";
+  import {ModelViewer} from "@features/model-viewer";
   import {LinkChooser} from "@shared/ui/link-chooser";
   import {rewriteLinkTarget} from "@features/markdown-editor/lib/link-rewrite";
   import {FOLDER_INDEX_EVENT, type FolderIndexAction} from "@features/markdown-editor/lib/folder-index-actions";
@@ -84,6 +85,7 @@
     isWordFile,
     isDocxFile,
     isExcelFile,
+    isModelFile,
     loadSupportedFileTypes,
     DEFAULT_APP_CONFIG,
   } from "@entities/file-type";
@@ -1596,7 +1598,7 @@
 
   /** Archivos binarios de solo lectura: no se leen como texto ni se guardan desde Synapse */
   function isStaticBinary(path: string): boolean {
-    return (isImageFile(path) && !isDrawingFile(path)) || isExcelFile(path) || isDocxFile(path);
+    return (isImageFile(path) && !isDrawingFile(path)) || isExcelFile(path) || isDocxFile(path) || isModelFile(path);
   }
 
   /** Zona con zoom propio donde está el foco: el chat del agente, o el visor de Word / hoja de cálculo de la pestaña activa */
@@ -2851,6 +2853,7 @@
       !isPdfFile(activeFile) &&
       !isExcelFile(activeFile) &&
       !isDocxFile(activeFile) &&
+      !isModelFile(activeFile) &&
       !isPluginFile(activeFile) &&
       openedNotes[activeFile] &&
       !openedNotes[activeFile].isLoading
@@ -2867,6 +2870,7 @@
       !isPdfFile(activeSplitFile) &&
       !isExcelFile(activeSplitFile) &&
       !isDocxFile(activeSplitFile) &&
+      !isModelFile(activeSplitFile) &&
       !isPluginFile(activeSplitFile) &&
       openedNotes[activeSplitFile] &&
       !openedNotes[activeSplitFile]?.isLoading
@@ -5423,6 +5427,7 @@
               isPdfFile(tabFile) ||
               isExcelFile(tabFile) ||
               isDocxFile(tabFile) ||
+              isModelFile(tabFile) ||
               isPluginFile(tabFile) ||
               tabFile.startsWith('synapse://')}
           >
@@ -5456,7 +5461,8 @@
                 <span>{t('workspace.loadingFromDisk')}</span>
               </div>
             {:else}
-              {#key note?.lastReloaded}
+              <!-- El visor 3D no se vuelve a montar al recargar: lo hace él, sin perder la cámara -->
+              {#key isModelFile(tabFile) ? undefined : note?.lastReloaded}
                 {#if isPluginFile(tabFile) && synapseApp}
                   {#key pluginReloads}
                     <PluginView app={synapseApp} path={tabFile} isActive={tabPath === activePath} />
@@ -5888,6 +5894,8 @@
                   <SpreadsheetViewer bind:this={officeViewers[tabPath]} path={tabFile} reloadKey={note?.lastReloaded || 0} />
                 {:else if isDocxFile(tabFile)}
                   <DocxViewer bind:this={officeViewers[tabPath]} path={tabFile} reloadKey={note?.lastReloaded || 0} />
+                {:else if isModelFile(tabFile)}
+                  <ModelViewer path={tabFile} reloadKey={note?.lastReloaded || 0} />
                 {:else if !paneEditing && isOpenApiContent(tabFile, content)}
                   <!-- OpenAPI/Swagger: Scalar en Lectura; en Edición cae en el editor de código -->
                   <div class="editor-main-content openapi-pane">

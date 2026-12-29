@@ -45,6 +45,7 @@ The authoritative list of extensions is [`config.jsonc`](../config.jsonc).
 | Code and text | `.yaml`, `.json`, `.sql`, … | Read and edit as text |
 | Images | `.png`, `.jpg`, `.svg`, `.webp`, … | Read |
 | PDF, Word and spreadsheets | `.pdf`, `.docx`, `.xlsx`, … | Read |
+| 3D models | `.glb` | Read |
 
 The interface can only read and write inside the open vault and the files the user chooses. A file opened on its own
 may also show the images in its folder and subfolders.

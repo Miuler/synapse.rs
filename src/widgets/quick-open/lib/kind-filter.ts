@@ -11,6 +11,7 @@ export interface KindClassifier {
   isDiagramFile(path: string): boolean;
   isCodeFile(path: string): boolean;
   isImageFile(path: string): boolean;
+  isModelFile(path: string): boolean;
 }
 
 export interface ParsedKindQuery {
@@ -42,6 +43,7 @@ export function fileKindName(path: string, types: KindClassifier): string | null
   if (types.isDiagramFile(path)) return types.isD2File(path) ? 'd2' : 'mermaid';
   if (types.isCodeFile(path)) return 'code';
   if (types.isImageFile(path)) return 'image';
+  if (types.isModelFile(path)) return 'model';
   return null;
 }
 

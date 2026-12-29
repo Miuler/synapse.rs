@@ -2587,6 +2587,17 @@ export const en = {
     hiddenMany: '{count} hidden',
     readOnlyHint: 'Read only · Alt+PgUp/PgDn switches sheet',
   },
+  modelViewer: {
+    ariaLabel: '3D model',
+    loading: 'Loading 3D model…',
+    hint: 'Drag to rotate · Wheel to zoom · Right-drag to move',
+    resetView: 'Reset view',
+    resetViewTitle: 'Go back to the initial view',
+    errorCorrupt: 'The 3D model could not be read: the file is damaged or is not a valid .glb',
+    errorEmpty: 'The 3D model is empty: it has nothing to show',
+    errorCompression: 'This 3D model uses a compression Synapse cannot read (Draco or KTX2)',
+    errorWebgl: 'WebGL is not available, so 3D models cannot be shown',
+  },
   imageViewer: {
     defaultAlt: 'Image',
     ariaLabel: 'Image viewer',
