@@ -184,6 +184,18 @@ Adicionalmente, antes de realizar cualquier commit, verificar si los cambios son
 
 El inglés es el idioma base de la interfaz: los textos nuevos se añaden primero en inglés y luego en español (`src/shared/lib/i18n/locales`, `src/entities/command/lib`), nunca fijos en un componente. Los comentarios y los mensajes de commit siguen en español.
 
+### Compilar el binario para el usuario
+
+Cuando el usuario pida compilar o actualizar su app instalada (**solo si lo pide**), usar **siempre** este comando,
+tal cual. Es Nushell: ejecutarlo con `nu` desde la raíz del repositorio.
+
+```nu
+bun tauri build --features develop; let base = (git describe --tags --always --first-parent --dirty | str trim); let ver = if ($base | str ends-with "-dirty") { $"($base)-(date now | format date '%H:%M:%S')" } else { $base }; let dest = ($"~/.local/bin/synapsers-($ver)" | path expand); let link = ("~/.local/bin/synapsers" | path expand); cp /home/miuler/src/github.com/Miuler/synapse.rs/src-tauri/target/release/synapsers $dest; ln -sf $dest $link; notify-send -a Synapse -i ("src-tauri/icons/notification-pulpo.png" | path expand) "Synapse" $"Compilación terminada: ($ver)"
+```
+
+Deja el binario en `~/.local/bin/synapsers-<versión>`, apunta a él el enlace `~/.local/bin/synapsers` y avisa con una
+notificación. Las ventanas abiertas siguen con la versión anterior hasta reiniciarlas: no cerrarlas por la fuerza.
+
 ### Publicar una versión
 
 `ci/release.py <versión>` prepara el commit y el tag. **Nunca subir `main` y el tag a la vez**:
