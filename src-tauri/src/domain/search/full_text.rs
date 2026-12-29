@@ -21,6 +21,8 @@ pub enum DocumentKind {
     Excel,
     /// Diagrama de procesos BPMN (`.bpmn`): nombres de tareas, eventos y compuertas, y su documentación.
     Bpmn,
+    /// Cuaderno de Jupyter (`.ipynb`): el texto y el código de sus celdas, sin los resultados.
+    Notebook,
 }
 
 impl DocumentKind {
@@ -38,6 +40,7 @@ impl DocumentKind {
             DocumentKind::Archimate => "archimate",
             DocumentKind::Excel => "excel",
             DocumentKind::Bpmn => "bpmn",
+            DocumentKind::Notebook => "notebook",
         }
     }
 
@@ -54,6 +57,7 @@ impl DocumentKind {
             "archimate" => Some(DocumentKind::Archimate),
             "excel" => Some(DocumentKind::Excel),
             "bpmn" => Some(DocumentKind::Bpmn),
+            "notebook" => Some(DocumentKind::Notebook),
             _ => None,
         }
     }

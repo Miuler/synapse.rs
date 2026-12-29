@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Visor de modelos 3D (.glb) en solo lectura: girar, acercar y mover con el ratón. Three.js y el
-  // lector de glTF se cargan al abrir el primer modelo.
+  // Visor de modelos 3D (.glb, .gltf, .stl, .obj, .3mf) en solo lectura: girar, acercar y mover con el ratón. Three.js y el
+  // lector de cada formato se cargan al abrir el primer modelo.
   import { onMount } from 'svelte';
   import { Rotate3d, TriangleAlert } from 'lucide-svelte';
   import { vaultRepository } from '@shared/repositories';
@@ -33,6 +33,7 @@
         corrupt: () => t('modelViewer.errorCorrupt'),
         empty: () => t('modelViewer.errorEmpty'),
         compression: () => t('modelViewer.errorCompression'),
+        missing: () => t('modelViewer.errorMissing', { file: error?.message ?? '' }),
         webgl: () => t('modelViewer.errorWebgl'),
       }[error.code](),
   );
@@ -60,8 +61,7 @@
     loading = true;
     const read = async () => {
       const view = await scene!;
-      const data = await vaultRepository.readBinary(file);
-      if (isCurrent()) await view.load(data, { keepCamera: file === shownPath, isCurrent });
+      if (isCurrent()) await view.load(file, (p) => vaultRepository.readBinary(p), { keepCamera: file === shownPath, isCurrent });
     };
     try {
       await read().catch(async (e) => {
@@ -104,7 +104,7 @@
         <TriangleAlert size={36} strokeWidth={1.7} />
         <p class="error-title">{errorTitle}</p>
         <p class="error-path">{path}</p>
-        {#if error.message !== error.code}<p class="error-detail">{error.message}</p>{/if}
+        {#if error.message !== error.code && error.code !== 'missing'}<p class="error-detail">{error.message}</p>{/if}
       </div>
     {/if}
   </div>

@@ -1,5 +1,5 @@
 /** Por qué no se pudo mostrar un modelo: cada motivo tiene su texto en la interfaz. */
-export type ModelErrorCode = 'corrupt' | 'empty' | 'compression' | 'webgl';
+export type ModelErrorCode = 'corrupt' | 'empty' | 'compression' | 'missing' | 'webgl';
 
 export class ModelError extends Error {
   constructor(
@@ -24,7 +24,7 @@ export function assertGlb(data: ArrayBuffer): void {
   if (declared > data.byteLength) throw new ModelError('corrupt', `${data.byteLength} / ${declared} bytes`);
 }
 
-/** Traduce un fallo de GLTFLoader: la compresión que no se sabe leer no es un archivo dañado. */
+/** Traduce un fallo del lector: la compresión que no se sabe leer no es un archivo dañado. */
 export function toModelError(error: unknown): ModelError {
   if (error instanceof ModelError) return error;
   const message = error instanceof Error ? error.message : String(error);

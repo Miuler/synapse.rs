@@ -73,9 +73,29 @@
       "ods"
     ],
 
-    // Modelos 3D (glTF binario): se ven en Synapse, en solo lectura
+    // Modelos 3D: se ven en Synapse, en solo lectura
     "models": [
-      "glb"
+      "glb",
+      "gltf",
+      "stl",
+      "obj",
+      "3mf"
+    ],
+
+    // Vídeo y audio: se reproducen en Synapse
+    "video": [
+      "mp4",
+      "webm"
+    ],
+    "audio": [
+      "mp3",
+      "wav",
+      "ogg"
+    ],
+
+    // Cuadernos de Jupyter: se ven en Synapse, en solo lectura
+    "notebooks": [
+      "ipynb"
     ],
 
     // Código fuente y texto estructurado

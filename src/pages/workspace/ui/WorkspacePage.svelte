@@ -40,6 +40,8 @@
   import {SpreadsheetViewer} from "@features/spreadsheet-viewer";
   import {DocxViewer} from "@features/docx-viewer";
   import {ModelViewer} from "@features/model-viewer";
+  import {MediaViewer} from "@features/media-viewer";
+  import {NotebookViewer} from "@features/notebook-viewer";
   import {LinkChooser} from "@shared/ui/link-chooser";
   import {rewriteLinkTarget} from "@features/markdown-editor/lib/link-rewrite";
   import {FOLDER_INDEX_EVENT, type FolderIndexAction} from "@features/markdown-editor/lib/folder-index-actions";
@@ -86,6 +88,8 @@
     isDocxFile,
     isExcelFile,
     isModelFile,
+    isMediaFile,
+    isNotebookFile,
     loadSupportedFileTypes,
     DEFAULT_APP_CONFIG,
   } from "@entities/file-type";
@@ -1598,7 +1602,12 @@
 
   /** Archivos binarios de solo lectura: no se leen como texto ni se guardan desde Synapse */
   function isStaticBinary(path: string): boolean {
-    return (isImageFile(path) && !isDrawingFile(path)) || isExcelFile(path) || isDocxFile(path) || isModelFile(path);
+    return (isImageFile(path) && !isDrawingFile(path)) || isExcelFile(path) || isDocxFile(path) || isSelfReloading(path);
+  }
+
+  /** Visores que releen el archivo ellos mismos, sin perder la cámara, la posición o el desplazamiento */
+  function isSelfReloading(path: string): boolean {
+    return isModelFile(path) || isMediaFile(path) || isNotebookFile(path);
   }
 
   /** Zona con zoom propio donde está el foco: el chat del agente, o el visor de Word / hoja de cálculo de la pestaña activa */
@@ -2853,7 +2862,7 @@
       !isPdfFile(activeFile) &&
       !isExcelFile(activeFile) &&
       !isDocxFile(activeFile) &&
-      !isModelFile(activeFile) &&
+      !isSelfReloading(activeFile) &&
       !isPluginFile(activeFile) &&
       openedNotes[activeFile] &&
       !openedNotes[activeFile].isLoading
@@ -2870,7 +2879,7 @@
       !isPdfFile(activeSplitFile) &&
       !isExcelFile(activeSplitFile) &&
       !isDocxFile(activeSplitFile) &&
-      !isModelFile(activeSplitFile) &&
+      !isSelfReloading(activeSplitFile) &&
       !isPluginFile(activeSplitFile) &&
       openedNotes[activeSplitFile] &&
       !openedNotes[activeSplitFile]?.isLoading
@@ -5427,7 +5436,7 @@
               isPdfFile(tabFile) ||
               isExcelFile(tabFile) ||
               isDocxFile(tabFile) ||
-              isModelFile(tabFile) ||
+              isSelfReloading(tabFile) ||
               isPluginFile(tabFile) ||
               tabFile.startsWith('synapse://')}
           >
@@ -5461,8 +5470,8 @@
                 <span>{t('workspace.loadingFromDisk')}</span>
               </div>
             {:else}
-              <!-- El visor 3D no se vuelve a montar al recargar: lo hace él, sin perder la cámara -->
-              {#key isModelFile(tabFile) ? undefined : note?.lastReloaded}
+              <!-- Estos visores no se vuelven a montar al recargar: lo hacen ellos, sin perder dónde estaban -->
+              {#key isSelfReloading(tabFile) ? undefined : note?.lastReloaded}
                 {#if isPluginFile(tabFile) && synapseApp}
                   {#key pluginReloads}
                     <PluginView app={synapseApp} path={tabFile} isActive={tabPath === activePath} />
@@ -5896,6 +5905,15 @@
                   <DocxViewer bind:this={officeViewers[tabPath]} path={tabFile} reloadKey={note?.lastReloaded || 0} />
                 {:else if isModelFile(tabFile)}
                   <ModelViewer path={tabFile} reloadKey={note?.lastReloaded || 0} />
+                {:else if isMediaFile(tabFile)}
+                  <MediaViewer path={tabFile} reloadKey={note?.lastReloaded || 0} />
+                {:else if isNotebookFile(tabFile)}
+                  <NotebookViewer
+                    bind:this={officeViewers[tabPath]}
+                    path={tabFile}
+                    reloadKey={note?.lastReloaded || 0}
+                    onNavigate={(target: string, options?: { newTab?: boolean }) => handleNavigateLink(target, tabPath, options)}
+                  />
                 {:else if !paneEditing && isOpenApiContent(tabFile, content)}
                   <!-- OpenAPI/Swagger: Scalar en Lectura; en Edición cae en el editor de código -->
                   <div class="editor-main-content openapi-pane">

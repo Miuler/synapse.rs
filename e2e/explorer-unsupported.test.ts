@@ -20,8 +20,8 @@ beforeAll(async () => {
   mkdirSync(join(vault, 'media'));
   mkdirSync(bin);
   writeFileSync(join(vault, 'nota.md'), '# Nota\n');
-  writeFileSync(join(vault, 'media', 'intro.mp4'), 'x');
-  writeFileSync(join(vault, 'media', 'song.mp3'), 'x');
+  writeFileSync(join(vault, 'media', 'intro.mkv'), 'x');
+  writeFileSync(join(vault, 'media', 'song.aiff'), 'x');
   writeFileSync(join(vault, 'datos.bin'), 'x');
   // Un busctl falso: anota lo que se le pide y evita abrir el gestor de archivos real
   writeFileSync(join(bin, 'busctl'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n`);
@@ -43,7 +43,7 @@ it('el botón muestra en el árbol los archivos que la app no sabe abrir', async
   await row('media').click();
   expect(await row('datos.bin').isExisting()).toBe(false);
   await s.browser.$('.unsupported-files-btn').click();
-  for (const file of ['datos.bin', 'media/intro.mp4', 'media/song.mp3']) {
+  for (const file of ['datos.bin', 'media/intro.mkv', 'media/song.aiff']) {
     await row(file).waitForExist({ timeout: 10_000 });
     expect(await row(file).getAttribute('class')).toContain('is-unsupported');
   }
@@ -52,9 +52,9 @@ it('el botón muestra en el árbol los archivos que la app no sabe abrir', async
 
 it('los que se crean o borran fuera de la app se actualizan solos', async () => {
   writeFileSync(join(vault, 'nuevo.bin'), 'x');
-  writeFileSync(join(vault, 'media', 'nuevo.mp4'), 'x');
+  writeFileSync(join(vault, 'media', 'nuevo.mkv'), 'x');
   await row('nuevo.bin').waitForExist({ timeout: 10_000 });
-  await row('media/nuevo.mp4').waitForExist({ timeout: 10_000 });
+  await row('media/nuevo.mkv').waitForExist({ timeout: 10_000 });
   mkdirSync(join(vault, 'salida'));
   await row('salida').waitForExist({ timeout: 10_000 });
   rmSync(join(vault, 'nuevo.bin'));
@@ -64,17 +64,17 @@ it('los que se crean o borran fuera de la app se actualizan solos', async () => 
 });
 
 it('al pulsar uno se muestra en el gestor de archivos, sin abrir pestaña', async () => {
-  await row('media/song.mp3').click();
-  await s.browser.waitUntil(async () => revealed().includes(`file://${join(vault, 'media', 'song.mp3')}`), {
+  await row('media/song.aiff').click();
+  await s.browser.waitUntil(async () => revealed().includes(`file://${join(vault, 'media', 'song.aiff')}`), {
     timeout: 5_000,
     timeoutMsg: 'no se pidió mostrar el archivo',
   });
-  expect(await s.browser.$('.tab-title-container[data-path="media/song.mp3"]').isExisting()).toBe(false);
+  expect(await s.browser.$('.tab-title-container[data-path="media/song.aiff"]').isExisting()).toBe(false);
 });
 
 it('al pulsar de nuevo el botón se ocultan', async () => {
   await s.browser.$('.unsupported-files-btn').click();
   await row('datos.bin').waitForExist({ reverse: true, timeout: 10_000 });
-  expect(await row('media/song.mp3').isExisting()).toBe(false);
+  expect(await row('media/song.aiff').isExisting()).toBe(false);
   expect(await row('nota.md').isExisting()).toBe(true);
 });

@@ -5,6 +5,7 @@ pub mod docx_extractor;
 pub mod drawio_extractor;
 pub mod xml_extractor;
 pub mod fts_indexer;
+pub mod notebook_extractor;
 pub mod pdf_extractor;
 pub mod spreadsheet_extractor;
 pub mod structured_extractor;

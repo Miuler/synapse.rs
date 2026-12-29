@@ -13,6 +13,9 @@ const types: KindClassifier = {
   isCodeFile: ends('cbl'),
   isImageFile: ends('png'),
   isModelFile: ends('glb'),
+  isVideoFile: ends('mp4'),
+  isAudioFile: ends('mp3'),
+  isNotebookFile: ends('ipynb'),
 };
 
 describe('kind-filter', () => {
@@ -27,6 +30,9 @@ describe('kind-filter', () => {
     expect(fileKindName('d.excalidraw.md', types)).toBe('excalidraw');
     expect(fileKindName('nota.md', types)).toBe('markdown');
     expect(fileKindName('modelos/Casa.GLB', types)).toBe('model');
+    expect(fileKindName('clase.MP4', types)).toBe('video');
+    expect(fileKindName('voz.mp3', types)).toBe('audio');
+    expect(fileKindName('analisis.ipynb', types)).toBe('notebook');
     expect(fileKindName('x.zzz', types)).toBeNull();
   });
 

@@ -1069,7 +1069,7 @@ fn locate_in_body(
             Some(MatchLocation::Line { line: i + 1 })
         }
         // En Excalidraw los textos no tienen un orden ni una página útiles
-        DocumentKind::Excalidraw => None,
+        DocumentKind::Excalidraw | DocumentKind::Notebook => None,
     }
 }
 

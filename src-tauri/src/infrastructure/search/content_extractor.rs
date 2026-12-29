@@ -7,6 +7,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::path::Path;
 
 const MAX_INDEXABLE_SIZE: usize = 5 * 1024 * 1024; // 5 MB
+const MAX_NOTEBOOK_SIZE: usize = 64 * 1024 * 1024;
 /// Texto máximo indexado de un modelo ArchiMate (ya sin el XML de los diagramas).
 const ARCHIMATE_MAX_CHARS: usize = 2_000_000;
 
@@ -263,6 +264,23 @@ fn extract_document_inner(
                 docx.headings,
             )
         });
+    }
+
+    // 2b. Cuadernos de Jupyter: el texto y el código de las celdas. Antes del límite de tamaño, que
+    // suele superarse por las imágenes de los resultados
+    if file_types.is_notebook_file(&lower_name) {
+        if bytes.len() > MAX_NOTEBOOK_SIZE {
+            return None;
+        }
+        let (mut text, mut headings) = super::notebook_extractor::notebook_text(bytes)?;
+        truncate_safe(&mut text, indexing.max_extracted_chars);
+        truncate_safe(&mut headings, indexing.max_extracted_chars);
+        return Some(Extracted::plain(
+            DocumentKind::Notebook,
+            file_stem.to_string(),
+            text,
+            headings,
+        ));
     }
 
     // 3. Descartar archivos mayores al límite para texto plano

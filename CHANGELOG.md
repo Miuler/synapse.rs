@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Video and audio player: `.mp4`, `.webm`, `.mp3`, `.wav` and `.ogg` files play in a tab.
+- Jupyter notebooks (`.ipynb`): text, code and saved results are shown read-only, and the text and code of their cells can be found with the content search.
+- 3D viewer: `.gltf`, `.stl`, `.obj` and `.3mf` models also open, with their materials and textures.
 - Explorer: a toolbar button shows or hides the files the app cannot open, dimmed and marked with a “?” icon; clicking one shows it in the system file manager.
 - 3D models: `.glb` files open in a tab where the model can be rotated, zoomed and moved with the mouse. The view is refreshed when the file changes on disk, keeping the camera.
 

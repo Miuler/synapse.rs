@@ -1,12 +1,11 @@
-// Escena 3D de un `.glb` con Three.js. Solo se importa de forma diferida (desde ModelViewer), para que
+// Escena 3D de un modelo con Three.js. Solo se importa de forma diferida (desde ModelViewer), para que
 // el lector y los controles no entren en el arranque. Dibuja bajo demanda: una pestaña quieta u oculta
 // no gasta GPU.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { assertGlb, ModelError, toModelError } from './glb';
+import { ModelError, toModelError } from './glb';
+import { parseModel, type ReadFile } from './model-loader';
 
 /** Desde dónde se mira al abrir: de frente, algo a la derecha y desde arriba. */
 const HOME_DIRECTION = new THREE.Vector3(0.6, 0.45, 1).normalize();
@@ -16,7 +15,7 @@ const MAX_KEEP_SCALE = 10;
 
 export interface ModelScene {
   /** Lee el modelo y sustituye al anterior. Con `keepCamera`, conserva la vista que eligió el usuario. */
-  load(data: ArrayBuffer, options: { keepCamera: boolean; isCurrent: () => boolean }): Promise<void>;
+  load(path: string, read: ReadFile, options: { keepCamera: boolean; isCurrent: () => boolean }): Promise<void>;
   resetView(): void;
   /** Vuelve a leer el color de fondo del contenedor (al cambiar de tema). */
   refreshTheme(): void;
@@ -49,13 +48,6 @@ function disposeObject(root: THREE.Object3D): void {
   });
 }
 
-function createLoader(): GLTFLoader {
-  // Un `.glb` lleva todo dentro. Si apunta a archivos de fuera (o de Internet), no se piden
-  const manager = new THREE.LoadingManager();
-  manager.setURLModifier((url) => (/^(?:blob|data):/i.test(url) ? url : 'data:,'));
-  return new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
-}
-
 export function createModelScene(host: HTMLElement): ModelScene {
   let renderer: THREE.WebGLRenderer;
   try {
@@ -69,7 +61,6 @@ export function createModelScene(host: HTMLElement): ModelScene {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1);
-  const loader = createLoader();
   const sun = new THREE.DirectionalLight(0xffffff, 1.2);
   sun.position.set(2, 4, 3);
   scene.add(sun);
@@ -167,11 +158,10 @@ export function createModelScene(host: HTMLElement): ModelScene {
   resizeObserver.observe(host);
 
   return {
-    async load(data, { keepCamera, isCurrent }) {
+    async load(path, read, { keepCamera, isCurrent }) {
       let next: THREE.Object3D;
       try {
-        assertGlb(data);
-        next = (await loader.parseAsync(data, '')).scene;
+        next = await parseModel(path, await read(path), read);
       } catch (error) {
         throw toModelError(error);
       }

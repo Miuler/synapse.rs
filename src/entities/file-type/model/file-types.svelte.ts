@@ -11,6 +11,9 @@ export interface SupportedFileTypes {
   word?: string[];
   excel?: string[];
   models?: string[];
+  video?: string[];
+  audio?: string[];
+  notebooks?: string[];
 }
 
 export interface IgnoredConfig {
@@ -86,6 +89,9 @@ class FileTypesManager {
       this.fileTypes.word,
       this.fileTypes.excel,
       this.fileTypes.models,
+      this.fileTypes.video,
+      this.fileTypes.audio,
+      this.fileTypes.notebooks,
     ];
     for (const group of groups) {
       if (!Array.isArray(group)) continue;
@@ -215,9 +221,27 @@ class FileTypesManager {
     return this.isWordFile(path) || this.isExcelFile(path);
   }
 
-  /** Modelo 3D (`.glb`): se ve en Synapse, en solo lectura. */
+  /** Modelo 3D (`.glb`, `.stl`…): se ve en Synapse, en solo lectura. */
   isModelFile(path: string | null | undefined): boolean {
-    return this.matchesExtension(path, this.fileTypes.models || ['glb']);
+    return this.matchesExtension(path, this.fileTypes.models || ['glb', 'gltf', 'stl', 'obj', '3mf']);
+  }
+
+  isVideoFile(path: string | null | undefined): boolean {
+    return this.matchesExtension(path, this.fileTypes.video || ['mp4', 'webm']);
+  }
+
+  isAudioFile(path: string | null | undefined): boolean {
+    return this.matchesExtension(path, this.fileTypes.audio || ['mp3', 'wav', 'ogg']);
+  }
+
+  /** Vídeo o audio: se reproduce en Synapse. */
+  isMediaFile(path: string | null | undefined): boolean {
+    return this.isVideoFile(path) || this.isAudioFile(path);
+  }
+
+  /** Cuaderno de Jupyter (`.ipynb`): se ve en Synapse, en solo lectura. */
+  isNotebookFile(path: string | null | undefined): boolean {
+    return this.matchesExtension(path, this.fileTypes.notebooks || ['ipynb']);
   }
 
   isSupportedFile(path: string | null | undefined): boolean {
@@ -231,7 +255,9 @@ class FileTypesManager {
       this.isPdfFile(path) ||
       this.isCodeFile(path) ||
       this.isOfficeFile(path) ||
-      this.isModelFile(path)
+      this.isModelFile(path) ||
+      this.isMediaFile(path) ||
+      this.isNotebookFile(path)
     );
   }
 }
@@ -258,4 +284,7 @@ export const isDocxFile = (path: string | null | undefined) => fileTypesManager.
 export const isExcelFile = (path: string | null | undefined) => fileTypesManager.isExcelFile(path);
 export const isOfficeFile = (path: string | null | undefined) => fileTypesManager.isOfficeFile(path);
 export const isModelFile = (path: string | null | undefined) => fileTypesManager.isModelFile(path);
+export const isVideoFile = (path: string | null | undefined) => fileTypesManager.isVideoFile(path);
+export const isMediaFile = (path: string | null | undefined) => fileTypesManager.isMediaFile(path);
+export const isNotebookFile = (path: string | null | undefined) => fileTypesManager.isNotebookFile(path);
 export const isSupportedFile = (path: string | null | undefined) => fileTypesManager.isSupportedFile(path);

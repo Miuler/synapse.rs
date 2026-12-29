@@ -235,7 +235,7 @@ impl NoteRepository for NoteRepositoryImpl {
             file_types.is_image_extension(ext_str) && !file_types.is_drawing_file(file_name);
         let is_binary = is_image
             || file_types.is_pdf_extension(ext_str)
-            || file_types.is_model_file(file_name);
+            || file_types.is_textless_file(file_name);
 
         info!("Reading note at {:?}, is_binary: {}", abs_path, is_binary);
         if !abs_path.is_file() {
@@ -297,9 +297,9 @@ impl NoteRepository for NoteRepositoryImpl {
         let file_name = abs_path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if (file_types.is_image_extension(ext_str) && !file_types.is_drawing_file(file_name))
             || file_types.is_pdf_extension(ext_str)
-            || file_types.is_model_file(file_name)
+            || file_types.is_textless_file(file_name)
         {
-            // No sobreescribir imágenes, PDFs ni modelos 3D binarios con texto plano
+            // No sobreescribir imágenes, PDFs, modelos 3D, audio ni vídeo con texto plano
             return Ok(());
         }
 
@@ -347,7 +347,7 @@ impl NoteRepository for NoteRepositoryImpl {
             file_types.is_image_extension(ext_str) && !file_types.is_drawing_file(file_name);
         let is_binary = is_image
             || file_types.is_pdf_extension(ext_str)
-            || file_types.is_model_file(file_name);
+            || file_types.is_textless_file(file_name);
 
         let (encoding, raw_content) = if is_binary {
             ("binary".to_string(), "".to_string())
@@ -395,7 +395,7 @@ impl NoteRepository for NoteRepositoryImpl {
         let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if (file_types.is_image_extension(ext_str) && !file_types.is_drawing_file(file_name))
             || file_types.is_pdf_extension(ext_str)
-            || file_types.is_model_file(file_name)
+            || file_types.is_textless_file(file_name)
         {
             return Ok(());
         }

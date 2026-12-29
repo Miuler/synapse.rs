@@ -17,12 +17,26 @@ pub struct SupportedFileTypes {
     pub excel: Vec<String>,
     #[serde(default)]
     pub models: Vec<String>,
+    #[serde(default)]
+    pub video: Vec<String>,
+    #[serde(default)]
+    pub audio: Vec<String>,
+    #[serde(default)]
+    pub notebooks: Vec<String>,
 }
 
 impl Default for SupportedFileTypes {
     fn default() -> Self {
         crate::domain::config::config::AppConfig::default().supported_files
     }
+}
+
+fn has_extension(extensions: &[String], filename: &str) -> bool {
+    let lower = filename.to_lowercase();
+    extensions.iter().any(|ext| {
+        let clean = ext.trim_start_matches('.').to_lowercase();
+        lower.ends_with(&format!(".{}", clean))
+    })
 }
 
 impl SupportedFileTypes {
@@ -40,6 +54,9 @@ impl SupportedFileTypes {
             &self.word,
             &self.excel,
             &self.models,
+            &self.video,
+            &self.audio,
+            &self.notebooks,
         ];
         for group in groups {
             for ext in group {
@@ -135,13 +152,29 @@ impl SupportedFileTypes {
         self.is_word_file(filename) || self.is_excel_file(filename)
     }
 
-    /// Verifica si un nombre de archivo o ruta coincide con un modelo 3D (.glb)
+    /// Verifica si un nombre de archivo o ruta coincide con un modelo 3D (.glb, .stl...)
     pub fn is_model_file(&self, filename: &str) -> bool {
-        let lower = filename.to_lowercase();
-        self.models.iter().any(|ext| {
-            let clean = ext.trim_start_matches('.').to_lowercase();
-            lower.ends_with(&format!(".{}", clean))
-        })
+        has_extension(&self.models, filename)
+    }
+
+    /// Verifica si un nombre de archivo o ruta coincide con un vídeo (.mp4, .webm)
+    pub fn is_video_file(&self, filename: &str) -> bool {
+        has_extension(&self.video, filename)
+    }
+
+    /// Verifica si un nombre de archivo o ruta coincide con un audio (.mp3, .wav, .ogg)
+    pub fn is_audio_file(&self, filename: &str) -> bool {
+        has_extension(&self.audio, filename)
+    }
+
+    /// Verifica si un nombre de archivo o ruta coincide con un cuaderno de Jupyter (.ipynb)
+    pub fn is_notebook_file(&self, filename: &str) -> bool {
+        has_extension(&self.notebooks, filename)
+    }
+
+    /// Modelos 3D, vídeo y audio: no tienen texto que leer, guardar ni indexar.
+    pub fn is_textless_file(&self, filename: &str) -> bool {
+        self.is_model_file(filename) || self.is_video_file(filename) || self.is_audio_file(filename)
     }
 
     /// Verifica si un nombre de archivo o ruta coincide con un diagrama (Mermaid, D2, PlantUML...)
@@ -165,7 +198,7 @@ impl SupportedFileTypes {
     /// Identificador del tipo de un archivo según su nombre, el mismo que usa el filtro `kind:xxx`.
     ///
     /// Sigue el orden de `content_extractor` (los dibujos antes que Markdown, porque
-    /// `.excalidraw.md` también es Markdown) y añade `image`, `excel` y `model`, que no se indexan
+    /// `.excalidraw.md` también es Markdown) y añade `image`, `excel`, `model`, `video` y `audio`, que no se indexan
     /// en el contenido pero sí aparecen en Quick Open. Un `.md` de Obsidian Excalidraw reconocible solo
     /// por su frontmatter se clasifica como `markdown`.
     pub fn kind_name(&self, filename: &str) -> Option<&'static str> {
@@ -191,6 +224,12 @@ impl SupportedFileTypes {
             Some("image")
         } else if self.is_model_file(filename) {
             Some("model")
+        } else if self.is_video_file(filename) {
+            Some("video")
+        } else if self.is_audio_file(filename) {
+            Some("audio")
+        } else if self.is_notebook_file(filename) {
+            Some("notebook")
         } else {
             None
         }
@@ -262,9 +301,31 @@ mod tests {
         assert!(!types.is_model_file("pieza.glb.md"));
         assert!(types.is_supported_file("modelos/Casa.GLB"));
         assert!(types.all_extensions().contains(&"glb".to_string()));
-        // Los demás formatos 3D no tienen visor
-        assert!(!types.is_supported_file("pieza.stl"));
-        assert!(!types.is_supported_file("pieza.obj"));
+        for other in ["pieza.gltf", "pieza.STL", "pieza.obj", "pieza.3mf"] {
+            assert!(types.is_model_file(other), "{other}");
+        }
+        // Sin visor
+        assert!(!types.is_supported_file("pieza.step"));
+        assert!(!types.is_supported_file("pieza.blend"));
+    }
+
+    #[test]
+    fn test_video_audio_and_notebooks() {
+        let types = SupportedFileTypes::default();
+        for (file, kind, textless) in [
+            ("clase.MP4", "video", true),
+            ("clase.webm", "video", true),
+            ("nota de voz.mp3", "audio", true),
+            ("a/b.wav", "audio", true),
+            ("a/b.ogg", "audio", true),
+            ("analisis.ipynb", "notebook", false),
+            ("pieza.stl", "model", true),
+            ("nota.md", "markdown", false),
+        ] {
+            assert!(types.is_supported_file(file), "{file}");
+            assert_eq!(types.kind_name(file), Some(kind), "{file}");
+            assert_eq!(types.is_textless_file(file), textless, "{file}");
+        }
     }
 
     #[test]

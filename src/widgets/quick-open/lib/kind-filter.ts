@@ -12,6 +12,9 @@ export interface KindClassifier {
   isCodeFile(path: string): boolean;
   isImageFile(path: string): boolean;
   isModelFile(path: string): boolean;
+  isVideoFile(path: string): boolean;
+  isAudioFile(path: string): boolean;
+  isNotebookFile(path: string): boolean;
 }
 
 export interface ParsedKindQuery {
@@ -44,6 +47,9 @@ export function fileKindName(path: string, types: KindClassifier): string | null
   if (types.isCodeFile(path)) return 'code';
   if (types.isImageFile(path)) return 'image';
   if (types.isModelFile(path)) return 'model';
+  if (types.isVideoFile(path)) return 'video';
+  if (types.isAudioFile(path)) return 'audio';
+  if (types.isNotebookFile(path)) return 'notebook';
   return null;
 }
 

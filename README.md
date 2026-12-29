@@ -72,7 +72,7 @@ More verification options (`sha256sum`, `gh attestation verify`) are in [SECURIT
 
 ### 3. 🔍 Fast search and deep indexing
 - **Quick Open (`Ctrl+O`):** in-memory fuzzy search with Nucleo Matcher (< 2 ms response).
-- **Category filters (`kind:`):** narrow searches by resource type: `kind:pdf`, `kind:markdown`, `kind:d2`, `kind:mermaid`, `kind:excalidraw`, `kind:bpmn`, `kind:word`, `kind:excel`, `kind:model` or `kind:code`.
+- **Category filters (`kind:`):** narrow searches by resource type: `kind:pdf`, `kind:markdown`, `kind:d2`, `kind:mermaid`, `kind:excalidraw`, `kind:bpmn`, `kind:word`, `kind:excel`, `kind:model`, `kind:video`, `kind:audio`, `kind:notebook` or `kind:code`.
 - **Heading filter (`hs:` / `headings:`):** find sections and subheadings straight from `Ctrl+O` or global search (`Ctrl+Shift+F`), showing the indexed heading and the text right after it.
 - **Full-text search (Tantivy):** a Lucene-style full-text engine in Rust that understands identifiers (`camelCase`, `snake_case`, `kebab-case`) and searches inside `.pdf`, Word (`.docx`), spreadsheets (by sheet and row), XML/BPMN/ArchiMate (without coordinate noise) and YAML/JSON key paths.
 

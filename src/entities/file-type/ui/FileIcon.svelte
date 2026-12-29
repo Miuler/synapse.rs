@@ -10,6 +10,9 @@
     Binary,
     FileCog,
     FileBox,
+    FileVideo,
+    FileMusic,
+    NotebookText,
     FileSpreadsheet,
     Bot,
     Folder,
@@ -43,7 +46,7 @@
   const fileExt = $derived((extension || fileName.split('.').pop() || '').toLowerCase());
 
   // Clasificador de tipos de archivo para theming y variantes de icono
-  type FileCategory = 'agent' | 'folder' | 'markdown' | 'rust' | 'code' | 'image' | 'pdf' | 'word' | 'excel' | 'json' | 'config' | 'diagram' | 'git' | 'binary' | 'model' | 'default';
+  type FileCategory = 'agent' | 'folder' | 'markdown' | 'rust' | 'code' | 'image' | 'pdf' | 'word' | 'excel' | 'json' | 'config' | 'diagram' | 'git' | 'binary' | 'model' | 'video' | 'audio' | 'notebook' | 'default';
 
   const category = $derived((): FileCategory => {
     if (kind === 'agent') return 'agent';
@@ -52,7 +55,7 @@
     if (kind === 'pdf') return 'pdf';
     if (kind === 'image') return 'image';
     if (kind === 'markdown') return 'markdown';
-    if (kind === 'model') return 'model';
+    if (kind === 'model' || kind === 'video' || kind === 'audio' || kind === 'notebook') return kind;
 
     if (fileName === '.gitignore' || fileName === '.gitmodules') return 'git';
     if (fileName.endsWith('.lock') || fileName.endsWith('.lockb')) return 'config';
@@ -67,6 +70,9 @@
     if (fileTypesManager.isWordFile(fileName) || ['docx', 'doc', 'docm', 'dot', 'dotx'].includes(fileExt)) return 'word';
     if (fileTypesManager.isExcelFile(fileName) || ['xlsx', 'xls', 'xlsm', 'xlt', 'xltx'].includes(fileExt)) return 'excel';
     if (fileTypesManager.isModelFile(fileName)) return 'model';
+    if (fileTypesManager.isVideoFile(fileName)) return 'video';
+    if (fileTypesManager.isAudioFile(fileName)) return 'audio';
+    if (fileTypesManager.isNotebookFile(fileName)) return 'notebook';
     if (fileExt === 'txt') return 'code';
     if (fileTypesManager.isMarkdownFile(fileName)) return 'markdown';
     if (fileTypesManager.isImageFile(fileName)) return 'image';
@@ -151,6 +157,12 @@
   <FileSpreadsheet {size} {strokeWidth} class="synapse-file-icon synapse-file-excel {className}" />
 {:else if category() === 'model'}
   <FileBox {size} {strokeWidth} class="synapse-file-icon synapse-file-model {className}" />
+{:else if category() === 'video'}
+  <FileVideo {size} {strokeWidth} class="synapse-file-icon synapse-file-video {className}" />
+{:else if category() === 'audio'}
+  <FileMusic {size} {strokeWidth} class="synapse-file-icon synapse-file-audio {className}" />
+{:else if category() === 'notebook'}
+  <NotebookText {size} {strokeWidth} class="synapse-file-icon synapse-file-notebook {className}" />
 {:else if category() === 'json'}
   <FileJson {size} {strokeWidth} class="synapse-file-icon synapse-file-json {className}" />
 {:else if category() === 'config'}
@@ -188,6 +200,18 @@
 
   :global(.synapse-file-icon.synapse-file-model) {
     color: var(--icon-file-model-color, #0f8b8d);
+  }
+
+  :global(.synapse-file-icon.synapse-file-video) {
+    color: var(--icon-file-video-color, #b4488f);
+  }
+
+  :global(.synapse-file-icon.synapse-file-audio) {
+    color: var(--icon-file-audio-color, #7a5cc9);
+  }
+
+  :global(.synapse-file-icon.synapse-file-notebook) {
+    color: var(--icon-file-notebook-color, #e07a1f);
   }
 
   :global(.synapse-file-icon.synapse-file-rs) {

@@ -202,8 +202,8 @@ impl FtsIndexer {
                                     return None;
                                 }
 
-                                // Un modelo 3D no tiene texto: no se lee del disco
-                                if ft.is_model_file(&rel_str) {
+                                // Un modelo 3D, un vídeo o un audio no tiene texto: no se lee del disco
+                                if ft.is_textless_file(&rel_str) {
                                     return None;
                                 }
 
@@ -653,7 +653,7 @@ fn perform_full_sync(
 
         if file_name.starts_with('.')
             || !file_types.is_supported_file(file_name)
-            || file_types.is_model_file(file_name)
+            || file_types.is_textless_file(file_name)
             || (file_types.is_image_file(file_name)
                 && !super::drawio_extractor::file_has_drawio(&abs_path))
         {
