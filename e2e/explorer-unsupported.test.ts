@@ -50,6 +50,19 @@ it('el botón muestra en el árbol los archivos que la app no sabe abrir', async
   expect(await row('nota.md').getAttribute('class')).not.toContain('is-unsupported');
 });
 
+it('los que se crean o borran fuera de la app se actualizan solos', async () => {
+  writeFileSync(join(vault, 'nuevo.bin'), 'x');
+  writeFileSync(join(vault, 'media', 'nuevo.mp4'), 'x');
+  await row('nuevo.bin').waitForExist({ timeout: 10_000 });
+  await row('media/nuevo.mp4').waitForExist({ timeout: 10_000 });
+  mkdirSync(join(vault, 'salida'));
+  await row('salida').waitForExist({ timeout: 10_000 });
+  rmSync(join(vault, 'nuevo.bin'));
+  rmSync(join(vault, 'salida'), { recursive: true });
+  await row('nuevo.bin').waitForExist({ reverse: true, timeout: 10_000 });
+  await row('salida').waitForExist({ reverse: true, timeout: 10_000 });
+});
+
 it('al pulsar uno se muestra en el gestor de archivos, sin abrir pestaña', async () => {
   await row('media/song.mp3').click();
   await s.browser.waitUntil(async () => revealed().includes(`file://${join(vault, 'media', 'song.mp3')}`), {

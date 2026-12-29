@@ -22,6 +22,12 @@ use std::sync::RwLock;
 pub struct VaultFsChangeEvent {
     pub paths: Vec<String>,
     pub deleted: Vec<String>,
+    /// Creados o modificados que no se indexan: archivos no soportados y carpetas (acaban en `/`).
+    #[serde(default)]
+    pub untracked: Vec<String>,
+    /// Borrados que no estaban en el índice.
+    #[serde(default)]
+    pub untracked_deleted: Vec<String>,
 }
 
 pub type ChangeCallback = Arc<dyn Fn(VaultFsChangeEvent) + Send + Sync>;
@@ -131,6 +137,8 @@ pub fn process_paths_batch(
 
     let mut existing_paths = HashSet::new();
     let mut deleted_paths = HashSet::new();
+    let mut untracked = Vec::new();
+    let mut untracked_deleted = Vec::new();
 
     for abs_path in paths {
         let Ok(rel_path) = abs_path.strip_prefix(vault_path) else {
@@ -150,6 +158,7 @@ pub fn process_paths_batch(
                     .to_string();
                 if !rel_str.is_empty() {
                     folders.insert(CompactString::new(&rel_str));
+                    untracked.push(format!("{rel_str}/"));
                 }
                 // Check if this directory is already known in our index.
                 // If it already has notes indexed under this directory prefix, DO NOT re-walk it.
@@ -196,11 +205,17 @@ pub fn process_paths_batch(
                             }
                     }
                 }
-            } else if abs_path.is_file()
-                && let Some(file_name) = abs_path.file_name().and_then(|n| n.to_str())
-                    && file_types.is_supported_file(file_name) {
-                        existing_paths.insert(abs_path.clone());
-                    }
+            } else if abs_path.is_file() {
+                let supported = abs_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|name| file_types.is_supported_file(name));
+                if supported {
+                    existing_paths.insert(abs_path.clone());
+                } else {
+                    untracked.push(rel_path.to_string_lossy().replace('\\', "/"));
+                }
+            }
         } else {
             // Path does not exist on disk: either a deleted file or a deleted directory
             let rel_str = rel_path.to_string_lossy().replace('\\', "/");
@@ -211,6 +226,7 @@ pub fn process_paths_batch(
                 deleted_paths.insert(rel_str);
             } else if folders.contains(&compact_del) {
                 folders.remove(&compact_del);
+                untracked_deleted.push(rel_str.clone());
                 deleted_paths.insert(rel_str);
             } else {
                 let dir_prefix = format!("{}/", rel_str);
@@ -219,6 +235,8 @@ pub fn process_paths_batch(
                     .any(|item| item.value().path.starts_with(&dir_prefix));
                 if is_tracked_dir {
                     deleted_paths.insert(rel_str);
+                } else {
+                    untracked_deleted.push(rel_str);
                 }
             }
         }
@@ -471,6 +489,8 @@ pub fn process_paths_batch(
                 cb(VaultFsChangeEvent {
                     paths: modified_paths.clone(),
                     deleted: deleted_paths_list.clone(),
+                    untracked,
+                    untracked_deleted,
                 });
             }
 
@@ -480,6 +500,17 @@ pub fn process_paths_batch(
                     listener(modified_paths.clone(), deleted_paths_list.clone());
                 }
             }
+    } else if (!untracked.is_empty() || !untracked_deleted.is_empty())
+        && let Ok(guard) = on_change.lock()
+        && let Some(ref cb) = *guard
+    {
+        // El índice no cambia, pero el explorador puede estar mostrando esas carpetas
+        cb(VaultFsChangeEvent {
+            paths: Vec::new(),
+            deleted: Vec::new(),
+            untracked,
+            untracked_deleted,
+        });
     }
 
     // Los lotes grandes (p. ej. el escaneo inicial) reservan mucha memoria temporal.

@@ -130,6 +130,8 @@
   interface VaultFsChangeEvent {
     paths: string[];
     deleted: string[];
+    untracked: string[];
+    untracked_deleted: string[];
   }
 
   // Estados reactivos con Runas de Svelte 5
@@ -3578,7 +3580,15 @@
 
       let fsChangeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
       listen<VaultFsChangeEvent>("vault:files-changed", async (event) => {
-        const { paths, deleted } = event.payload;
+        const { paths, deleted, untracked, untracked_deleted: untrackedDeleted } = event.payload;
+
+        // 0. Lo que no está en el índice (archivos no soportados, carpetas) solo afecta al árbol y a Git
+        if (untracked.length > 0 || untrackedDeleted.length > 0) {
+          void vaultExplorerRef?.refreshUntracked?.(untracked, untrackedDeleted).then((changed: boolean) => {
+            if (changed) void refreshGitStatus();
+          });
+        }
+        if (paths.length === 0 && deleted.length === 0) return;
 
         // 1. Recargar pestañas abiertas que hayan sido modificadas externamente si están limpias
         for (const changedPath of paths) {

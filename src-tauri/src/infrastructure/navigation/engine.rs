@@ -217,7 +217,12 @@ impl NavigationEngine {
         }
         if let Ok(guard) = self.on_fs_change.lock()
             && let Some(ref cb) = *guard {
-                cb(crate::infrastructure::entrypoint::subscriber::vault_watcher::VaultFsChangeEvent { paths, deleted });
+                cb(crate::infrastructure::entrypoint::subscriber::vault_watcher::VaultFsChangeEvent {
+                    paths,
+                    deleted,
+                    untracked: Vec::new(),
+                    untracked_deleted: Vec::new(),
+                });
             }
     }
 
