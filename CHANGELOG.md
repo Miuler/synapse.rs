@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Graph: nodes are coloured by folder, tag, file type or last edit, with a legend that shows or hides each group.
 - Graph: the search box now filters by text, `tag:name` or `path:folder` (`-` in front excludes), and files without links can be hidden.
+- Graph: a folder button with a search box shows only the files in the folders you pick.
 - Commit messages with AI: a «Generate with AI» button in the commit, squash and merge dialogs asks your agent for the message. It receives the selected changes and the style of the recent commits; nothing is committed until you confirm, and Ctrl+Z restores what you had written.
 - Canvases (`.canvas`, the open [JSON Canvas](https://jsoncanvas.org) format used by Obsidian): text cards, files, links, groups and connections can be viewed and edited, and their text can be found with the content search. What other programs add to the file is kept.
 - Video and audio player: `.mp4`, `.webm`, `.mp3`, `.wav` and `.ogg` files play in a tab.
@@ -35,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Graph: much smoother in large vaults. From afar only the most connected notes are drawn and the rest appear as you zoom in; files without links are placed in a ring around the others.
 - Graph: links are kept in memory and only edited notes are read again, so it opens faster in large vaults.
 - Dependencies updated, among them Mermaid 13, D2 0.5, Merman 0.14, Three.js 0.188 and KaTeX 0.19, which fixes a minor security notice.
 

@@ -1,4 +1,5 @@
 import type { GraphEdge, GraphNode } from '@entities/vault-item';
+import { inFolder } from './graph-folders';
 
 /** `tag:rust`, `path:docs/` o texto suelto; con `-` delante, lo que se excluye. */
 interface Term {
@@ -35,6 +36,8 @@ export interface GraphFilter {
   query: string;
   ghosts: boolean;
   orphans: boolean;
+  /** Solo lo que está dentro de alguna de estas carpetas; vacío, todo. */
+  folders?: string[];
   /** Descarta un nodo por su grupo de color. */
   hidden?: (node: GraphNode) => boolean;
   /** Nota centrada: nunca se oculta. */
@@ -44,13 +47,19 @@ export interface GraphFilter {
 export function filterGraph(
   nodes: GraphNode[],
   links: GraphEdge[],
-  { query, ghosts, orphans, hidden, focus }: GraphFilter,
+  { query, ghosts, orphans, folders = [], hidden, focus }: GraphFilter,
 ): { nodes: GraphNode[]; links: GraphEdge[] } {
   const terms = parseGraphQuery(query);
+  const inside = (id: string) => folders.length === 0 || folders.some((folder) => inFolder(id, folder));
+  // Una nota pendiente no tiene carpeta propia: acompaña a las notas que la enlazan
+  const fromInside = new Set(folders.length ? links.filter((l) => inside(l.source)).map((l) => l.target) : []);
   let kept = nodes.filter(
     (n) =>
       n.id === focus ||
-      ((ghosts || !n.is_ghost) && !hidden?.(n) && terms.every((term) => matches(n, term) !== term.exclude)),
+      ((ghosts || !n.is_ghost) &&
+        (inside(n.id) || (n.is_ghost && fromInside.has(n.id))) &&
+        !hidden?.(n) &&
+        terms.every((term) => matches(n, term) !== term.exclude)),
   );
   const ids = new Set(kept.map((n) => n.id));
   const keptLinks = links.filter((l) => ids.has(l.source) && ids.has(l.target));

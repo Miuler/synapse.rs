@@ -69,6 +69,34 @@ it('al cambiar el criterio cambia la leyenda', async () => {
   await s.browser.waitUntil(async () => (await legend()).length === 1, { timeout: 5_000 });
 });
 
+it('filtra por carpeta con el buscador, con clic y con teclado', async () => {
+  await s.browser.$('.folder-filter-btn').click();
+  const search = s.browser.$('.graph-folder-popover input');
+  await search.waitForExist({ timeout: 5_000 });
+  await s.browser.waitUntil(async () => search.isFocused(), { timeout: 3_000, timeoutMsg: 'el buscador no tomó el foco' });
+  await search.setValue('doc');
+  await s.browser.waitUntil(async () => (await s.browser.$$('.folder-row').length) === 1, { timeout: 5_000 });
+  await s.browser.$('.folder-row[data-folder="docs"]').click();
+  // api, guia y la pendiente que enlaza api
+  await expectCounts(3, 2);
+  if (process.env.E2E_SHOTS) await s.browser.saveScreenshot(`${process.env.E2E_SHOTS}/grafo-carpetas.png`);
+  // Con el teclado: ↓ hasta «docs» (la segunda) la quita; ↑ y Enter añade «diario»
+  await search.click();
+  await s.browser.keys(['Control', 'a']);
+  await s.browser.keys('Backspace');
+  await s.browser.waitUntil(async () => (await s.browser.$$('.folder-row').length) === 2, { timeout: 5_000 });
+  await s.browser.keys(['ArrowDown']);
+  await s.browser.keys(['Enter']);
+  await expectCounts(5, 3);
+  await s.browser.keys(['ArrowUp']);
+  await s.browser.keys(['Enter']);
+  await expectCounts(1, 0);
+  await s.browser.keys(['Escape']);
+  await s.browser.$('.graph-folder-popover').waitForExist({ reverse: true, timeout: 5_000 });
+  await s.browser.$('.folder-clear').click();
+  await expectCounts(5, 3);
+});
+
 it('un enlace nuevo aparece al recargar', async () => {
   writeFileSync(join(s.vault, 'sola.md'), '# Sola\n[[guia]]\n');
   await s.browser.waitUntil(

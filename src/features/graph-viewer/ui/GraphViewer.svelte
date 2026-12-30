@@ -6,10 +6,13 @@
   import { vaultApi } from '@entities/vault-item';
   import { isDiagramFile, isDrawingFile, isDrawioFile, isDrawioPngFile, isImageFile, isMarkdownFile, isOfficeFile, isPdfFile } from '@entities/file-type';
   import { filterGraph } from '../lib/graph-filter';
+  import { listFolders } from '../lib/graph-folders';
+  import { hasDetail, linkedCharge, orphanRing } from '../lib/graph-layout';
   import { COLOR_MODES, groupNodes, NONE, OTHER, type ColorMode } from '../lib/graph-groups';
   import { cssVar, withAlpha, onThemeChange } from '@shared/lib/theme-colors';
   import { Globe, Crosshair, RefreshCw, Layers, Search, Ghost, Box, Unlink } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
+  import FolderFilter from './FolderFilter.svelte';
 
   interface Props {
     activeNotePath?: string | null;
@@ -60,6 +63,9 @@
   /** `searchQuery` con una pausa, para no rehacer el grafo con cada tecla. */
   let appliedQuery = $state('');
   let colorMode = $state<ColorMode>('folder');
+  let selectedFolders = $state.raw<string[]>([]);
+  /** Tras elegir carpetas se encuadra lo que queda: puede estar lejos de lo que se veía. */
+  let fitPending = false;
   let hiddenGroups = $state.raw<ReadonlySet<string>>(new Set());
   let rawGraphData = $state.raw<VaultGraphData>({ nodes: [], links: [] });
 
@@ -72,11 +78,13 @@
   }
 
   let groups = $derived(groupNodes(rawGraphData.nodes, colorMode, nodeType));
+  let folders = $derived(listFolders(rawGraphData.nodes));
   let visible = $derived(
     filterGraph(rawGraphData.nodes, rawGraphData.links, {
       query: appliedQuery,
       ghosts: showGhostNodes,
       orphans: showOrphans,
+      folders: selectedFolders,
       hidden: hiddenGroups.size ? (n) => !n.is_ghost && hiddenGroups.has(groups.keyOf(n)) : undefined,
       focus: isGlobalMode ? null : activeNotePath,
     })
@@ -119,6 +127,26 @@
   /** Nodos ya dibujados: se reutilizan para que filtrar no mueva los que siguen a la vista. */
   let nodeCache = new Map<string, any>();
 
+  /** Zoom y parte del grafo que se ve, en sus coordenadas: lo de fuera no se dibuja. */
+  let view = { scale: 1, x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
+  /** Nodos que no se dibujan a este zoom por estar poco conectados. */
+  let hiddenByZoom = $state(0);
+
+  function updateView(scale: number) {
+    // Margen para los nodos cortados por el borde y sus nombres
+    const margin = 40 / scale;
+    const from = graphInstance.screen2GraphCoords(0, 0);
+    const to = graphInstance.screen2GraphCoords(graphInstance.width(), graphInstance.height());
+    view = { scale, x0: from.x - margin, y0: from.y - margin, x1: to.x + margin, y1: to.y + margin };
+  }
+
+  const isShown = (node: any) => hasDetail(node.degree, view.scale, totalNodes) || node.id === activeNotePath;
+
+  function countHidden() {
+    if (!graphInstance || is3DMode) hiddenByZoom = 0;
+    else hiddenByZoom = graphInstance.graphData().nodes.filter((n: any) => !isShown(n)).length;
+  }
+
   function paintNodes() {
     const palette = new Map(groups.list.map((g) => [g.key, cssVar(g.color, colors.node)]));
     for (const node of nodeCache.values()) node.color = palette.get(groups.keyOf(node)) ?? colors.node;
@@ -159,6 +187,11 @@
       return Object.assign(node, n);
     });
     paintNodes();
+    for (const node of nodes) node.degree = 0;
+    for (const { source, target } of visible.links) {
+      nodeCache.get(source).degree++;
+      nodeCache.get(target).degree++;
+    }
 
     graphInstance
       .linkDirectionalParticles(isGlobalMode ? 0 : 2)
@@ -171,7 +204,10 @@
         links: visible.links.map((l) => ({ ...l })),
       });
 
-    if (!isGlobalMode) {
+    countHidden();
+
+    if (!isGlobalMode || fitPending) {
+      fitPending = false;
       setTimeout(() => {
         if (graphInstance) graphInstance.zoomToFit(400, 40);
       }, 300);
@@ -247,7 +283,15 @@
         .nodeVal((node: any) => (node.is_ghost ? 2.5 : Math.max(3, Math.min(node.val * 2, 18))))
         .nodeCanvasObject((node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
           const isFocused = activeNotePath && node.id === activeNotePath;
-          const radius = Math.max(3, Math.min((node.val || 1) * 2, 16));
+          // Al menos 2,5 px en pantalla: más pequeño no se vería
+          const radius = Math.max(3, Math.min((node.val || 1) * 2, 16), 1.25 / globalScale);
+
+          // De lejos un punto de 2 px se ve igual como cuadrado, y es más barato
+          if (!node.is_ghost && !isFocused && radius * globalScale < 1.5) {
+            ctx.fillStyle = node.color || colors.node;
+            ctx.fillRect(node.x - radius, node.y - radius, radius * 2, radius * 2);
+            return;
+          }
 
           // Dibujar círculo del nodo
           ctx.beginPath();
@@ -283,6 +327,15 @@
             ctx.fillText(node.label, node.x, node.y + radius + 2);
           }
         })
+        .onRenderFramePre((_ctx: CanvasRenderingContext2D, scale: number) => updateView(scale))
+        .nodeVisibility(
+          (node: any) => node.x >= view.x0 && node.x <= view.x1 && node.y >= view.y0 && node.y <= view.y1 && isShown(node)
+        )
+        .linkVisibility((link: any) => isShown(link.source) && isShown(link.target))
+        .onZoomEnd(({ k }: { k: number }) => {
+          view.scale = k;
+          countHidden();
+        })
         .linkSource('source')
         .linkTarget('target')
         .linkColor((link: any) => {
@@ -301,6 +354,12 @@
             onSelectNote(node.id);
           }
         });
+    }
+
+    if (!is3DMode) {
+      // `theta` más alto: repulsión algo menos exacta, a la mitad de coste
+      graphInstance.d3Force('charge', linkedCharge(graphInstance.d3Force('charge').theta(1.5)));
+      graphInstance.d3Force('orphans', orphanRing());
     }
 
     loadGraph();
@@ -424,6 +483,15 @@
       </select>
     </label>
 
+    <FolderFilter
+      {folders}
+      selected={selectedFolders}
+      onChange={(next) => {
+        fitPending = true;
+        selectedFolders = next;
+      }}
+    />
+
     <!-- Alternador 2D / 3D WebGL -->
     <button
       class="toggle-ghost-btn"
@@ -460,6 +528,10 @@
       <span>{t('graphViewer.nodesCount', { count: totalNodes })}</span>
       <span class="dot">•</span>
       <span>{t('graphViewer.linksCount', { count: totalLinks })}</span>
+      {#if hiddenByZoom > 0}
+        <span class="dot">•</span>
+        <span class="zoom-hint">{t('graphViewer.zoomHint', { count: hiddenByZoom })}</span>
+      {/if}
     </div>
 
     <button
