@@ -256,8 +256,8 @@ pub async fn select_standalone_file(state: State<'_, AppState>) -> Result<Option
         let file = rfd::AsyncFileDialog::new()
             .set_title("Open file")
             .add_filter(
-                "Supported files (*.md, *.mermaid, *.excalidraw)",
-                &["md", "markdown", "mermaid", "mmd", "excalidraw", "json"],
+                "Supported files (*.md, *.mermaid, *.excalidraw, *.canvas)",
+                &["md", "markdown", "mermaid", "mmd", "excalidraw", "canvas", "json"],
             )
             .add_filter("Markdown (*.md, *.markdown)", &["md", "markdown"])
             .add_filter("Mermaid diagrams (*.mermaid, *.mmd)", &["mermaid", "mmd"])

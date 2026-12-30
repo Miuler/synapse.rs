@@ -23,6 +23,8 @@ pub struct SupportedFileTypes {
     pub audio: Vec<String>,
     #[serde(default)]
     pub notebooks: Vec<String>,
+    #[serde(default)]
+    pub canvas: Vec<String>,
 }
 
 impl Default for SupportedFileTypes {
@@ -57,6 +59,7 @@ impl SupportedFileTypes {
             &self.video,
             &self.audio,
             &self.notebooks,
+            &self.canvas,
         ];
         for group in groups {
             for ext in group {
@@ -172,6 +175,11 @@ impl SupportedFileTypes {
         has_extension(&self.notebooks, filename)
     }
 
+    /// Verifica si un nombre de archivo o ruta coincide con un lienzo JSON Canvas (.canvas)
+    pub fn is_canvas_file(&self, filename: &str) -> bool {
+        has_extension(&self.canvas, filename)
+    }
+
     /// Modelos 3D, vídeo y audio: no tienen texto que leer, guardar ni indexar.
     pub fn is_textless_file(&self, filename: &str) -> bool {
         self.is_model_file(filename) || self.is_video_file(filename) || self.is_audio_file(filename)
@@ -230,6 +238,8 @@ impl SupportedFileTypes {
             Some("audio")
         } else if self.is_notebook_file(filename) {
             Some("notebook")
+        } else if self.is_canvas_file(filename) {
+            Some("canvas")
         } else {
             None
         }
@@ -319,6 +329,7 @@ mod tests {
             ("a/b.wav", "audio", true),
             ("a/b.ogg", "audio", true),
             ("analisis.ipynb", "notebook", false),
+            ("ideas/Mapa.CANVAS", "canvas", false),
             ("pieza.stl", "model", true),
             ("nota.md", "markdown", false),
         ] {

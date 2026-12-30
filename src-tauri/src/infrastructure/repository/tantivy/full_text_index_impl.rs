@@ -1068,8 +1068,8 @@ fn locate_in_body(
         DocumentKind::Markdown | DocumentKind::Mermaid | DocumentKind::D2 | DocumentKind::Code => {
             Some(MatchLocation::Line { line: i + 1 })
         }
-        // En Excalidraw los textos no tienen un orden ni una página útiles
-        DocumentKind::Excalidraw | DocumentKind::Notebook => None,
+        // En los dibujos y lienzos los textos no tienen un orden ni una página útiles
+        DocumentKind::Excalidraw | DocumentKind::Notebook | DocumentKind::Canvas => None,
     }
 }
 

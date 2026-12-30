@@ -294,6 +294,18 @@ fn extract_document_inner(
         return None;
     }
 
+    // 4b. Lienzos JSON Canvas: lo escrito en ellos, no el JSON con las posiciones
+    if file_types.is_canvas_file(&lower_name) {
+        let (mut text, mut headings) = super::canvas_extractor::canvas_text(bytes)?;
+        let truncated = text.len() > indexing.max_extracted_chars;
+        truncate_safe(&mut text, indexing.max_extracted_chars);
+        truncate_safe(&mut headings, indexing.max_extracted_chars);
+        return Some(Extracted {
+            truncated,
+            ..Extracted::plain(DocumentKind::Canvas, file_stem.to_string(), text, headings)
+        });
+    }
+
     // 5. Excalidraw: `.excalidraw`, `.excalidraw.json`, `.excalidraw.md` o `.excalidraw.excalidraw`
     // Ignoramos formatos de exportación de imagen: .excalidraw.svg, .excalidraw.png
     if lower_name.ends_with(".excalidraw")
@@ -587,6 +599,18 @@ mod tests {
         // El cuerpo conserva el texto de los encabezados
         assert!(body.contains("Presupuesto"));
         assert!(!headings.contains("Intro"));
+    }
+
+    #[test]
+    fn test_extract_canvas() {
+        let json = r##"{"nodes":[{"id":"n1","type":"text","text":"# Plan\nLanzar","x":0}]}"##;
+        let file_types = SupportedFileTypes::default();
+        let (kind, title, body, headings) =
+            extract(Path::new("ideas/mapa.canvas"), json.as_bytes(), &file_types).unwrap();
+        assert_eq!(kind, DocumentKind::Canvas);
+        assert_eq!(title, "mapa");
+        assert!(body.contains("Lanzar") && !body.contains("n1"));
+        assert_eq!(headings, "Plan");
     }
 
     #[test]

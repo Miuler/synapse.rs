@@ -14,6 +14,7 @@ export interface SupportedFileTypes {
   video?: string[];
   audio?: string[];
   notebooks?: string[];
+  canvas?: string[];
 }
 
 export interface IgnoredConfig {
@@ -92,6 +93,7 @@ class FileTypesManager {
       this.fileTypes.video,
       this.fileTypes.audio,
       this.fileTypes.notebooks,
+      this.fileTypes.canvas,
     ];
     for (const group of groups) {
       if (!Array.isArray(group)) continue;
@@ -244,6 +246,11 @@ class FileTypesManager {
     return this.matchesExtension(path, this.fileTypes.notebooks || ['ipynb']);
   }
 
+  /** Lienzo JSON Canvas (`.canvas`): se ve y se edita en Synapse. */
+  isCanvasFile(path: string | null | undefined): boolean {
+    return this.matchesExtension(path, this.fileTypes.canvas || ['canvas']);
+  }
+
   isSupportedFile(path: string | null | undefined): boolean {
     return (
       this.isImageFile(path) ||
@@ -257,7 +264,8 @@ class FileTypesManager {
       this.isOfficeFile(path) ||
       this.isModelFile(path) ||
       this.isMediaFile(path) ||
-      this.isNotebookFile(path)
+      this.isNotebookFile(path) ||
+      this.isCanvasFile(path)
     );
   }
 }
@@ -287,4 +295,5 @@ export const isModelFile = (path: string | null | undefined) => fileTypesManager
 export const isVideoFile = (path: string | null | undefined) => fileTypesManager.isVideoFile(path);
 export const isMediaFile = (path: string | null | undefined) => fileTypesManager.isMediaFile(path);
 export const isNotebookFile = (path: string | null | undefined) => fileTypesManager.isNotebookFile(path);
+export const isCanvasFile = (path: string | null | undefined) => fileTypesManager.isCanvasFile(path);
 export const isSupportedFile = (path: string | null | undefined) => fileTypesManager.isSupportedFile(path);

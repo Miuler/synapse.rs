@@ -51,7 +51,7 @@
   const category = $derived((): FileCategory => {
     if (kind === 'agent') return 'agent';
     if (kind === 'folder') return 'folder';
-    if (kind === 'excalidraw' || kind === 'mermaid') return 'diagram';
+    if (kind === 'excalidraw' || kind === 'mermaid' || kind === 'canvas') return 'diagram';
     if (kind === 'pdf') return 'pdf';
     if (kind === 'image') return 'image';
     if (kind === 'markdown') return 'markdown';

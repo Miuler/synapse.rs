@@ -16,6 +16,7 @@ const types: KindClassifier = {
   isVideoFile: ends('mp4'),
   isAudioFile: ends('mp3'),
   isNotebookFile: ends('ipynb'),
+  isCanvasFile: ends('canvas'),
 };
 
 describe('kind-filter', () => {
@@ -33,6 +34,7 @@ describe('kind-filter', () => {
     expect(fileKindName('clase.MP4', types)).toBe('video');
     expect(fileKindName('voz.mp3', types)).toBe('audio');
     expect(fileKindName('analisis.ipynb', types)).toBe('notebook');
+    expect(fileKindName('mapa.canvas', types)).toBe('canvas');
     expect(fileKindName('x.zzz', types)).toBeNull();
   });
 

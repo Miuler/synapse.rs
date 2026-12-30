@@ -42,6 +42,7 @@
   import {ModelViewer} from "@features/model-viewer";
   import {MediaViewer} from "@features/media-viewer";
   import {NotebookViewer} from "@features/notebook-viewer";
+  import {CanvasEditor} from "@features/canvas-editor";
   import {LinkChooser} from "@shared/ui/link-chooser";
   import {rewriteLinkTarget} from "@features/markdown-editor/lib/link-rewrite";
   import {FOLDER_INDEX_EVENT, type FolderIndexAction} from "@features/markdown-editor/lib/folder-index-actions";
@@ -90,6 +91,7 @@
     isModelFile,
     isMediaFile,
     isNotebookFile,
+    isCanvasFile,
     loadSupportedFileTypes,
     DEFAULT_APP_CONFIG,
   } from "@entities/file-type";
@@ -4042,7 +4044,7 @@
 
   async function createNewVaultItem(
     emptyTabPathToReplace?: string,
-    fileType: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'excalidraw' | 'obsidian-excalidraw' | 'board' = 'markdown',
+    fileType: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'canvas' | 'excalidraw' | 'obsidian-excalidraw' | 'board' = 'markdown',
     /** Carpeta donde crearlo (por defecto la raíz de la bóveda) */
     folder = ''
   ) {
@@ -4062,6 +4064,10 @@
       extension = 'puml';
       defaultBaseTitle = t('workspace.defaultPumlTitle');
       initialContent = t('workspace.defaultPumlSample');
+    } else if (fileType === 'canvas') {
+      extension = 'canvas';
+      defaultBaseTitle = t('workspace.defaultCanvasTitle');
+      initialContent = '{}';
     } else if (fileType === 'excalidraw') {
       extension = 'excalidraw';
       defaultBaseTitle = t('workspace.defaultDrawingTitle');
@@ -4286,6 +4292,13 @@
         category: "file",
         action: () => {
           createNewVaultItem(undefined, 'plantuml');
+        },
+      },
+      {
+        id: "cmd-new-canvas",
+        category: "file",
+        action: () => {
+          createNewVaultItem(undefined, 'canvas');
         },
       },
       {
@@ -5434,6 +5447,7 @@
               isDrawing ||
               isDrawioFile(tabFile) ||
               isArchimateFile(tabFile) ||
+              isCanvasFile(tabFile) ||
               isPdfFile(tabFile) ||
               isExcelFile(tabFile) ||
               isDocxFile(tabFile) ||
@@ -5483,6 +5497,22 @@
                     isActive={tabPath === activePath}
                     readOnly={!paneEditing}
                     vimMode={isVimMode}
+                    onChange={(updatedContent) => {
+                      if (openedNotes[tabFile]) {
+                        openedNotes[tabFile].content = updatedContent;
+                      }
+                      debouncedPersistVaultItemToRust(vaultItem);
+                    }}
+                  />
+                {:else if isCanvasFile(tabFile)}
+                  <CanvasEditor
+                    {content}
+                    filePath={tabFile}
+                    isActive={tabPath === activePath}
+                    readOnly={!paneEditing || lockedFiles.has(tabFile)}
+                    vimMode={isVimMode}
+                    readFile={readVaultText}
+                    onNavigate={(target: string, options?: { newTab?: boolean }) => handleNavigateLink(target, tabPath, options)}
                     onChange={(updatedContent) => {
                       if (openedNotes[tabFile]) {
                         openedNotes[tabFile].content = updatedContent;

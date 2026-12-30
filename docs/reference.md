@@ -41,6 +41,7 @@ The authoritative list of extensions is [`config.jsonc`](../config.jsonc).
 | Markdown notes | `.md`, `.markdown` | Read and edit |
 | Diagrams | `.mmd`, `.mermaid`, `.d2`, `.puml`, `.plantuml` | Read and edit |
 | Excalidraw drawings | `.excalidraw`, `.excalidraw.md` | Read and edit |
+| Canvases ([JSON Canvas](https://jsoncanvas.org)) | `.canvas` | Read and edit |
 | draw.io diagrams | `.drawio` | Read and edit, with the embedded draw.io editor |
 | Code and text | `.yaml`, `.json`, `.sql`, … | Read and edit as text |
 | Images | `.png`, `.jpg`, `.svg`, `.webp`, … | Read |

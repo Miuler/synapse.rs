@@ -20,7 +20,8 @@
   import { boardFolder } from '@shared/lib/board-protection';
   import { nestBoardFolders } from '../lib/board-folders';
   import { t } from '@shared/lib/i18n';
-  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, EyeOff, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban, LogOut, FileQuestionMark } from 'lucide-svelte';
+  import { GitBranch, GitCommitHorizontal, GitGraph, GitCompare, GitCompareArrows, Link, Copy, ClipboardPaste, Trash2, Check, ChevronRight, ChevronDown, PanelLeftClose, Pin, PinOff, Files, FilePlus, FileCode, PenTool, RotateCcw, Undo2, Plus, RefreshCw, Crosshair, Pencil, Filter, ExternalLink, Eye, EyeOff, Columns, History, Lock, Unlock, FolderSearch, Cloud, FolderPlus, Scissors, FolderInput, ImageDown, ChevronsDownUp, ChevronsUpDown, Kanban,
+    Workflow, LogOut, FileQuestionMark } from 'lucide-svelte';
   import VaultDeleteDialog, { type ItemToDelete } from './VaultDeleteDialog.svelte';
   import VaultMoveDialog from './VaultMoveDialog.svelte';
   import { edgeScrollSpeed } from '../lib/edge-scroll';
@@ -1324,7 +1325,7 @@
 
   async function handleNewNote(
     fromKeyboard: boolean | unknown = false,
-    fileType: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'dbml' | 'excalidraw' | 'obsidian-excalidraw' | 'board' = 'markdown'
+    fileType: 'markdown' | 'mermaid' | 'd2' | 'plantuml' | 'dbml' | 'canvas' | 'excalidraw' | 'obsidian-excalidraw' | 'board' = 'markdown'
   ) {
     if (isCreatingNote) return;
     isCreatingNote = true;
@@ -1353,6 +1354,10 @@
         extension = 'dbml';
         baseTitle = t('explorer.newDefaults.diagram');
         initialContent = t('explorer.newDefaults.dbmlSample');
+      } else if (fileType === 'canvas') {
+        extension = 'canvas';
+        baseTitle = t('explorer.newDefaults.canvas');
+        initialContent = '{}';
       } else if (fileType === 'excalidraw') {
         extension = 'excalidraw';
         baseTitle = t('explorer.newDefaults.drawing');
@@ -2923,6 +2928,14 @@
         >
           <FileCode class="context-menu-item-icon" />
           <span>{t('explorer.menu.newDbml')}</span>
+        </ContextMenu.Item>
+
+        <ContextMenu.Item
+          class="context-menu-item"
+          onSelect={() => handleNewNote(false, 'canvas')}
+        >
+          <Workflow class="context-menu-item-icon" />
+          <span>{t('explorer.menu.newCanvas')}</span>
         </ContextMenu.Item>
 
         <ContextMenu.Item

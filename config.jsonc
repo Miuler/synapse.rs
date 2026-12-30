@@ -98,6 +98,11 @@
       "ipynb"
     ],
 
+    // Lienzos en formato JSON Canvas (https://jsoncanvas.org), los mismos de Obsidian
+    "canvas": [
+      "canvas"
+    ],
+
     // Código fuente y texto estructurado
     "code": [
       "txt",

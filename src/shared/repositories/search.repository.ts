@@ -1,6 +1,6 @@
 import { invokeTauri, isTauriEnvironment } from './tauri';
 
-export type DocumentKind = 'markdown' | 'mermaid' | 'd2' | 'code' | 'excalidraw' | 'pdf' | 'word' | 'drawio' | 'archimate' | 'excel' | 'bpmn' | 'notebook';
+export type DocumentKind = 'markdown' | 'mermaid' | 'd2' | 'code' | 'excalidraw' | 'pdf' | 'word' | 'drawio' | 'archimate' | 'excel' | 'bpmn' | 'notebook' | 'canvas';
 
 export interface HighlightSegment {
   text: string;

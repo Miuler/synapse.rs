@@ -23,6 +23,8 @@ pub enum DocumentKind {
     Bpmn,
     /// Cuaderno de Jupyter (`.ipynb`): el texto y el código de sus celdas, sin los resultados.
     Notebook,
+    /// Lienzo JSON Canvas (`.canvas`): textos, etiquetas, y archivos y direcciones enlazados.
+    Canvas,
 }
 
 impl DocumentKind {
@@ -41,6 +43,7 @@ impl DocumentKind {
             DocumentKind::Excel => "excel",
             DocumentKind::Bpmn => "bpmn",
             DocumentKind::Notebook => "notebook",
+            DocumentKind::Canvas => "canvas",
         }
     }
 
@@ -58,6 +61,7 @@ impl DocumentKind {
             "excel" => Some(DocumentKind::Excel),
             "bpmn" => Some(DocumentKind::Bpmn),
             "notebook" => Some(DocumentKind::Notebook),
+            "canvas" => Some(DocumentKind::Canvas),
             _ => None,
         }
     }

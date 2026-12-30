@@ -15,6 +15,7 @@ export interface KindClassifier {
   isVideoFile(path: string): boolean;
   isAudioFile(path: string): boolean;
   isNotebookFile(path: string): boolean;
+  isCanvasFile(path: string): boolean;
 }
 
 export interface ParsedKindQuery {
@@ -50,6 +51,7 @@ export function fileKindName(path: string, types: KindClassifier): string | null
   if (types.isVideoFile(path)) return 'video';
   if (types.isAudioFile(path)) return 'audio';
   if (types.isNotebookFile(path)) return 'notebook';
+  if (types.isCanvasFile(path)) return 'canvas';
   return null;
 }
 
