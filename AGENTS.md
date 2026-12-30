@@ -190,7 +190,7 @@ Cuando el usuario pida compilar o actualizar su app instalada (**solo si lo pide
 tal cual. Es Nushell: ejecutarlo con `nu` desde la raíz del repositorio.
 
 ```nu
-bun tauri build --features develop; let base = (git describe --tags --always --first-parent --dirty | str trim); let ver = if ($base | str ends-with "-dirty") { $"($base)-(date now | format date '%H:%M:%S')" } else { $base }; let dest = ($"~/.local/bin/synapsers-($ver)" | path expand); let link = ("~/.local/bin/synapsers" | path expand); cp /home/miuler/src/github.com/Miuler/synapse.rs/src-tauri/target/release/synapsers $dest; ^ln -sf $dest $link; notify-send -a Synapse -i ("src-tauri/icons/notification-pulpo.png" | path expand) "Synapse" $"Compilación terminada: ($ver)"
+bun tauri build --features develop; let base = (git describe --tags --always --first-parent --dirty | str trim); let ver = if ($base | str ends-with "-dirty") { $"($base)-(date now | format date '%H:%M:%S')" } else { $base }; let dest = ($"~/.local/bin/synapsers-($ver)" | path expand); cp /home/miuler/src/github.com/Miuler/synapse.rs/src-tauri/target/release/synapsers $dest; ^ln -sf $dest ($env.HOME)/.local/bin/synapsers ; notify-send -a Synapse -i ("src-tauri/icons/notification-pulpo.png" | path expand) "Synapse" $"Compilación terminada: ($ver)"
 ```
 
 Deja el binario en `~/.local/bin/synapsers-<versión>`, apunta a él el enlace `~/.local/bin/synapsers` y avisa con una
