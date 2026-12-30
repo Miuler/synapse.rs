@@ -33,6 +33,10 @@ export const agentApi = {
   deleteProfile: (id: string) => invokeTauri<void>('agent_delete_profile', { id }),
   startSession: (agentId: string, cwd: string, feedback: boolean, resume: string | null = null, conversationId: string | null = null, fork = false) =>
     invokeTauri<AgentSession>('agent_start_session', { agentId, cwd, feedback, resume, conversationId, fork }),
+  /** Sesión para tareas de texto (IA de la nota, mensajes de commit): sin el MCP de Synapse y en modo de solo lectura si lo hay. */
+  startTextSession: (agentId: string, cwd: string) => invokeTauri<AgentSession>('note_ai_start_session', { agentId, cwd }),
+  /** Mensaje para el agente con una plantilla de `src-tauri/prompts/note-actions.md`. */
+  textPrompt: (action: string, text: string) => invokeTauri<string>('note_ai_prompt', { action, text }),
   saveTranscript: (transcript: AgentTranscript) => invokeTauri<void>('agent_save_transcript', { transcript }),
   listTranscripts: (cwd: string) => invokeTauri<AgentTranscriptSummary[]>('agent_list_transcripts', { cwd }),
   loadTranscript: (cwd: string, id: string) => invokeTauri<AgentTranscript>('agent_load_transcript', { cwd, id }),

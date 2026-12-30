@@ -20,5 +20,6 @@ pub mod fast_forward_use_case;
 pub mod delete_ref_use_case;
 pub mod diff_docx_use_case;
 pub mod change_history_use_case;
+pub mod commit_context_use_case;
 pub mod squash_preview_use_case;
 pub mod merge_use_case;

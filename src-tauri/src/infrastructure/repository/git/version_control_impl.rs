@@ -3,6 +3,7 @@ pub use crate::domain::version::version::{
     FileVersionHistory, FileVersionState, ImageDiff, RepoCommit, RepoLog, VaultVersionState,
     VersionEntry,
 };
+use crate::domain::version::commit_context::{CommitContext, CommitScope};
 use crate::domain::version::history_change::{HistoryAction, SquashPreview, UndoPoint};
 use crate::domain::version::merge::{ConflictVersions, MergeAction, MergeOutcome, MergeState};
 use crate::domain::version::version::RepoInfo;
@@ -167,6 +168,10 @@ impl VersionControl for VersionControlImpl {
 
     fn squash_preview(&self, vault_path: &Path, from: &str, to: Option<&str>) -> Result<SquashPreview, String> {
         repo_log::squash_preview(vault_path, from, to)
+    }
+
+    fn commit_context(&self, vault_path: &Path, scope: &CommitScope) -> Result<CommitContext, String> {
+        super::commit_context::read(vault_path, scope)
     }
 
     fn change_history(&self, vault_path: &Path, action: &HistoryAction) -> Result<Option<UndoPoint>, String> {
@@ -3357,7 +3362,7 @@ pub(super) mod repo_log {
     }
 
     /// Resuelve y ordena `(más antiguo, más reciente)` para un squash en la rama actual.
-    fn resolve_squash_bounds(dir: &Path, from: &str, to: Option<&str>, branch: &str) -> Result<(String, String), String> {
+    pub(in super::super) fn resolve_squash_bounds(dir: &Path, from: &str, to: Option<&str>, branch: &str) -> Result<(String, String), String> {
         let a = commit_id(dir, from)?;
         let head = commit_id(dir, "HEAD")?;
         let b = match to.map(str::trim).filter(|t| !t.is_empty()) {
@@ -3580,7 +3585,7 @@ pub(super) mod repo_log {
     }
 
     /// Salida de `--name-status -z`: `M\0ruta\0`, `R090\0vieja\0nueva\0`.
-    pub(super) fn parse_name_status_z(out: &str) -> Vec<CommitFileChange> {
+    pub(in super::super) fn parse_name_status_z(out: &str) -> Vec<CommitFileChange> {
         let mut it = out.split('\0').filter(|s| !s.is_empty());
         let mut files = Vec::new();
         while let Some(status) = it.next() {

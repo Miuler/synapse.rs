@@ -1728,6 +1728,14 @@ export const en = {
     expandFolder: 'Expand folder',
     selectFolderAria: 'Select folder {path}',
   },
+  gitCommitAi: {
+    generate: 'Generate with AI',
+    generating: 'Writing…',
+    hint: 'Write the message with your agent from the selected changes. Their content is sent to the agent. Ctrl+Z undoes it.',
+    cancel: 'Stop',
+    noAgent: 'There is no AI agent installed. Add one in Settings.',
+    empty: 'The agent did not return a message.',
+  },
   gitBranches: {
     fetchError: 'Error listing branches: {detail}',
     title: 'Git Branches',

@@ -1,6 +1,7 @@
 use crate::domain::version::version::{
     BranchList, CommitDetails, FileDiff, FileRevision, FileVersionHistory, ImageDiff, RepoLog, VaultVersionState,
 };
+use crate::domain::version::commit_context::{CommitContext, CommitScope};
 use crate::domain::version::history_change::{HistoryAction, SquashPreview, UndoPoint};
 use crate::domain::version::merge::{ConflictVersions, MergeAction, MergeOutcome, MergeState};
 use std::path::Path;
@@ -62,6 +63,8 @@ pub trait VersionControl: Send + Sync {
     fn fast_forward_branch(&self, vault_path: &Path, branch: &str, target: &str, dry_run: bool) -> Result<String, String>;
     /// Lo que haría un squash desde `from`; el error dice por qué no se puede.
     fn squash_preview(&self, vault_path: &Path, from: &str, to: Option<&str>) -> Result<SquashPreview, String>;
+    /// Lo que entraría en un commit, para redactar su mensaje.
+    fn commit_context(&self, vault_path: &Path, scope: &CommitScope) -> Result<CommitContext, String>;
     /// Cambia la historia de la rama actual. Devuelve cómo deshacerlo (deshacer no devuelve nada).
     fn change_history(&self, vault_path: &Path, action: &HistoryAction) -> Result<Option<UndoPoint>, String>;
     /// La fusión sin terminar del repositorio, si la hay.
@@ -191,6 +194,10 @@ impl<T: VersionControl + ?Sized> VersionControl for &T {
 
     fn squash_preview(&self, vault_path: &Path, from: &str, to: Option<&str>) -> Result<SquashPreview, String> {
         (**self).squash_preview(vault_path, from, to)
+    }
+
+    fn commit_context(&self, vault_path: &Path, scope: &CommitScope) -> Result<CommitContext, String> {
+        (**self).commit_context(vault_path, scope)
     }
 
     fn change_history(&self, vault_path: &Path, action: &HistoryAction) -> Result<Option<UndoPoint>, String> {

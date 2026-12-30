@@ -1,3 +1,4 @@
+pub mod commit_context;
 pub mod version;
 pub mod history_change;
 pub mod merge;

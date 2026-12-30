@@ -99,6 +99,12 @@ export interface GitCommitFileItem {
   isDeleted?: boolean;
 }
 
+/** Lo que se va a confirmar: archivos (relativos a la bóveda), commits que se unen o la fusión en curso. */
+export type GitCommitScope =
+  | { kind: 'paths'; paths: string[] }
+  | { kind: 'range'; from: string; to?: string }
+  | { kind: 'merge' };
+
 export interface GitFileLogResult {
   path: string;
   commits: GitCommitLogItem[];

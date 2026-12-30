@@ -7,6 +7,7 @@
   import { flushPendingWrites } from '@shared/lib/pending-writes';
   import { gitApi, gitDialogState, type GitMergeConflict, type GitMergeState, type GitResolution } from '@entities/git';
   import { fromLf, toLf, usesCrlf } from '../lib/three-way-merge';
+  import CommitMessageAi from './CommitMessageAi.svelte';
   import GitMergeEditor from './GitMergeEditor.svelte';
   import GitMergeDiff from './GitMergeDiff.svelte';
 
@@ -43,6 +44,7 @@
   let editing = $state<Editing | null>(null);
   let editor = $state<ReturnType<typeof GitMergeEditor> | null>(null);
   let message = $state('');
+  let messageEl = $state<HTMLTextAreaElement | null>(null);
   /** Archivo cuyo diff se está mirando. */
   let viewing = $state<Viewing | null>(null);
   let differ = $state<ReturnType<typeof GitMergeDiff> | null>(null);
@@ -315,8 +317,9 @@
           <div class="ready-title"><CheckCircle2 size={18} /> {t('gitMerge.ready')}</div>
           <label>
             {t('gitMerge.message')}
-            <textarea rows="6" bind:value={message}></textarea>
+            <textarea rows="6" bind:this={messageEl} bind:value={message}></textarea>
           </label>
+          <CommitMessageAi scope={() => ({ kind: 'merge' })} {repo} textarea={messageEl} proposed={merge?.message} disabled={busy} />
         </div>
       {/if}
 

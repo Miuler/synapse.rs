@@ -14,6 +14,8 @@
   } from 'lucide-svelte';
   import type { GitCommitFileItem } from '@entities/git';
   import { t } from '@shared/lib/i18n';
+  import { untrack } from 'svelte';
+  import CommitMessageAi from './CommitMessageAi.svelte';
   import GitRepoSelect from './GitRepoSelect.svelte';
   import { buildCommitTree, type CommitTreeNode } from '../lib/commit-tree';
 
@@ -104,43 +106,43 @@
 
   const canSubmit = $derived(!loading && message.trim().length > 0 && selectedPaths.length > 0);
 
-  // Auto-enfoque y reseteo al abrir el diálogo
+  // Al abrir se empieza de cero. Si el estado de git se refresca con el diálogo abierto, se conservan
+  // el mensaje y la selección, salvo que ya no quede nada de lo elegido (se cambió de repositorio).
+  let started = false;
+  let hadFiles = false;
   $effect(() => {
-    if (open) {
-      message = '';
-      filterText = '';
-
-      const initial = new Set<string>();
-      if (paths.length > 0) {
-        for (const file of effectiveFiles) {
-          const filePath = file.path;
-          const isMatched = paths.some((p) => {
-            const cleanP = p.replace(/^\.\//, '').replace(/\\/g, '/');
-            if (filePath === cleanP) return true;
-            const prefix = cleanP.endsWith('/') ? cleanP : `${cleanP}/`;
-            return filePath.startsWith(prefix);
-          });
-          if (isMatched) {
-            initial.add(filePath);
-          }
-        }
-      }
-
-      // Si no hubo coincidencia con las rutas o no se especificaron rutas previas,
-      // seleccionar por defecto todos los archivos con cambios
-      if (initial.size === 0 && effectiveFiles.length > 0) {
-        for (const file of effectiveFiles) {
-          initial.add(file.path);
-        }
-      }
-
-      selectedSet = initial;
-
-      requestAnimationFrame(() => {
-        textareaEl?.focus();
-      });
+    if (!open) {
+      started = false;
+      return;
     }
+    const files = effectiveFiles;
+    untrack(() => {
+      const lost = selectedSet.size > 0 && selectedPaths.length === 0;
+      if (!started || !hadFiles || lost) selectInitial();
+      if (!started) {
+        message = '';
+        filterText = '';
+        requestAnimationFrame(() => textareaEl?.focus());
+      }
+      started = true;
+      hadFiles = files.length > 0;
+    });
   });
+
+  function selectInitial() {
+    const initial = new Set<string>();
+    for (const { path } of effectiveFiles) {
+      const isMatched = paths.some((p) => {
+        const cleanP = p.replace(/^\.\//, '').replace(/\\/g, '/');
+        return path === cleanP || path.startsWith(cleanP.endsWith('/') ? cleanP : `${cleanP}/`);
+      });
+      if (isMatched) initial.add(path);
+    }
+
+    // Si no hubo coincidencia con las rutas o no se especificaron rutas previas,
+    // seleccionar por defecto todos los archivos con cambios
+    selectedSet = initial.size > 0 ? initial : new Set(effectiveFiles.map((f) => f.path));
+  }
 
   function toggleFile(path: string) {
     if (loading) return;
@@ -336,9 +338,16 @@
 
       <!-- Campo para el mensaje de commit -->
       <div class="git-commit-input-section">
-        <label for="git-commit-message-input" class="git-commit-input-label">
-          {t('gitCommit.messageLabel')} <span class="required">*</span>
-        </label>
+        <div class="git-commit-input-header">
+          <label for="git-commit-message-input" class="git-commit-input-label">
+            {t('gitCommit.messageLabel')} <span class="required">*</span>
+          </label>
+          <CommitMessageAi
+            scope={() => ({ kind: 'paths', paths: selectedPaths })}
+            textarea={textareaEl}
+            disabled={loading || selectedPaths.length === 0}
+          />
+        </div>
         <textarea
           id="git-commit-message-input"
           bind:this={textareaEl}
@@ -761,6 +770,13 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+
+  .git-commit-input-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
 
   .git-commit-input-label {

@@ -47,6 +47,7 @@ use crate::application::use_cases::version::get_repo_log_use_case::GetRepoLogUse
 use crate::application::use_cases::version::create_tag_use_case::CreateTagUseCase;
 use crate::application::use_cases::version::change_history_use_case::ChangeHistoryUseCase;
 use crate::application::use_cases::version::fast_forward_use_case::FastForwardUseCase;
+use crate::application::use_cases::version::commit_context_use_case::CommitContextUseCase;
 use crate::application::use_cases::version::squash_preview_use_case::SquashPreviewUseCase;
 use crate::application::use_cases::version::merge_use_case::MergeUseCase;
 use crate::application::use_cases::spreadsheet::read_spreadsheet_use_case::ReadSpreadsheetUseCase;
@@ -189,6 +190,7 @@ pub struct AppState {
     pub create_tag_use_case: CreateTagUseCase<VersionControlImpl>,
     pub fast_forward_use_case: FastForwardUseCase<VersionControlImpl>,
     pub change_history_use_case: ChangeHistoryUseCase<VersionControlImpl>,
+    pub commit_context_use_case: CommitContextUseCase<VersionControlImpl>,
     pub squash_preview_use_case: SquashPreviewUseCase<VersionControlImpl>,
     pub merge_use_case: MergeUseCase<VersionControlImpl>,
     pub read_spreadsheet_use_case: ReadSpreadsheetUseCase<SpreadsheetReaderImpl>,
@@ -451,6 +453,7 @@ impl AppState {
             create_tag_use_case: CreateTagUseCase::new(VersionControlImpl),
             fast_forward_use_case: FastForwardUseCase::new(VersionControlImpl),
             change_history_use_case: ChangeHistoryUseCase::new(VersionControlImpl),
+            commit_context_use_case: CommitContextUseCase::new(VersionControlImpl),
             squash_preview_use_case: SquashPreviewUseCase::new(VersionControlImpl),
             merge_use_case: MergeUseCase::new(VersionControlImpl),
             read_spreadsheet_use_case: ReadSpreadsheetUseCase::new(SpreadsheetReaderImpl::new()),
@@ -637,6 +640,7 @@ impl AppState {
             create_tag_use_case: CreateTagUseCase::new(VersionControlImpl),
             fast_forward_use_case: FastForwardUseCase::new(VersionControlImpl),
             change_history_use_case: ChangeHistoryUseCase::new(VersionControlImpl),
+            commit_context_use_case: CommitContextUseCase::new(VersionControlImpl),
             squash_preview_use_case: SquashPreviewUseCase::new(VersionControlImpl),
             merge_use_case: MergeUseCase::new(VersionControlImpl),
             read_spreadsheet_use_case: ReadSpreadsheetUseCase::new(SpreadsheetReaderImpl::new()),

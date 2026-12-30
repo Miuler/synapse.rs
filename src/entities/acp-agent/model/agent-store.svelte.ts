@@ -1185,6 +1185,8 @@ export class AgentStore {
   lastAgentId = $state<string | null>(null);
   /** Chat de la IA de la nota (fuera de `conversations`); lo gestiona la feature `note-ai`. */
   noteChat = $state<Conversation | null>(null);
+  /** Tareas de texto en marcha (ver `runTextTask`): solo para que les lleguen sus eventos. */
+  #tasks: Conversation[] = [];
   /** Agente que atiende las conversaciones que llegan de otra bóveda (por bóveda; `null` = el último usado). */
   incomingAgentId = $state<string | null>(null);
   /** Agente por defecto de todas las bóvedas: el de una bóveda que nunca usó ninguno (p. ej. cuando
@@ -1223,6 +1225,8 @@ export class AgentStore {
 
   #bySession(sessionId: string) {
     if (this.noteChat?.session?.id === sessionId) return this.noteChat;
+    const task = this.#tasks.find((c) => c.session?.id === sessionId);
+    if (task) return task;
     for (const c of this.conversations) {
       if (c.session?.id === sessionId) return c;
       const aside = c.asides.find((a) => a.session?.id === sessionId);
@@ -1431,6 +1435,42 @@ export class AgentStore {
       this.agents[0]?.id ??
       null
     );
+  }
+
+  /** Agente para las acciones de IA: el último usado, el predeterminado o el primero instalado. Nunca
+   *  uno sin instalar: una acción no debe ponerse a descargar agentes por su cuenta. */
+  async installedAgentId(): Promise<string | null> {
+    if (!this.agents.length) await this.refresh();
+    const known = (id: string | null) => (id && this.agents.some((a) => a.id === id) ? id : null);
+    return known(this.lastAgentId) ?? known(this.defaultAgentId) ?? this.agents.find((a) => a.installed)?.id ?? null;
+  }
+
+  /**
+   * Una pregunta suelta a un agente, sin chat: abre una sesión de solo texto, manda la plantilla
+   * `action` con `text`, devuelve la respuesta y cierra la sesión. Con `signal` se corta.
+   */
+  async runTextTask(agentId: string, cwd: string, action: string, text: string, label: string, signal: AbortSignal): Promise<string> {
+    const chat = new Conversation(this, agentId, cwd);
+    chat.internal = true;
+    this.#tasks.push(chat);
+    const stop = () => void chat.stop();
+    try {
+      const prompt = await agentApi.textPrompt(action, text);
+      signal.throwIfAborted();
+      chat.adoptSession(await agentApi.startTextSession(agentId, cwd));
+      signal.throwIfAborted();
+      signal.addEventListener('abort', stop);
+      await chat.send(label, { prompt, attachments: [] });
+      signal.throwIfAborted();
+      const failed = chat.items.find((i) => i.type === 'error');
+      if (failed?.type === 'error') throw new Error(failed.text);
+      const answer = chat.items.findLast((i) => i.type === 'agent');
+      return answer?.type === 'agent' ? answer.text.trim() : '';
+    } finally {
+      signal.removeEventListener('abort', stop);
+      await chat.stop();
+      this.#tasks = this.#tasks.filter((c) => c !== chat);
+    }
   }
 
   setIncomingAgent(agentId: string | null) {

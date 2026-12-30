@@ -11,6 +11,7 @@ import type {
   GitMergeState,
   GitConflictVersions,
   GitMergeAction,
+  GitCommitScope,
 } from '../model/types';
 
 export interface GitSquashPreview {
@@ -121,6 +122,11 @@ export const gitApi = {
   /** Qué uniría un squash desde `from` hasta `to` (o hasta HEAD si `to` no se indica). */
   async gitSquashPreview(from: string, repo = '', to?: string): Promise<GitSquashPreview> {
     return await invokeTauri<GitSquashPreview>('git_squash_preview', { repo, from, to: to ?? null });
+  },
+
+  /** Los cambios de un commit como texto para que un agente redacte su mensaje. */
+  async gitCommitContext(scope: GitCommitScope, draft: string, repo = ''): Promise<string> {
+    return await invokeTauri<string>('git_commit_context', { repo, scope, draft });
   },
 
   /** Squash, revert o reset de la rama actual; devuelve cómo deshacerlo (`null` al deshacer). */

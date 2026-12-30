@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Commit messages with AI: a «Generate with AI» button in the commit, squash and merge dialogs asks your agent for the message. It receives the selected changes and the style of the recent commits; nothing is committed until you confirm, and Ctrl+Z restores what you had written.
 - Video and audio player: `.mp4`, `.webm`, `.mp3`, `.wav` and `.ogg` files play in a tab.
 - Jupyter notebooks (`.ipynb`): text, formulas, code and saved results are shown read-only, and the text and code of their cells can be found with the content search.
 - 3D viewer: `.gltf`, `.stl`, `.obj` and `.3mf` models also open, with their materials and textures.

@@ -11,6 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
+- Mensajes de commit con IA: un botón «Generar con IA» en los diálogos de commit, squash y merge le pide el mensaje a tu agente. Recibe los cambios elegidos y el estilo de los últimos commits; no se confirma nada hasta que tú lo hagas, y Ctrl+Z recupera lo que habías escrito.
 - Reproductor de vídeo y audio: los archivos `.mp4`, `.webm`, `.mp3`, `.wav` y `.ogg` se reproducen en una pestaña.
 - Cuadernos de Jupyter (`.ipynb`): se ven el texto, las fórmulas, el código y los resultados guardados, en solo lectura, y la búsqueda de contenido encuentra el texto y el código de sus celdas.
 - Visor 3D: también se abren modelos `.gltf`, `.stl`, `.obj` y `.3mf`, con sus materiales y texturas.

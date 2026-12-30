@@ -2,6 +2,8 @@ use crate::application::dto::version::change_history_command::ChangeHistoryComma
 use crate::application::dto::version::merge_command::MergeCommand;
 use crate::application::dto::version::merge_query::{ConflictVersionsQuery, MergeStateQuery};
 use crate::domain::version::merge::{ConflictVersions, MergeAction, MergeOutcome, MergeState};
+use crate::application::dto::version::commit_context_query::CommitContextQuery;
+use crate::domain::version::commit_context::CommitScope;
 use crate::application::dto::version::squash_preview_query::SquashPreviewQuery;
 use crate::domain::version::history_change::{HistoryAction, SquashPreview, UndoPoint};
 use crate::application::dto::version::checkout_branch_command::CheckoutBranchCommand;
@@ -442,6 +444,22 @@ pub fn git_squash_preview(
     state
         .squash_preview_use_case
         .execute(SquashPreviewQuery { vault_path, from, to })
+}
+
+/// Cambios de un commit (archivos, squash o fusión) como texto para que un agente redacte su mensaje.
+#[tauri::command(async)]
+pub fn git_commit_context(
+    state: State<'_, AppState>,
+    repo: Option<String>,
+    scope: CommitScope,
+    draft: String,
+) -> Result<String, String> {
+    // Las rutas elegidas son relativas a la bóveda, no al repositorio
+    let repo = repo.filter(|_| !matches!(scope, CommitScope::Paths { .. }));
+    let vault_path = repo_dir(&state, repo.as_deref())?;
+    state
+        .commit_context_use_case
+        .execute(CommitContextQuery { vault_path, scope, draft })
 }
 
 /// Squash, revert o reset de la rama actual, y su deshacer.

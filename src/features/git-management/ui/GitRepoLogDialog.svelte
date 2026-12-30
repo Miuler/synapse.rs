@@ -13,6 +13,7 @@
     gitApi,
     gitDialogState,
     type GitRepoCommit,
+    type GitCommitScope,
     type GitCommitDetails,
     type GitCommitFileChange,
     type GitHistoryAction,
@@ -22,6 +23,7 @@
   } from '@entities/git';
   import { buildRepoLogGraph, reachableFrom } from '../lib/repo-log-graph';
   import type { GraphRow } from '../lib/file-log-graph';
+  import CommitMessageAi from './CommitMessageAi.svelte';
   import GitRepoSelect from './GitRepoSelect.svelte';
 
   interface Props {
@@ -492,6 +494,9 @@
     squash = { from, to, preview, message: preview.message };
     queueMicrotask(() => (document.querySelector('.repo-log-prompt textarea') as HTMLTextAreaElement | null)?.focus());
   }
+
+  let squashTextarea = $state<HTMLTextAreaElement | null>(null);
+  const squashScope = (): GitCommitScope => ({ kind: 'range', from: squash!.from, to: squash!.to });
 
   function submitSquash() {
     if (!squash || !squash.message.trim()) return;
@@ -1011,7 +1016,8 @@
         }}
       >
         <div class="prompt-title">{t('gitLog.squashTitle', { count: squash.preview.commits, branch: squash.preview.branch })}</div>
-        <textarea rows="8" bind:value={squash.message} aria-label={t('gitLog.squashMessage')}></textarea>
+        <CommitMessageAi scope={squashScope} {repo} textarea={squashTextarea} proposed={squash.preview.message} />
+        <textarea rows="8" bind:this={squashTextarea} bind:value={squash.message} aria-label={t('gitLog.squashMessage')}></textarea>
         <div class="prompt-text">{t('gitLog.squashNote')}</div>
         {#if squash.preview.published}<div class="prompt-text warning">{t('gitLog.squashPublished')}</div>{/if}
         <div class="prompt-actions">

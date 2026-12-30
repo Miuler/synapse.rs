@@ -4,14 +4,6 @@ import { t } from '@shared/lib/i18n';
 import { noteAiApi } from '../api/note-ai.api';
 import type { NoteAiAction } from './types';
 
-/** Agente de las acciones: el último usado, el predeterminado o el primero instalado. Nunca uno sin
- *  instalar: la acción no debe ponerse a descargar agentes por su cuenta. */
-async function configuredAgent(): Promise<string | null> {
-  if (!agentStore.agents.length) await agentStore.refresh();
-  const known = (id: string | null) => (id && agentStore.agents.some((a) => a.id === id) ? id : null);
-  return known(agentStore.lastAgentId) ?? known(agentStore.defaultAgentId) ?? agentStore.agents.find((a) => a.installed)?.id ?? null;
-}
-
 /** Fin del frontmatter (`---` … `---`), para que las acciones de nota no lo envíen ni lo reemplacen. */
 export function bodyStart(doc: string): number {
   return doc.match(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/)?.[0].length ?? 0;
@@ -68,7 +60,7 @@ class NoteAiController {
     this.#view = view;
     this.action = action;
     this.original = view.state.sliceDoc(this.#from, this.#to);
-    const agentId = await configuredAgent().catch(() => null);
+    const agentId = await agentStore.installedAgentId().catch(() => null);
     if (!agentId) {
       this.noAgent = true;
       this.open = true;

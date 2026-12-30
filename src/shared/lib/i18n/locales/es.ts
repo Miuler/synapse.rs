@@ -1729,6 +1729,14 @@ export const es: TranslationSchema = {
     expandFolder: 'Desplegar carpeta',
     selectFolderAria: 'Seleccionar la carpeta {path}',
   },
+  gitCommitAi: {
+    generate: 'Generar con IA',
+    generating: 'Redactando…',
+    hint: 'Tu agente redacta el mensaje a partir de los cambios elegidos. Su contenido se envía al agente. Ctrl+Z lo deshace.',
+    cancel: 'Detener',
+    noAgent: 'No hay ningún agente de IA instalado. Añade uno en Ajustes.',
+    empty: 'El agente no devolvió ningún mensaje.',
+  },
   gitBranches: {
     fetchError: 'Error al listar ramas: {detail}',
     title: 'Ramas Git',
