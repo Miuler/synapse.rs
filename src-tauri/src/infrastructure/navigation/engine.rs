@@ -42,6 +42,7 @@ pub struct NavigationEngine {
     pub cache_path: PathBuf,
     pub notes: Arc<DashMap<NoteId, NoteMeta>>,
     pub path_index: Arc<DashMap<CompactString, NoteId>>,
+    links: super::links::LinkIndex,
     pub nucleo: Arc<Mutex<Nucleo<NoteId>>>,
     pub dirty_flag: Arc<AtomicBool>,
     pub next_id: Arc<AtomicU32>,
@@ -161,6 +162,7 @@ impl NavigationEngine {
 
         Self {
             vault_path,
+            links: super::links::LinkIndex::new(&cache_path),
             cache_path,
             notes: Arc::new(notes_map),
             path_index: Arc::new(path_index),
@@ -1575,84 +1577,81 @@ impl NavigationEngine {
         })
     }
 
-    /// Construye el grafo de conexiones (Local o Global) bajo demanda sin persistencia adicional.
+    /// Construye el grafo de conexiones (Local o Global) con los enlaces en memoria (`LinkIndex`).
     pub fn get_vault_graph(
         &self,
         focus_path: Option<&str>,
         max_depth: Option<usize>,
     ) -> crate::domain::graph::graph::VaultGraphData {
         use crate::domain::graph::graph::{GraphEdge, GraphNode, VaultGraphData};
-        use crate::domain::graph::wikilink::WikilinkToken;
+        use crate::domain::graph::wikilink::LinkTarget;
+        use crate::domain::service::link_resolver::{LinkResolution, LinkResolver};
+        use rayon::prelude::*;
         use std::collections::{HashMap, HashSet, VecDeque};
 
-        // 1. Extraer outlinks de todas las notas Markdown de la bóveda en paralelo con Rayon
-        use rayon::prelude::*;
+        // 1. Rutas por nombre de archivo: un enlace solo puede coincidir con las de su mismo nombre
+        let mut by_name: HashMap<String, Vec<CompactString>> = HashMap::with_capacity(self.notes.len());
+        let mut node_labels: HashMap<String, String> = HashMap::with_capacity(self.notes.len());
+        for item in self.notes.iter() {
+            let path = &item.value().path;
+            let name = path.rsplit('/').next().unwrap_or(path).to_lowercase();
+            by_name.entry(name).or_default().push(path.clone());
+            node_labels.insert(path.to_string(), item.value().title.to_string());
+        }
+        let resolve = |target: &str, base: &str| {
+            let (wanted, _) = LinkTarget::normalize(target);
+            let name = wanted.rsplit('/').next().unwrap_or(&wanted).to_lowercase();
+            LinkResolver::resolve_detailed(
+                target,
+                Some(base),
+                |path| self.path_index.contains_key(path).then(|| path.to_string()),
+                |visit| by_name.get(&name).into_iter().flatten().for_each(|p| visit(p)),
+            )
+        };
 
-        let md_items: Vec<(String, String, PathBuf)> = self
-            .notes
-            .iter()
-            .map(|item| {
-                let meta = item.value();
-                let p_str = meta.path.as_str().to_string();
-                let title = meta.title.to_string();
-                let full = self.vault_path.join(&p_str);
-                (p_str, title, full)
-            })
-            .collect();
-
+        // 2. Resolver los enlaces de cada nota (del índice en memoria)
         #[allow(clippy::type_complexity)]
-        let extracted_results: Vec<(String, String, Vec<String>, Vec<(String, String)>)> = md_items
+        let extracted_results: Vec<(String, Vec<String>, Vec<(String, String)>)> = self
+            .links
+            .refresh(&self.vault_path, &self.notes)
             .into_par_iter()
-            .map(|(p_str, title, full)| {
-                let is_md = p_str.ends_with(".md") || p_str.ends_with(".markdown");
+            .map(|(p_str, links)| {
                 let mut resolved_links = Vec::new();
                 let mut ghosts = Vec::new();
-
-                if is_md
-                    && let Ok(content) = std::fs::read_to_string(&full) {
-                        let wlinks = WikilinkToken::extract_all(&content);
-                        for wl in wlinks {
-                            if let Some(target) =
-                                self.resolve_link_path_with_base(&wl.target, Some(&p_str))
-                            {
-                                if target != p_str {
-                                    resolved_links.push(target);
-                                }
-                            } else {
-                                let clean_target =
-                                    wl.target.trim().trim_start_matches('/').to_string();
-                                if !clean_target.is_empty() && !clean_target.contains("://") {
-                                    let ghost_id = if clean_target.ends_with(".md") {
-                                        clean_target.clone()
-                                    } else {
-                                        format!("{}.md", clean_target)
-                                    };
-                                    let ghost_label = wl.alias.clone().unwrap_or_else(|| {
-                                        clean_target
-                                            .rsplit('/')
-                                            .next()
-                                            .unwrap_or(&clean_target)
-                                            .to_string()
-                                    });
-                                    ghosts.push((ghost_id.clone(), ghost_label));
-                                    resolved_links.push(ghost_id);
-                                }
+                for link in links {
+                    match resolve(&link.target, &p_str) {
+                        LinkResolution::Resolved(target) => {
+                            // El enlace a una sección (`[[Nota#Título]]`) cuenta como enlace a la nota
+                            let target = target.split('#').next().unwrap_or(&target).to_string();
+                            if target != p_str {
+                                resolved_links.push(target);
+                            }
+                        }
+                        // Ambiguo: no cuenta hasta que se fija
+                        LinkResolution::Ambiguous(_) => {}
+                        LinkResolution::NotFound => {
+                            let (ghost_id, _) = LinkTarget::normalize(&link.target);
+                            if !ghost_id.is_empty() && !ghost_id.contains("://") {
+                                let name = ghost_id.rsplit('/').next().unwrap_or(&ghost_id);
+                                let label = link
+                                    .alias
+                                    .map(|a| a.to_string())
+                                    .unwrap_or_else(|| name.trim_end_matches(".md").to_string());
+                                ghosts.push((ghost_id.clone(), label));
+                                resolved_links.push(ghost_id);
                             }
                         }
                     }
-                (p_str, title, resolved_links, ghosts)
+                }
+                (p_str, resolved_links, ghosts)
             })
             .collect();
 
         let mut outlinks_map: HashMap<String, Vec<String>> =
             HashMap::with_capacity(extracted_results.len());
-        let mut node_labels: HashMap<String, String> =
-            HashMap::with_capacity(extracted_results.len());
-        let mut in_degree: HashMap<String, usize> = HashMap::with_capacity(extracted_results.len());
         let mut ghost_nodes_set: HashSet<String> = HashSet::new();
 
-        for (p_str, title, resolved_links, ghosts) in extracted_results {
-            node_labels.insert(p_str.clone(), title);
+        for (p_str, resolved_links, ghosts) in extracted_results {
             for (ghost_id, ghost_label) in ghosts {
                 ghost_nodes_set.insert(ghost_id.clone());
                 node_labels.entry(ghost_id).or_insert(ghost_label);
@@ -1662,15 +1661,11 @@ impl NavigationEngine {
             }
         }
 
-        // Construir mapa de backlinks para facilitar la navegación bidireccional
-        let mut backlinks_map: HashMap<String, Vec<String>> = HashMap::new();
+        // Mapa de backlinks: para recorrer en ambos sentidos y para el tamaño de cada nodo
+        let mut backlinks_map: HashMap<&str, Vec<&str>> = HashMap::with_capacity(node_labels.len());
         for (src, targets) in &outlinks_map {
             for tgt in targets {
-                backlinks_map
-                    .entry(tgt.clone())
-                    .or_default()
-                    .push(src.clone());
-                *in_degree.entry(tgt.clone()).or_insert(0) += 1;
+                backlinks_map.entry(tgt).or_default().push(src);
             }
         }
 
@@ -1705,10 +1700,10 @@ impl NavigationEngine {
                         }
                     }
                     // Vecinos entrantes (backlinks)
-                    if let Some(in_edges) = backlinks_map.get(&curr) {
+                    if let Some(in_edges) = backlinks_map.get(curr.as_str()) {
                         for src in in_edges {
-                            if visited.insert(src.clone()) {
-                                queue.push_back((src.clone(), d + 1));
+                            if visited.insert(src.to_string()) {
+                                queue.push_back((src.to_string(), d + 1));
                             }
                         }
                     }
@@ -1735,14 +1730,11 @@ impl NavigationEngine {
         for src in &included_nodes {
             if let Some(targets) = outlinks_map.get(src) {
                 for tgt in targets {
-                    if included_nodes.contains(tgt) {
-                        let edge = GraphEdge {
+                    if included_nodes.contains(tgt) && edges_set.insert((src.as_str(), tgt.as_str())) {
+                        edges.push(GraphEdge {
                             source: src.clone(),
                             target: tgt.clone(),
-                        };
-                        if edges_set.insert((src.clone(), tgt.clone())) {
-                            edges.push(edge);
-                        }
+                        });
                     }
                 }
             }
@@ -1761,8 +1753,12 @@ impl NavigationEngine {
                 None => "root".to_string(),
             };
 
-            let val = in_degree.get(&id).copied().unwrap_or(0) + 1;
+            let val = backlinks_map.get(id.as_str()).map_or(0, Vec::len) + 1;
             let is_ghost = ghost_nodes_set.contains(&id);
+            let note_id = self.path_index.get(id.as_str()).map(|n| *n.value());
+            let meta = note_id.and_then(|n| self.notes.get(&n));
+            let tags = meta.as_ref().map(|m| m.tags.iter().map(|t| t.to_string()).collect()).unwrap_or_default();
+            let mtime_ms = meta.as_ref().map(|m| (m.mtime_nanos / 1_000_000) as u64);
 
             nodes.push(GraphNode {
                 id,
@@ -1770,6 +1766,8 @@ impl NavigationEngine {
                 group,
                 val,
                 is_ghost,
+                tags,
+                mtime_ms,
             });
         }
 

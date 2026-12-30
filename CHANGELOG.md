@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Canvases (`.canvas`, the open [JSON Canvas](https://jsoncanvas.org) format used by Obsidian): text cards, files, links, groups and connections can be viewed and edited, and their text can be found with the content search. What other programs add to the file is kept.
+- Graph: nodes are coloured by folder, tag, file type or last edit, with a legend that shows or hides each group.
+- Graph: the search box now filters by text, `tag:name` or `path:folder` (`-` in front excludes), and files without links can be hidden.
 - Commit messages with AI: a «Generate with AI» button in the commit, squash and merge dialogs asks your agent for the message. It receives the selected changes and the style of the recent commits; nothing is committed until you confirm, and Ctrl+Z restores what you had written.
+- Canvases (`.canvas`, the open [JSON Canvas](https://jsoncanvas.org) format used by Obsidian): text cards, files, links, groups and connections can be viewed and edited, and their text can be found with the content search. What other programs add to the file is kept.
 - Video and audio player: `.mp4`, `.webm`, `.mp3`, `.wav` and `.ogg` files play in a tab.
 - Jupyter notebooks (`.ipynb`): text, formulas, code and saved results are shown read-only, and the text and code of their cells can be found with the content search.
 - 3D viewer: `.gltf`, `.stl`, `.obj` and `.3mf` models also open, with their materials and textures.
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Graph: a link to a section (`[[Note#Heading]]`) now counts as a link to the note, and links that match several files no longer appear as notes to be created.
 - DBML diagrams: notes written in the header of a `TableGroup` or a table (`[note: '...']`) are now shown, and long group notes no longer end up behind the tables.
 - GitHub boards: tasks are referenced as `GH#n`; the «In progress» column is kept (as a label); labels can be changed; other assignees are preserved; discarded issues count as cancelled; more than 100 results are fetched; several labels in the filter match any of them.
 - Breadcrumb: folders now have a context menu (show in folder, copy relative, full and Synapse path).
@@ -32,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Graph: links are kept in memory and only edited notes are read again, so it opens faster in large vaults.
 - Dependencies updated, among them Mermaid 13, D2 0.5, Merman 0.14, Three.js 0.188 and KaTeX 0.19, which fixes a minor security notice.
 
 ## [1.0.0-beta.20] - 2026-12-28

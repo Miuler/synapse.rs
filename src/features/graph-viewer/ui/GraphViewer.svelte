@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import ForceGraph from 'force-graph';
   import ForceGraph3D from '3d-force-graph';
-  import * as THREE from 'three';
   import type { VaultGraphData, GraphNode } from '@entities/vault-item';
   import { vaultApi } from '@entities/vault-item';
+  import { isDiagramFile, isDrawingFile, isDrawioFile, isDrawioPngFile, isImageFile, isMarkdownFile, isOfficeFile, isPdfFile } from '@entities/file-type';
+  import { filterGraph } from '../lib/graph-filter';
+  import { COLOR_MODES, groupNodes, NONE, OTHER, type ColorMode } from '../lib/graph-groups';
   import { cssVar, withAlpha, onThemeChange } from '@shared/lib/theme-colors';
-  import { Globe, Crosshair, RefreshCw, Layers, Search, Ghost, Box, Sparkles } from 'lucide-svelte';
+  import { Globe, Crosshair, RefreshCw, Layers, Search, Ghost, Box, Unlink } from 'lucide-svelte';
   import { t } from '@shared/lib/i18n';
 
   interface Props {
@@ -25,10 +27,8 @@
       bg: cssVar('--graph-bg', '#0d1117'),
       node: cssVar('--graph-node', '#3b82f6'),
       active: cssVar('--graph-node-active', '#2563eb'),
-      match: cssVar('--graph-node-match', '#ea580c'),
       ring: cssVar('--graph-node-ring', '#ffffff'),
       label: cssVar('--graph-label', '#374151'),
-      labelMatch: cssVar('--graph-label-match', '#c2410c'),
       ghost: cssVar('--graph-ghost', '#9ca3af'),
       ghostLabel: cssVar('--graph-ghost-label', '#6b7280'),
       link: cssVar('--graph-link', 'rgba(150, 150, 150, 0.35)'),
@@ -39,6 +39,7 @@
   /** Repinta con los colores del tema actual sin reiniciar la simulación. */
   function applyThemeColors() {
     colors = readColors();
+    paintNodes();
     if (!graphInstance) return;
     if (is3DMode) {
       graphInstance.backgroundColor(colors.bg).nodeColor(graphInstance.nodeColor()).linkColor(graphInstance.linkColor());
@@ -54,27 +55,83 @@
   let depth = $state(1);
   let isLoading = $state(false);
   let showGhostNodes = $state(true);
+  let showOrphans = $state(true);
   let searchQuery = $state('');
-  let rawGraphData = $state<VaultGraphData>({ nodes: [], links: [] });
+  /** `searchQuery` con una pausa, para no rehacer el grafo con cada tecla. */
+  let appliedQuery = $state('');
+  let colorMode = $state<ColorMode>('folder');
+  let hiddenGroups = $state.raw<ReadonlySet<string>>(new Set());
+  let rawGraphData = $state.raw<VaultGraphData>({ nodes: [], links: [] });
 
-  // Nodos y enlaces filtrados
-  let filteredNodes = $derived(
-    rawGraphData.nodes.filter((node) => {
-      if (!showGhostNodes && node.is_ghost) return false;
-      return true;
+  function nodeType(path: string): string {
+    if (isDiagramFile(path) || isDrawingFile(path) || isDrawioFile(path) || isDrawioPngFile(path)) return 'diagram';
+    if (isMarkdownFile(path)) return 'note';
+    if (isImageFile(path)) return 'image';
+    if (isPdfFile(path) || isOfficeFile(path)) return 'document';
+    return 'file';
+  }
+
+  let groups = $derived(groupNodes(rawGraphData.nodes, colorMode, nodeType));
+  let visible = $derived(
+    filterGraph(rawGraphData.nodes, rawGraphData.links, {
+      query: appliedQuery,
+      ghosts: showGhostNodes,
+      orphans: showOrphans,
+      hidden: hiddenGroups.size ? (n) => !n.is_ghost && hiddenGroups.has(groups.keyOf(n)) : undefined,
+      focus: isGlobalMode ? null : activeNotePath,
     })
   );
 
-  let filteredLinks = $derived.by(() => {
-    const validNodeIds = new Set(filteredNodes.map((n) => n.id));
-    return rawGraphData.links.filter(
-      (l) => validNodeIds.has(typeof l.source === 'object' ? (l.source as any).id : l.source) &&
-             validNodeIds.has(typeof l.target === 'object' ? (l.target as any).id : l.target)
-    );
-  });
+  let totalNodes = $derived(visible.nodes.length);
+  let totalLinks = $derived(visible.links.length);
 
-  let totalNodes = $derived(filteredNodes.length);
-  let totalLinks = $derived(filteredLinks.length);
+  const TYPE_LABELS = {
+    note: 'graphViewer.typeNote',
+    diagram: 'graphViewer.typeDiagram',
+    image: 'graphViewer.typeImage',
+    document: 'graphViewer.typeDocument',
+    file: 'graphViewer.typeFile',
+    week: 'graphViewer.ageWeek',
+    month: 'graphViewer.ageMonth',
+    year: 'graphViewer.ageYear',
+    older: 'graphViewer.ageOlder',
+  } as const;
+  const MODE_LABELS = {
+    folder: 'graphViewer.colorFolder',
+    tag: 'graphViewer.colorTag',
+    type: 'graphViewer.colorType',
+    age: 'graphViewer.colorAge',
+  } as const;
+
+  function groupLabel(key: string): string {
+    if (key === OTHER) return t('graphViewer.groupOther');
+    if (key === NONE) return t(colorMode === 'folder' ? 'graphViewer.groupRoot' : 'graphViewer.groupNone');
+    if (colorMode === 'tag') return `#${key}`;
+    return colorMode === 'folder' ? key : t(TYPE_LABELS[key as keyof typeof TYPE_LABELS]);
+  }
+
+  function toggleGroup(key: string) {
+    const next = new Set(hiddenGroups);
+    if (!next.delete(key)) next.add(key);
+    hiddenGroups = next;
+  }
+
+  /** Nodos ya dibujados: se reutilizan para que filtrar no mueva los que siguen a la vista. */
+  let nodeCache = new Map<string, any>();
+
+  function paintNodes() {
+    const palette = new Map(groups.list.map((g) => [g.key, cssVar(g.color, colors.node)]));
+    for (const node of nodeCache.values()) node.color = palette.get(groups.keyOf(node)) ?? colors.node;
+  }
+
+  // El texto emergente se interpreta como HTML
+  const escapeHtml = (text: string) =>
+    text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  function nodeTooltip(node: any): string {
+    if (node.is_ghost) return `${escapeHtml(node.label)} (${t('graphViewer.ghostHint')})`;
+    return `${escapeHtml(node.label)} (${escapeHtml(node.id)})<br>${escapeHtml(groupLabel(groups.keyOf(node)))}`;
+  }
 
   async function loadGraph() {
     isLoading = true;
@@ -82,7 +139,6 @@
       const focus = isGlobalMode ? null : activeNotePath;
       const data = await vaultApi.getVaultGraph(focus, isGlobalMode ? null : depth);
       rawGraphData = data;
-      syncGraphData();
     } catch (err) {
       console.error('Error cargando datos del grafo:', err);
     } finally {
@@ -93,15 +149,26 @@
   function syncGraphData() {
     if (!graphInstance || !containerEl) return;
 
+    let hasNew = false;
+    const nodes = visible.nodes.map((n) => {
+      let node = nodeCache.get(n.id);
+      if (!node) {
+        hasNew = true;
+        nodeCache.set(n.id, (node = {}));
+      }
+      return Object.assign(node, n);
+    });
+    paintNodes();
+
     graphInstance
       .linkDirectionalParticles(isGlobalMode ? 0 : 2)
-      .warmupTicks(isGlobalMode ? 35 : 15)
+      .warmupTicks(!hasNew ? 0 : isGlobalMode ? 35 : 15)
       .cooldownTicks(isGlobalMode ? 80 : 150)
       .d3AlphaDecay(isGlobalMode ? 0.05 : 0.02)
       .d3VelocityDecay(isGlobalMode ? 0.4 : 0.3)
       .graphData({
-        nodes: filteredNodes.map((n) => ({ ...n })),
-        links: filteredLinks.map((l) => ({ ...l })),
+        nodes,
+        links: visible.links.map((l) => ({ ...l })),
       });
 
     if (!isGlobalMode) {
@@ -111,11 +178,22 @@
     }
   }
 
-  // Sincronizar datos si cambia el toggle de nodos fantasma
+  // Redibujar al cargar datos o cambiar un filtro
   $effect(() => {
-    if (showGhostNodes !== undefined && rawGraphData.nodes.length > 0) {
-      syncGraphData();
-    }
+    visible;
+    untrack(syncGraphData);
+  });
+
+  // Cambiar de criterio solo recolorea: no mueve los nodos
+  $effect(() => {
+    groups;
+    untrack(applyThemeColors);
+  });
+
+  $effect(() => {
+    const query = searchQuery;
+    const timer = setTimeout(() => (appliedQuery = query), 200);
+    return () => clearTimeout(timer);
   });
 
   function initForceGraph() {
@@ -130,6 +208,8 @@
       graphInstance = null;
     }
 
+    nodeCache = new Map();
+
     const width = containerEl.clientWidth || 800;
     const height = containerEl.clientHeight || 600;
 
@@ -140,7 +220,7 @@
         .height(height)
         .backgroundColor(colors.bg)
         .nodeId('id')
-        .nodeLabel((node: any) => `${node.label}${node.is_ghost ? ' (Fantasma)' : ` (${node.id})`}`)
+        .nodeLabel(nodeTooltip)
         .nodeVal((node: any) => (node.is_ghost ? 1.5 : Math.max(2, Math.min(node.val * 1.5, 12))))
         .nodeColor((node: any) => {
           if (node.is_ghost) return colors.ghost;
@@ -163,12 +243,9 @@
         .height(height)
         .backgroundColor('transparent')
         .nodeId('id')
-        .nodeLabel((node: any) => `${node.label}${node.is_ghost ? ' (Nota pendiente por crear)' : ` (${node.id})`}`)
+        .nodeLabel(nodeTooltip)
         .nodeVal((node: any) => (node.is_ghost ? 2.5 : Math.max(3, Math.min(node.val * 2, 18))))
         .nodeCanvasObject((node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
-          const isMatched = searchQuery.trim() &&
-            (node.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-             node.id.toLowerCase().includes(searchQuery.toLowerCase()));
           const isFocused = activeNotePath && node.id === activeNotePath;
           const radius = Math.max(3, Math.min((node.val || 1) * 2, 16));
 
@@ -185,24 +262,24 @@
             ctx.fill();
             ctx.setLineDash([]);
           } else {
-            ctx.fillStyle = isFocused ? colors.active : isMatched ? colors.match : node.color || colors.node;
+            ctx.fillStyle = isFocused ? colors.active : node.color || colors.node;
             ctx.fill();
 
-            if (isMatched || isFocused) {
+            if (isFocused) {
               ctx.lineWidth = 2;
               ctx.strokeStyle = colors.ring;
               ctx.stroke();
             }
           }
 
-          // Mostrar etiqueta si hay suficiente zoom o coincide con la búsqueda
-          const showLabel = globalScale >= 1.2 || isMatched || isFocused;
+          // Nombre si hay suficiente zoom o si el filtro deja pocos nodos
+          const showLabel = globalScale >= 1.2 || isFocused || (appliedQuery.trim() && totalNodes <= 60);
           if (showLabel) {
             const fontSize = Math.max(10 / globalScale, 3);
             ctx.font = `${fontSize}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
-            ctx.fillStyle = node.is_ghost ? colors.ghostLabel : isMatched ? colors.labelMatch : colors.label;
+            ctx.fillStyle = node.is_ghost ? colors.ghostLabel : colors.label;
             ctx.fillText(node.label, node.x, node.y + radius + 2);
           }
         })
@@ -324,6 +401,29 @@
       <span>{t('graphViewer.ghosts')}</span>
     </button>
 
+    <button
+      class={['toggle-ghost-btn', 'orphans-btn', { active: showOrphans }]}
+      aria-pressed={showOrphans}
+      onclick={() => (showOrphans = !showOrphans)}
+      title={showOrphans ? t('graphViewer.hideOrphans') : t('graphViewer.showOrphans')}
+    >
+      <Unlink size={13} />
+      <span>{t('graphViewer.orphans')}</span>
+    </button>
+
+    <label class="depth-selector">
+      <span class="label">{t('graphViewer.colorBy')}</span>
+      <select
+        class="depth-select color-select"
+        bind:value={colorMode}
+        onchange={() => (hiddenGroups = new Set())}
+      >
+        {#each COLOR_MODES as mode (mode)}
+          <option value={mode}>{t(MODE_LABELS[mode])}</option>
+        {/each}
+      </select>
+    </label>
+
     <!-- Alternador 2D / 3D WebGL -->
     <button
       class="toggle-ghost-btn"
@@ -344,6 +444,7 @@
       <input
         type="text"
         placeholder={t('graphViewer.searchPlaceholder')}
+        title={t('graphViewer.searchHelp')}
         bind:value={searchQuery}
         class="search-input"
       />
@@ -375,6 +476,23 @@
 
   <!-- Contenedor del Canvas de force-graph -->
   <div class="graph-canvas-container" bind:this={containerEl}></div>
+
+  {#if groups.list.length > 0}
+    <div class="graph-legend">
+      {#each groups.list as group (group.key)}
+        <button
+          class={['legend-item', { off: hiddenGroups.has(group.key) }]}
+          aria-pressed={!hiddenGroups.has(group.key)}
+          onclick={() => toggleGroup(group.key)}
+          title={t('graphViewer.legendToggle')}
+        >
+          <span class="legend-dot" style:background-color="var({group.color})"></span>
+          <span class="legend-name">{groupLabel(group.key)}</span>
+          <span class="legend-count">{group.count}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -394,8 +512,9 @@
     left: 12px;
     right: 12px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 6px 12px;
     padding: 6px 12px;
     border-radius: 8px;
     background-color: var(--bg-secondary, rgba(246, 248, 250, 0.85));
@@ -482,14 +601,14 @@
     align-items: center;
   }
 
-  :global(.search-icon) {
+  .graph-search-bar :global(.search-icon) {
     position: absolute;
     left: 8px;
     color: var(--text-muted, #8c959f);
   }
 
   .search-input {
-    width: 130px;
+    width: 190px;
     padding: 2px 6px 2px 24px;
     font-size: 11px;
     background-color: var(--bg-primary, #ffffff);
@@ -501,7 +620,7 @@
   }
 
   .search-input:focus {
-    width: 170px;
+    width: 240px;
     border-color: var(--accent, #0969da);
   }
 
@@ -555,6 +674,63 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .graph-legend {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    max-width: 220px;
+    max-height: 45%;
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+    background-color: var(--bg-secondary);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .legend-item:hover {
+    background-color: var(--bg-tertiary);
+  }
+
+  .legend-item.off {
+    opacity: 0.45;
+    text-decoration: line-through;
+  }
+
+  .legend-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .legend-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .legend-count {
+    color: var(--text-muted);
   }
 
   .graph-canvas-container {

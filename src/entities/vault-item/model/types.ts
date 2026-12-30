@@ -8,6 +8,9 @@ export interface GraphNode {
   group: string;
   val: number;
   is_ghost?: boolean;
+  tags: string[];
+  /** Última modificación en milisegundos; los fantasmas no tienen */
+  mtime_ms?: number | null;
 }
 
 export interface GraphEdge {

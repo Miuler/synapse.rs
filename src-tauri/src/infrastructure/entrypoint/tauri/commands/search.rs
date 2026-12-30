@@ -209,8 +209,9 @@ pub fn get_vault_graph(
     focus_path: Option<String>,
     depth: Option<usize>,
 ) -> Result<crate::domain::graph::graph::VaultGraphData, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    // Sin retener el candado mientras se calcula
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(crate::domain::graph::graph::VaultGraphData::default());
     };
     Ok(engine.get_vault_graph(focus_path.as_deref(), depth))

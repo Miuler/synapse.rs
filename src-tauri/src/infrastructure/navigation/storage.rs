@@ -9,6 +9,9 @@ use dashmap::DashMap;
 use object_store::local::LocalFileSystem;
 use object_store::path::Path as StorePath;
 use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use std::hash::Hash;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -32,6 +35,15 @@ fn open_store(cache_path: &Path) -> CacheResult<(Arc<dyn ObjectStore>, StorePath
 // `LocalFileSystem` hace su E/S de forma síncrona cuando no hay runtime de tokio, y la delega a
 // `spawn_blocking` cuando lo hay, así que `block_on` es seguro en ambos casos.
 pub fn save_cache_to_disk(cache_path: &Path, map: &DashMap<NoteId, NoteMeta>) -> CacheResult<()> {
+    save_map(cache_path, map)
+}
+
+/// Guarda cualquier mapa; se carga con `load_map`.
+pub fn save_map<K, V>(cache_path: &Path, map: &DashMap<K, V>) -> CacheResult<()>
+where
+    K: Serialize + Eq + Hash,
+    V: Serialize,
+{
     let (store, key) = open_store(cache_path)?;
     let bytes = postcard::to_allocvec(map)?;
     futures_executor::block_on(store.put(&key, PutPayload::from(bytes)))?;
@@ -39,9 +51,17 @@ pub fn save_cache_to_disk(cache_path: &Path, map: &DashMap<NoteId, NoteMeta>) ->
 }
 
 pub fn load_cache_from_disk(cache_path: &Path) -> CacheResult<DashMap<NoteId, NoteMeta>> {
+    load_map(cache_path)
+}
+
+pub fn load_map<K, V>(cache_path: &Path) -> CacheResult<DashMap<K, V>>
+where
+    K: DeserializeOwned + Eq + Hash,
+    V: DeserializeOwned,
+{
     let (store, key) = open_store(cache_path)?;
     let bytes = futures_executor::block_on(async { store.get(&key).await?.bytes().await })?;
-    let map: DashMap<NoteId, NoteMeta> = postcard::from_bytes(&bytes)?;
+    let map: DashMap<K, V> = postcard::from_bytes(&bytes)?;
     Ok(map)
 }
 

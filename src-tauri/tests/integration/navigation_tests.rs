@@ -1832,3 +1832,84 @@ fn test_search_discards_scattered_matches() {
 
     let _ = fs::remove_dir_all(&test_dir);
 }
+
+#[test]
+fn vault_graph_follows_edits_ambiguous_links_and_deletions() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = dir.path().join("vault");
+    let cache = dir.path().join("cache/cache.bin");
+    fs::create_dir_all(vault.join("x")).unwrap();
+    fs::write(vault.join("A.md"), "---\ntags: [rust]\n---\n# A\n[[B#Uso|ver B]]").unwrap();
+    fs::write(vault.join("B.md"), "# B").unwrap();
+    fs::write(vault.join("x/C.md"), "# C").unwrap();
+    let engine = NavigationEngine::new(vault.clone(), cache.clone());
+    let graph = |engine: &NavigationEngine| {
+        engine.reconcile_sync();
+        let g = engine.get_vault_graph(None, None);
+        let mut links: Vec<String> = g.links.iter().map(|l| format!("{}>{}", l.source, l.target)).collect();
+        links.sort();
+        let mut ghosts: Vec<String> = g.nodes.iter().filter(|n| n.is_ghost).map(|n| n.id.clone()).collect();
+        ghosts.sort();
+        (g, links, ghosts)
+    };
+
+    // El enlace a una sección apunta a la nota, y el nodo lleva sus etiquetas y su fecha
+    let (g, links, ghosts) = graph(&engine);
+    assert_eq!(links, ["A.md>B.md"]);
+    assert!(ghosts.is_empty());
+    let a = g.nodes.iter().find(|n| n.id == "A.md").unwrap();
+    assert_eq!(a.tags, ["rust"]);
+    assert!(a.mtime_ms.unwrap() > 0);
+
+    // Al editar la nota cambian sus enlaces
+    fs::write(vault.join("A.md"), "# A\n[[B]] y también [[C]]").unwrap();
+    assert_eq!(graph(&engine).1, ["A.md>B.md", "A.md>x/C.md"]);
+
+    // Otro archivo con el mismo nombre deja el enlace ambiguo: ni enlace ni fantasma
+    fs::create_dir_all(vault.join("y")).unwrap();
+    fs::write(vault.join("y/C.md"), "# Otra C").unwrap();
+    let (_, links, ghosts) = graph(&engine);
+    assert_eq!(links, ["A.md>B.md"]);
+    assert!(ghosts.is_empty());
+
+    // Al borrar el destino queda como fantasma, sin que A haya cambiado
+    fs::remove_file(vault.join("B.md")).unwrap();
+    let (_, links, ghosts) = graph(&engine);
+    assert_eq!(links, ["A.md>B.md"]);
+    assert_eq!(ghosts, ["B.md"]);
+
+    // Otra sesión carga los enlaces guardados y llega al mismo grafo
+    assert!(dir.path().join("cache/links-v1.bin").exists());
+    let reopened = NavigationEngine::new(vault, cache);
+    let (_, links, ghosts) = graph(&reopened);
+    assert_eq!(links, ["A.md>B.md"]);
+    assert_eq!(ghosts, ["B.md"]);
+}
+
+/// Medida bajo demanda: `cargo test --release --test integration graph_timing -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn graph_timing_on_large_vault() {
+    let dir = tempfile::tempdir().unwrap();
+    let n = 5000;
+    for i in 0..n {
+        let folder = dir.path().join(format!("vault/f{}", i % 50));
+        fs::create_dir_all(&folder).unwrap();
+        let mut body = format!("# Nota {i}\n#tag{}\n", i % 20);
+        for k in 1..=6 {
+            body.push_str(&format!("Texto con [[n{}]] y relleno. {}\n", (i * 7 + k * 131) % n, "palabra ".repeat(40)));
+        }
+        body.push_str(&format!("[[pendiente{}]]\n", i % 300));
+        fs::write(folder.join(format!("n{i}.md")), body).unwrap();
+    }
+    let engine = NavigationEngine::new(dir.path().join("vault"), dir.path().join("cache/cache.bin"));
+    engine.reconcile_sync();
+    for label in ["global 1", "global 2"] {
+        let t = std::time::Instant::now();
+        let g = engine.get_vault_graph(None, None);
+        println!("{label}: {:?} ({} nodos, {} enlaces)", t.elapsed(), g.nodes.len(), g.links.len());
+    }
+    let t = std::time::Instant::now();
+    engine.get_vault_graph(Some("f0/n0.md"), Some(1));
+    println!("local: {:?}", t.elapsed());
+}

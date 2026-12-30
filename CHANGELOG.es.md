@@ -11,8 +11,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Añadido
 
-- Lienzos (`.canvas`, el formato abierto [JSON Canvas](https://jsoncanvas.org) que usa Obsidian): se ven y se editan tarjetas de texto, archivos, enlaces, grupos y conexiones, y la búsqueda de contenido encuentra su texto. Se conserva lo que añadan otros programas al archivo.
+- Grafo: los nodos se colorean por carpeta, etiqueta, tipo de archivo o última edición, con una leyenda que muestra u oculta cada grupo.
+- Grafo: el buscador ahora filtra por texto, `tag:nombre` o `path:carpeta` (con `-` delante excluye), y se pueden ocultar los archivos sin enlaces.
 - Mensajes de commit con IA: un botón «Generar con IA» en los diálogos de commit, squash y merge le pide el mensaje a tu agente. Recibe los cambios elegidos y el estilo de los últimos commits; no se confirma nada hasta que tú lo hagas, y Ctrl+Z recupera lo que habías escrito.
+- Lienzos (`.canvas`, el formato abierto [JSON Canvas](https://jsoncanvas.org) que usa Obsidian): se ven y se editan tarjetas de texto, archivos, enlaces, grupos y conexiones, y la búsqueda de contenido encuentra su texto. Se conserva lo que añadan otros programas al archivo.
 - Reproductor de vídeo y audio: los archivos `.mp4`, `.webm`, `.mp3`, `.wav` y `.ogg` se reproducen en una pestaña.
 - Cuadernos de Jupyter (`.ipynb`): se ven el texto, las fórmulas, el código y los resultados guardados, en solo lectura, y la búsqueda de contenido encuentra el texto y el código de sus celdas.
 - Visor 3D: también se abren modelos `.gltf`, `.stl`, `.obj` y `.3mf`, con sus materiales y texturas.
@@ -21,6 +23,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Corregido
 
+- Grafo: un enlace a una sección (`[[Nota#Título]]`) ya cuenta como enlace a la nota, y los enlaces que coinciden con varios archivos ya no salen como notas por crear.
 - Diagramas DBML: ya se ven las notas escritas en la cabecera de un `TableGroup` o de una tabla (`[note: '...']`), y las notas largas de grupo ya no quedan tapadas por las tablas.
 - Tableros de GitHub: las tareas se referencian como `GH#n`; la columna «En curso» se conserva (como etiqueta); las etiquetas se pueden cambiar; los demás asignados se mantienen; las issues descartadas cuentan como canceladas; se traen más de 100 resultados; varias etiquetas en el filtro valen cualquiera.
 - Breadcrumb: las carpetas ya tienen menú contextual (mostrar en carpeta, copiar ruta relativa, completa y Synapse).
@@ -32,6 +35,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ### Cambiado
 
+- Grafo: los enlaces se guardan en memoria y solo se releen las notas editadas, así que abre más rápido en bóvedas grandes.
 - Dependencias actualizadas, entre ellas Mermaid 13, D2 0.5, Merman 0.14, Three.js 0.188 y KaTeX 0.19, que corrige un aviso de seguridad leve.
 
 ## [1.0.0-beta.20] - 2026-12-28

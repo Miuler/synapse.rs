@@ -14,6 +14,12 @@ pub struct GraphNode {
     /// Indica si es un nodo fantasma (nota referenciada que aún no existe en disco)
     #[serde(default)]
     pub is_ghost: bool,
+    /// Etiquetas de la nota, sin `#`
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Última modificación en milisegundos (los nodos fantasma no tienen)
+    #[serde(default)]
+    pub mtime_ms: Option<u64>,
 }
 
 /// Arista o conexión dirigida entre dos nodos
