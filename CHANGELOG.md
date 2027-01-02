@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When another program or an agent changes files, only what changed is updated instead of reloading the whole vault.
 - The window no longer freezes while copying large folders, saving files or committing.
 - Saving agent conversations no longer freezes the window.
+- Opening the global graph of a large vault no longer freezes the window while the node positions are calculated.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

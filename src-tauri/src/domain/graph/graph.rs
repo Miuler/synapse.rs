@@ -20,6 +20,11 @@ pub struct GraphNode {
     /// Última modificación en milisegundos (los nodos fantasma no tienen)
     #[serde(default)]
     pub mtime_ms: Option<u64>,
+    /// Posición de partida en el grafo global; solo la tienen los nodos con enlaces
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<i32>,
 }
 
 /// Arista o conexión dirigida entre dos nodos

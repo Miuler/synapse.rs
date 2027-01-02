@@ -178,13 +178,16 @@
     if (!graphInstance || !containerEl) return;
 
     let hasNew = false;
-    const nodes = visible.nodes.map((n) => {
-      let node = nodeCache.get(n.id);
+    // `x`/`y` solo sirven al crear el nodo: copiarlas en cada filtro lo devolvería a su posición inicial
+    const nodes = visible.nodes.map(({ x, y, ...data }) => {
+      let node = nodeCache.get(data.id);
       if (!node) {
         hasNew = true;
-        nodeCache.set(n.id, (node = {}));
+        // En 3D faltaría la z: allí las calcula la simulación
+        const start = is3DMode || x == null ? {} : { x, y };
+        nodeCache.set(data.id, (node = start));
       }
-      return Object.assign(node, n);
+      return Object.assign(node, data);
     });
     paintNodes();
     for (const node of nodes) node.degree = 0;
@@ -193,9 +196,12 @@
       nodeCache.get(target).degree++;
     }
 
+    // Con posiciones ya calculadas basta un paso, que coloca los nodos sueltos en su anillo
+    const placed = isGlobalMode && !is3DMode && visible.nodes.some((n) => n.x != null);
+
     graphInstance
       .linkDirectionalParticles(isGlobalMode ? 0 : 2)
-      .warmupTicks(!hasNew ? 0 : isGlobalMode ? 35 : 15)
+      .warmupTicks(!hasNew ? 0 : placed ? 1 : isGlobalMode ? 35 : 15)
       .cooldownTicks(isGlobalMode ? 80 : 150)
       .d3AlphaDecay(isGlobalMode ? 0.05 : 0.02)
       .d3VelocityDecay(isGlobalMode ? 0.4 : 0.3)

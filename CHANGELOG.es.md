@@ -46,6 +46,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Cuando otro programa o un agente cambia archivos, se actualiza solo lo que cambió en vez de recargar toda la bóveda.
 - La ventana ya no se congela mientras se copian carpetas grandes, se guardan archivos o se hace un commit.
 - Guardar las conversaciones de los agentes ya no congela la ventana.
+- Abrir el grafo global de una bóveda grande ya no congela la ventana mientras se calculan las posiciones de los nodos.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

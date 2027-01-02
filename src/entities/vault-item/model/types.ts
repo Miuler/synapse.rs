@@ -11,6 +11,9 @@ export interface GraphNode {
   tags: string[];
   /** Última modificación en milisegundos; los fantasmas no tienen */
   mtime_ms?: number | null;
+  /** Posición de partida en el grafo global, solo en los nodos con enlaces */
+  x?: number;
+  y?: number;
 }
 
 export interface GraphEdge {

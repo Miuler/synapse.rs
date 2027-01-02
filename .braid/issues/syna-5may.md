@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-5may
 title: 'Rendimiento: calcular en Rust las posiciones iniciales del grafo global'
 priority: P2
-status: open
+status: done
 deps: []
 tags:
 - rendimiento
@@ -12,6 +12,7 @@ tags:
 - frontend
 owner: null
 created_at: 2027-01-02T17:40:59.842817925Z
+completed_at: 2027-01-02T19:54:26.690109342Z
 acceptance:
 - Al abrir el grafo global en 2D la ventana no se bloquea calculando posiciones (menos de 100 ms seguidos de trabajo antes del primer dibujo con la bóveda de `e2e/perf/graph-render.test.ts`)
 - Filtrar, cambiar de carpeta o de color no mueve los nodos ya colocados
@@ -179,3 +180,28 @@ mod tests {
 ## Comprobar
 
 `cargo test` (incluidas las pruebas del grafo en `navigation_tests.rs`), `bun run check`, `bun test src/features/graph-viewer`. E2E: `graph-viewer` y `bun run test:e2e:perf` con `graph-render`, antes y después: anota los dos resultados en esta tarea.
+## Resultados
+
+Contenedor de 4 núcleos, pantalla virtual sin tarjeta gráfica, bóveda de `graph-render.test.ts` (8.300 nodos). Tres medidas por caso, con binarios optimizados.
+
+Apertura en frío (con una nota abierta, al pasar de «Local» a «Global»):
+
+| | Antes | Después |
+|---|---|---|
+| Mayor bloqueo antes del primer dibujo | 65–75 ms | 0–64 ms |
+| Mayor bloqueo después (pasos de simulación) | 794–829 ms | 89–91 ms |
+| Primer dibujo del grafo completo | ~900 ms | 307–343 ms |
+
+`graph-render.test.ts`:
+
+| | Antes | Después |
+|---|---|---|
+| En pantalla | 754–1259 ms | 537–890 ms |
+| Acomodándose: mediana / p95 por cuadro | 36–45 / 51–73 ms | 40 / 53–58 ms |
+| Alejando: mediana / p95 | 10–12 / 13–21 ms | 8–9 / 10–11 ms |
+
+Notas:
+
+- `graph-render.test.ts` no mide la apertura en frío: sin ninguna nota abierta, el modo «Local» ya carga todos los nodos y el paso a «Global» los reutiliza. La tabla de apertura en frío sale de una prueba temporal que no se ha subido.
+- Con el binario de depuración (`tauri dev`, e2e) el cálculo va sin optimizar y el grafo tarda de 10 a 18 s en aparecer, sin bloquear la ventana. En la aplicación compilada no ocurre.
+- En el código de `graph_layout.rs`, `chunks_exact(8)` se cambió por `as_chunks::<8>()`: el clippy de la versión actual de Rust lo exige.

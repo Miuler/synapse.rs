@@ -64,6 +64,45 @@ pub struct NavigationEngine {
     pub show_unsupported: Arc<AtomicBool>,
 }
 
+/// El cálculo de posiciones crece con el cuadrado de los nodos (20.000 tardan 3,5 s): por encima de
+/// esto las calcula solo la ventana
+const MAX_LAYOUT_NODES: usize = 10_000;
+
+/// Ordena los nodos (vienen de un `HashSet`) para que el grafo salga igual cada vez que se abre y
+/// da a los enlazados su posición de partida.
+fn place_global_graph(
+    nodes: &mut [crate::domain::graph::graph::GraphNode],
+    edges: &[crate::domain::graph::graph::GraphEdge],
+) {
+    nodes.sort_unstable_by(|a, b| a.id.cmp(&b.id));
+    let linked_ids: std::collections::HashSet<&str> = edges
+        .iter()
+        .flat_map(|e| [e.source.as_str(), e.target.as_str()])
+        .collect();
+    if linked_ids.len() > MAX_LAYOUT_NODES {
+        return;
+    }
+    let mut linked = Vec::with_capacity(linked_ids.len());
+    let mut index = std::collections::HashMap::with_capacity(linked_ids.len());
+    for (i, node) in nodes.iter().enumerate() {
+        if linked_ids.contains(node.id.as_str()) {
+            index.insert(node.id.as_str(), linked.len());
+            linked.push(i);
+        }
+    }
+    // El orden de las aristas también viene de un `HashSet` e influye en el resultado
+    let mut links: Vec<(usize, usize)> = edges
+        .iter()
+        .map(|e| (index[e.source.as_str()], index[e.target.as_str()]))
+        .collect();
+    links.sort_unstable();
+    let positions = super::graph_layout::initial_positions(linked.len(), &links);
+    for (i, (x, y)) in linked.into_iter().zip(positions) {
+        nodes[i].x = Some(x.round() as i32);
+        nodes[i].y = Some(y.round() as i32);
+    }
+}
+
 impl NavigationEngine {
     /// Step 1: Immediate hydration.
     /// Checks if binary cache exists:
@@ -1760,7 +1799,13 @@ impl NavigationEngine {
                 is_ghost,
                 tags,
                 mtime_ms,
+                x: None,
+                y: None,
             });
+        }
+
+        if focus_path.is_none_or(|f| f.trim().is_empty()) {
+            place_global_graph(&mut nodes, &edges);
         }
 
         VaultGraphData {
