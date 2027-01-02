@@ -23,6 +23,9 @@ import type {
   ToolCallEvent,
 } from '../model/types';
 
+/** Guardados sin terminar: un borrado que se adelantara a uno dejaría que volviera a crear el archivo. */
+const saving = new Set<Promise<void>>();
+
 export const agentApi = {
   list: () => invokeTauri<AgentProfile[]>('agent_list'),
   /** Cuota de la cuenta; `null` si de ese agente no se puede saber. */
@@ -37,11 +40,21 @@ export const agentApi = {
   startTextSession: (agentId: string, cwd: string) => invokeTauri<AgentSession>('note_ai_start_session', { agentId, cwd }),
   /** Mensaje para el agente con una plantilla de `src-tauri/prompts/note-actions.md`. */
   textPrompt: (action: string, text: string) => invokeTauri<string>('note_ai_prompt', { action, text }),
-  saveTranscript: (transcript: AgentTranscript) => invokeTauri<void>('agent_save_transcript', { transcript }),
+  saveTranscript: (transcript: AgentTranscript) => {
+    const save = invokeTauri<void>('agent_save_transcript', { transcript }).finally(() => saving.delete(save));
+    saving.add(save);
+    return save;
+  },
   listTranscripts: (cwd: string) => invokeTauri<AgentTranscriptSummary[]>('agent_list_transcripts', { cwd }),
   loadTranscript: (cwd: string, id: string) => invokeTauri<AgentTranscript>('agent_load_transcript', { cwd, id }),
-  deleteTranscript: (cwd: string, id: string) => invokeTauri<void>('agent_delete_transcript', { cwd, id }),
-  deleteAllTranscripts: (cwd: string) => invokeTauri<void>('agent_delete_all_transcripts', { cwd }),
+  deleteTranscript: async (cwd: string, id: string) => {
+    await Promise.allSettled(saving);
+    return invokeTauri<void>('agent_delete_transcript', { cwd, id });
+  },
+  deleteAllTranscripts: async (cwd: string) => {
+    await Promise.allSettled(saving);
+    return invokeTauri<void>('agent_delete_all_transcripts', { cwd });
+  },
   openTranscript: (cwd: string, id: string) => invokeTauri<void>('agent_open_transcript', { cwd, id }),
   queueEnqueue: (conversationId: string, text: string, prompt?: string | null, mentions?: unknown[] | null) =>
     invokeTauri<{ id: number; text: string; prompt?: string; mentions?: unknown[] }>('agent_queue_enqueue', {

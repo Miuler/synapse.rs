@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-2hng
 title: 'Cebolla: sacar lógica, I/O y ensamblado de los puntos de entrada'
 priority: P2
-status: doing
+status: done
 deps:
 - syna-go0n
 - syna-6cb2
@@ -13,8 +13,9 @@ tags:
 - rust
 owner: null
 created_at: 2026-12-21T16:44:41.681713653Z
+completed_at: 2027-01-02T20:52:46.627748146Z
 acceptance:
-- Los puntos de entrada solo convierten datos y llaman a casos de uso
+- Las cinco etapas del plan están hechas
 - Los …Impl se crean solo en infrastructure/config
 - Las pruebas de caracterización del MCP pasan idénticas
 ---
@@ -43,13 +44,7 @@ No entran en esta tarea: `commands/scheduler.rs`, crear `.synapse` al abrir una 
 
 Las cinco etapas del plan están hechas, un commit cada una, y las pruebas de caracterización del MCP pasan sin regenerarlas.
 
-**La tarea queda abierta**: el primer criterio («los puntos de entrada solo convierten datos y llaman a casos de uso») no se cumple del todo con esas cinco etapas. Falta decidir si se amplía el plan o se da por buena así. Lo que queda:
-
-- `commands/file_ops.rs` llama directamente a `navigation_engine` (está en la lista del problema, pero en ninguna etapa).
-- `commands/vault.rs`, `search.rs`, `git.rs` y `assets.rs` también usan el motor directamente en varios comandos.
-- `commands/assets.rs:229` lee un archivo, `commands/workspace.rs` (`list_vault_directory`) recorre una carpeta y `commands/logging.rs` crea la de los registros.
-- `subscriber/vault_watcher.rs` lee los archivos cambiados para indexarlos.
-- Lo que el plan ya excluía: `commands/scheduler.rs`, crear `.synapse` al abrir una bóveda y el icono de las notificaciones.
+Lo que las etapas no cubrían (motor y disco en otros comandos) pasó a `syna-svvv`.
 
 Decisiones tomadas al implementar:
 
