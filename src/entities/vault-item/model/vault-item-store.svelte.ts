@@ -46,6 +46,10 @@ class VaultItemStore {
     this.index = this.index.patch(path, patch);
   }
 
+  apply(updated: readonly VaultItem[], deleted: readonly string[]): void {
+    this.index = this.index.apply(updated, deleted);
+  }
+
   add(item: VaultItem): void {
     this.index = this.index.add(item);
   }

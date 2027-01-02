@@ -54,4 +54,30 @@ describe('vaultItemStore', () => {
     vaultItemStore.clear();
     expect(vaultItemStore.count).toBe(0);
   });
+
+  describe('apply', () => {
+    const tree = new VaultItemIndex([item('1', 'a.md'), item('2', 'docs/b.md'), item('3', 'docs/sub/c.md'), item('4', 'docs2/a.md')]);
+    const paths = (index: VaultItemIndex) => index.items.map((i) => i.relative_path);
+
+    it('reemplaza el elemento que ya estaba', () => {
+      const next = tree.apply([item('a.md', 'a.md', { view_mode: 'live' })], []);
+      expect(paths(next)).toEqual(paths(tree));
+      expect(next.get('a.md')?.view_mode).toBe('live');
+      expect(tree.get('a.md')?.view_mode).toBeUndefined();
+    });
+
+    it('añade en su sitio según la ruta', () => {
+      expect(paths(tree.apply([item('n', 'b.md')], []))).toEqual(['a.md', 'b.md', 'docs/b.md', 'docs/sub/c.md', 'docs2/a.md']);
+    });
+
+    it('borra un archivo', () => {
+      expect(paths(tree.apply([], ['docs/b.md']))).toEqual(['a.md', 'docs/sub/c.md', 'docs2/a.md']);
+    });
+
+    it('borra una carpeta con su contenido sin tocar la que empieza igual', () => {
+      const next = tree.apply([], ['docs']);
+      expect(paths(next)).toEqual(['a.md', 'docs2/a.md']);
+      expect(next.has('docs/b.md')).toBe(false);
+    });
+  });
 });

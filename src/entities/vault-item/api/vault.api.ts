@@ -51,6 +51,11 @@ export interface SelectVaultFolderResult {
 }
 
 export const vaultApi = {
+  /** Los elementos de `paths` según el índice; los que ya no existen no vuelven. */
+  async getVaultEntries(paths: string[]): Promise<VaultNoteDto[]> {
+    return await invokeTauri<VaultNoteDto[]>('get_vault_entries', { paths });
+  },
+
   async getNotes(): Promise<VaultNoteDto[]> {
     return await invokeTauri<VaultNoteDto[]>('get_vault_notes');
   },

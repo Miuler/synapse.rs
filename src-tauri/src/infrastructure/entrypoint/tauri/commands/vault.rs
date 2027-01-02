@@ -25,6 +25,28 @@ pub fn get_vault_notes(state: State<'_, AppState>) -> Result<Vec<VaultEntryDto>,
     Ok(VaultEntryDto::list(&vault_path, &engine, true))
 }
 
+/// Los elementos de `paths` tal como están en el índice; los que ya no existen no vuelven.
+#[tauri::command(async)]
+pub fn get_vault_entries(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Vec<VaultEntryDto>, String> {
+    let vault_path = state.active_vault_path.lock().map_err(|e| e.to_string())?.clone();
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let (Some(vault_path), Some(engine)) = (vault_path, engine) else {
+        return Ok(Vec::new());
+    };
+    Ok(paths
+        .iter()
+        .filter_map(|path| {
+            // El id se copia antes de consultar `notes`: no retener dos referencias de DashMap
+            let id = engine.path_index.get(path.as_str()).map(|id| *id.value())?;
+            let meta = engine.notes.get(&id)?;
+            Some(VaultEntryDto::from_meta(&vault_path, &meta, true))
+        })
+        .collect())
+}
+
 #[tauri::command(async)]
 pub fn get_vault_files(state: State<'_, AppState>) -> Result<VaultFilesResponse, String> {
     let engine_guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;

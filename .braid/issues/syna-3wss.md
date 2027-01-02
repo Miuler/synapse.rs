@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-3wss
 title: 'Rendimiento: aplicar solo lo que cambió cuando otro programa toca la bóveda'
 priority: P1
-status: open
+status: done
 deps:
 - syna-go0n
 tags:
@@ -12,6 +12,8 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.825119013Z
+started_at: 2027-01-02T18:30:14.351456972Z
+completed_at: 2027-01-02T18:43:37.377818604Z
 acceptance:
 - Modificar, crear o borrar un archivo desde fuera no llama a `get_vault_notes` (se comprueba con `window.__synapseIpcLog`)
 - El explorador, Ctrl+O y las pestañas quedan igual que con la recarga completa, también al crear carpetas anidadas y al borrar una carpeta

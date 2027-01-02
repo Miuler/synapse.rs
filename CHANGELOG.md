@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opening a large file or viewing a slow Git diff no longer makes other actions wait.
 - PDFs open faster and use much less memory.
 - Saving PDF annotations, diagrams and other binary files is faster and uses much less memory.
+- When another program or an agent changes files, only what changed is updated instead of reloading the whole vault.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

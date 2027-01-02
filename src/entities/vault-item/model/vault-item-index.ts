@@ -35,6 +35,17 @@ export class VaultItemIndex {
     return new VaultItemIndex(this.items.map((item) => (item === current ? updated : item)));
   }
 
+  /** Lista con `updated` añadidos o reemplazados y sin `deleted` (archivos o carpetas con su contenido). */
+  apply(updated: readonly VaultItem[], deleted: readonly string[]): VaultItemIndex {
+    const gone = new Set([...deleted, ...updated.map((item) => item.relative_path)]);
+    const isGone = (path: string) => {
+      for (let i = path.indexOf('/'); i > 0; i = path.indexOf('/', i + 1)) if (gone.has(path.slice(0, i))) return true;
+      return gone.has(path);
+    };
+    const items = [...this.items.filter((item) => !isGone(item.relative_path)), ...updated];
+    return new VaultItemIndex(items.sort((a, b) => (a.relative_path < b.relative_path ? -1 : 1)));
+  }
+
   /** Lista con un elemento más al final. */
   add(item: VaultItem): VaultItemIndex {
     return new VaultItemIndex([...this.items, item]);

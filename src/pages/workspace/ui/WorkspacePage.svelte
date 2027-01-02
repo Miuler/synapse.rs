@@ -3009,6 +3009,31 @@
     });
   });
 
+  /** Por encima de estos cambios a la vez sale más a cuenta recargar la lista entera. */
+  const MAX_FS_DELTA = 200;
+
+  /** Aplica a la lista y al explorador solo lo que cambió otro programa. */
+  async function applyFsChanges(changed: string[], gone: string[]) {
+    if (vaultItemStore.count > 0 && changed.length + gone.length <= MAX_FS_DELTA) {
+      try {
+        const entries = changed.length ? await vaultApi.getVaultEntries(changed) : [];
+        const found = new Set(entries.map((e) => e.relative_path));
+        vaultItemStore.apply(
+          // El id por posición de `toVaultItem` se repetiría con el de otro elemento
+          entries.map((e) => ({ ...toVaultItem(e, 0), id: e.relative_path })),
+          [...gone, ...changed.filter((p) => !found.has(p))],
+        );
+        await refreshGitStatus();
+        await vaultExplorerRef?.refreshChanged?.(changed, gone);
+        return;
+      } catch (e) {
+        console.warn('Error al aplicar los cambios externos; se recarga la lista:', e);
+      }
+    }
+    await fetchNotesFromBackend(); // ya refresca Git
+    await vaultExplorerRef?.refreshTree?.();
+  }
+
   let appearanceVault: string | null = null;
   async function fetchNotesFromBackend() {
     try {
@@ -3598,12 +3623,16 @@
       );
 
       let fsChangeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+      // Rutas cambiadas por fuera que esperan al debounce
+      const pendingChanged = new Set<string>();
+      const pendingDeleted = new Set<string>();
+      const cleanPath = (p: string) => p.replace(/^\.\//, '').replace(/\\/g, '/');
       listen<VaultFsChangeEvent>("vault:files-changed", async (event) => {
         const { paths, deleted, untracked, untracked_deleted: untrackedDeleted } = event.payload;
 
         // 0. Lo que no está en el índice (archivos no soportados, carpetas) solo afecta al árbol y a Git
         if (untracked.length > 0 || untrackedDeleted.length > 0) {
-          void vaultExplorerRef?.refreshUntracked?.(untracked, untrackedDeleted).then((changed: boolean) => {
+          void vaultExplorerRef?.refreshChanged?.(untracked, untrackedDeleted).then((changed: boolean) => {
             if (changed) void refreshGitStatus();
           });
         }
@@ -3712,6 +3741,8 @@
         });
 
         if (allPathsSelfSaved && deleted.length === 0) {
+          // Con cambios externos pendientes no se toca su temporizador, que ya refresca Git
+          if (pendingChanged.size > 0 || pendingDeleted.size > 0) return;
           // Solo refrescar Git con debounce para actualizar indicadores de diff sin trabar el canvas
           if (fsChangeDebounceTimer) {
             clearTimeout(fsChangeDebounceTimer);
@@ -3722,15 +3753,23 @@
           return;
         }
 
+        for (const p of paths.map(cleanPath)) {
+          pendingChanged.add(p);
+          pendingDeleted.delete(p);
+        }
+        for (const p of deleted.map(cleanPath)) {
+          pendingDeleted.add(p);
+          pendingChanged.delete(p);
+        }
         if (fsChangeDebounceTimer) {
           clearTimeout(fsChangeDebounceTimer);
         }
         fsChangeDebounceTimer = setTimeout(async () => {
-          await fetchNotesFromBackend();
-          await refreshGitStatus();
-          if (vaultExplorerRef?.refreshTree) {
-            await vaultExplorerRef.refreshTree();
-          }
+          const changed = [...pendingChanged];
+          const gone = [...pendingDeleted];
+          pendingChanged.clear();
+          pendingDeleted.clear();
+          await applyFsChanges(changed, gone);
         }, 350);
       }).then((unsub) => {
         unlistenFsChange = unsub;

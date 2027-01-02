@@ -1,6 +1,7 @@
 use crate::domain::note::note_path::NoteRelativePath;
 use crate::domain::search::note_search_repository::SearchResult;
 use crate::infrastructure::navigation::engine::{NavigationEngine, VaultFilesStream};
+use crate::infrastructure::navigation::model::NoteMeta;
 pub use crate::infrastructure::navigation::model::{VaultFileDto, VaultFileStatDto};
 use serde::ser::{SerializeSeq, Serializer};
 use serde::{Deserialize, Serialize};
@@ -37,28 +38,35 @@ impl VaultEntryDto {
         let mut entries = Vec::with_capacity(engine.notes.len());
         for item in engine.notes.iter() {
             let meta = item.value();
-            let rel_str = meta.path.to_string();
             // Mismo filtro que antes: solo rutas relativas válidas
-            if NoteRelativePath::new(&rel_str).is_err() {
+            if NoteRelativePath::new(meta.path.as_str()).is_err() {
                 continue;
             }
-            entries.push(Self {
-                abs_path: crate::domain::graph::wikilink::AssetPath::simplify_windows_path(&vault_path.join(&rel_str).to_string_lossy()),
-                relative_path: rel_str,
-                title: meta.title.to_string(),
-                view_mode: if with_view_mode {
-                    meta.view_mode.as_ref().map(|s| s.to_string())
-                } else {
-                    None
-                },
-                ctime: meta.created_nanos.map(|value| value / 1_000_000),
-                mtime: meta.mtime_nanos / 1_000_000,
-                size: meta.size_bytes,
-                is_drawio: meta.is_drawio,
-            });
+            entries.push(Self::from_meta(vault_path, meta, with_view_mode));
         }
         entries.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
         entries
+    }
+
+    /// Un elemento a partir de lo que guarda el índice.
+    pub fn from_meta(vault_path: &Path, meta: &NoteMeta, with_view_mode: bool) -> Self {
+        let rel_str = meta.path.to_string();
+        Self {
+            abs_path: crate::domain::graph::wikilink::AssetPath::simplify_windows_path(
+                &vault_path.join(&rel_str).to_string_lossy(),
+            ),
+            relative_path: rel_str,
+            title: meta.title.to_string(),
+            view_mode: if with_view_mode {
+                meta.view_mode.as_ref().map(|s| s.to_string())
+            } else {
+                None
+            },
+            ctime: meta.created_nanos.map(|value| value / 1_000_000),
+            mtime: meta.mtime_nanos / 1_000_000,
+            size: meta.size_bytes,
+            is_drawio: meta.is_drawio,
+        }
     }
 }
 

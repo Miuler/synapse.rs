@@ -1888,19 +1888,28 @@
   }
 
   /**
-   * Cambios en disco que no pasan por el índice: carpetas (acaban en `/`) y archivos no soportados
-   * (el vigilante solo avisa de estos si se están mostrando). Solo recarga las carpetas ya cargadas cuyo contenido cambia; devuelve si hubo alguna.
+   * Cambios en disco hechos por otro programa: archivos, carpetas (pueden acabar en `/`) y archivos no
+   * soportados. Solo recarga las carpetas ya cargadas cuyo contenido cambia; devuelve si hubo alguna.
    */
-  export async function refreshUntracked(changed: string[], deleted: string[]): Promise<boolean> {
+  export async function refreshChanged(changed: string[], deleted: string[]): Promise<boolean> {
     const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
     const isListed = (path: string) => !!folderChildren[parentOf(path)]?.some((n) => n.relativePath === path);
     const folders = new Set<string>();
     for (const entry of changed) {
-      const isFolder = entry.endsWith('/');
-      const path = isFolder ? entry.slice(0, -1) : entry;
-      if (!isListed(path)) folders.add(parentOf(path));
+      // Una carpeta nueva puede estar dentro de otra que tampoco se ha cargado: se sube hasta la que se ve
+      for (let path = entry.replace(/\/$/, ''); path; path = parentOf(path)) {
+        if (!folderChildren[parentOf(path)]) continue;
+        if (!isListed(path)) folders.add(parentOf(path));
+        break;
+      }
     }
-    for (const path of deleted) if (isListed(path)) folders.add(parentOf(path));
+    for (const path of deleted) {
+      if (isListed(path)) folders.add(parentOf(path));
+      // La carpeta borrada y las que cuelgan de ella ya no están
+      for (const folder of Object.keys(folderChildren)) {
+        if (folder === path || folder.startsWith(`${path}/`)) delete folderChildren[folder];
+      }
+    }
     const loaded = [...folders].filter((folder) => folderChildren[folder]);
     await Promise.all(loaded.map((folder) => loadDirectory(folder)));
     return loaded.length > 0;
