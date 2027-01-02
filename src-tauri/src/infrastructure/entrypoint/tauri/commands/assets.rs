@@ -192,17 +192,17 @@ pub fn save_binary_asset(
     Ok(())
 }
 
-#[tauri::command(async)]
-pub fn read_asset_data_url(
-    state: State<'_, AppState>,
-    src: String,
-    base_file: Option<String>,
-) -> Result<Option<String>, String> {
-    let resolved = match resolve_asset_file_path_internal(&state, &src, base_file.as_deref()) {
+/// Ruta y contenido de un recurso autorizado; `None` si no existe o no es un archivo.
+fn read_asset(
+    state: &AppState,
+    src: &str,
+    base_file: Option<&str>,
+) -> Result<Option<(PathBuf, Vec<u8>)>, String> {
+    let resolved = match resolve_asset_file_path_internal(state, src, base_file) {
         Ok(resolved) => resolved,
         Err(error) => {
             tracing::error!(
-                "Error resolviendo asset para Data URL: src={:?}, base_file={:?}, error={}",
+                "Error resolviendo asset para leerlo: src={:?}, base_file={:?}, error={}",
                 src,
                 base_file,
                 error
@@ -212,27 +212,35 @@ pub fn read_asset_data_url(
     };
     let Some(abs_path) = resolved else {
         tracing::warn!(
-            "No se pudo leer asset como Data URL: src={:?}, base_file={:?}",
+            "No se pudo leer el asset: src={:?}, base_file={:?}",
             src,
             base_file
         );
         return Ok(None);
     };
 
-    let path = Path::new(&abs_path);
+    let path = PathBuf::from(&abs_path);
     if !path.is_file() {
         tracing::warn!("El asset resuelto no es un archivo: path={:?}", abs_path);
         return Ok(None);
     }
 
-    let bytes = std::fs::read(path).map_err(|e| {
-        tracing::error!(
-            "Error leyendo asset para Data URL: path={:?}, error={}",
-            abs_path,
-            e
-        );
+    let bytes = std::fs::read(&path).map_err(|e| {
+        tracing::error!("Error leyendo asset: path={:?}, error={}", abs_path, e);
         format!("Failed to read {}: {}", abs_path, e)
     })?;
+    Ok(Some((path, bytes)))
+}
+
+#[tauri::command(async)]
+pub fn read_asset_data_url(
+    state: State<'_, AppState>,
+    src: String,
+    base_file: Option<String>,
+) -> Result<Option<String>, String> {
+    let Some((path, bytes)) = read_asset(&state, &src, base_file.as_deref())? else {
+        return Ok(None);
+    };
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     let mime = get_image_mime_type(ext);
 
@@ -240,6 +248,18 @@ pub fn read_asset_data_url(
     use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
     let b64 = BASE64_STANDARD.encode(&bytes);
     Ok(Some(format!("data:{};base64,{}", mime, b64)))
+}
+
+/// Contenido de un recurso autorizado, en bytes: como data URL ocuparía más del triple.
+#[tauri::command(async)]
+pub fn read_asset_bytes(
+    state: State<'_, AppState>,
+    src: String,
+    base_file: Option<String>,
+) -> Result<tauri::ipc::Response, String> {
+    let (_, bytes) = read_asset(&state, &src, base_file.as_deref())?
+        .ok_or_else(|| format!("Could not read {src}"))?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 #[cfg(test)]

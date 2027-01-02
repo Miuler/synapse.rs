@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-g8vb
 title: 'Rendimiento: abrir los PDF con bytes en vez de base64'
 priority: P1
-status: open
+status: done
 deps: []
 tags:
 - rendimiento
@@ -11,6 +11,8 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.813078953Z
+started_at: 2027-01-02T18:17:45.914879048Z
+completed_at: 2027-01-02T18:22:02.760577208Z
 acceptance:
 - Abrir un PDF de la bóveda no llama a `read_asset_data_url` (se comprueba con `window.__synapseIpcLog` en la e2e)
 - 'Siguen funcionando: PDF de la bóveda, PDF suelto fuera de la bóveda, una revisión de Git (data URL) y recargar cuando el archivo cambia en disco'

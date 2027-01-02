@@ -535,6 +535,8 @@ export interface VaultRepository {
    * Compatible al 100% con WebView nativo, Tauri, Web y Android sin problemas de CORS ni protocolos bloqueados.
    */
   readAssetDataUrl(src: string, baseFile?: string | null): Promise<string | null>;
+  /** Contenido de un recurso autorizado, en bytes. */
+  readAssetBytes(src: string): Promise<ArrayBuffer>;
 
   /**
    * Guarda un archivo binario en la bóveda codificado en Base64 (útil para PDFs exportados con anotaciones, etc.).
@@ -1315,6 +1317,10 @@ export class TauriVaultRepository implements VaultRepository {
       console.error('Error al resolver ruta de asset en bóveda:', { src, baseFile, error });
       return null;
     }
+  }
+
+  async readAssetBytes(src: string): Promise<ArrayBuffer> {
+    return invokeTauri<ArrayBuffer>('read_asset_bytes', { src });
   }
 
   async readAssetDataUrl(src: string, baseFile?: string | null): Promise<string | null> {

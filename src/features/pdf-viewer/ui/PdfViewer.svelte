@@ -27,7 +27,6 @@
   let currentBuffer = $state<ArrayBuffer | null>(null);
   let currentBlobUrl = $state<string | null>(null);
   let manualReloadNonce = $state(0);
-  let currentRevoke = $state<(() => void) | null>(null);
   let annotationUnsubscribe: (() => void) | null = null;
   let isLoading = $state(true);
   let hasError = $state(false);
@@ -48,23 +47,14 @@
     return btoa(binary);
   }
 
-  function parseDataUrl(dataUrl: string): { buffer: ArrayBuffer; blobUrl: string; revoke: () => void } {
-    const parts = dataUrl.split(',');
-    const mimeMatch = parts[0]?.match(/:(.*?);/);
-    const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
-    const bstr = atob(parts[1] || '');
+  function parseDataUrl(dataUrl: string): ArrayBuffer {
+    const bstr = atob(dataUrl.split(',')[1] || '');
     let n = bstr.length;
     const u8arr = new Uint8Array(n);
     while (n--) {
       u8arr[n] = bstr.charCodeAt(n);
     }
-    const blob = new Blob([u8arr], { type: mime });
-    const url = URL.createObjectURL(blob);
-    return {
-      buffer: u8arr.buffer,
-      blobUrl: url,
-      revoke: () => URL.revokeObjectURL(url)
-    };
+    return u8arr.buffer;
   }
 
   $effect(() => {
@@ -105,65 +95,25 @@
 
     if (/^data:application\/pdf/i.test(targetSrc)) {
       cleanupResources();
-      const { buffer, blobUrl, revoke } = parseDataUrl(targetSrc);
-      currentBuffer = buffer;
-      currentBlobUrl = blobUrl;
-      currentRevoke = revoke;
+      currentBuffer = parseDataUrl(targetSrc);
       isLoading = false;
       return;
     }
 
     if (vaultRepository.isConnected()) {
       vaultRepository
-        .readAssetDataUrl(targetSrc)
-        .then((dataUrl) => {
+        .readAssetBytes(targetSrc)
+        .then((buffer) => {
           if (!isCurrent) return;
-          if (dataUrl) {
-            cleanupResources();
-            const { buffer, blobUrl, revoke } = parseDataUrl(dataUrl);
-            currentBuffer = buffer;
-            currentBlobUrl = blobUrl;
-            currentRevoke = revoke;
-            isLoading = false;
-          } else {
-            // Intentar resolviendo ruta absoluta como fallback
-            vaultRepository
-              .resolveAssetFilePath(targetSrc)
-              .then((absPath) => {
-                if (!isCurrent) return;
-                if (absPath) {
-                  return vaultRepository.readAssetDataUrl(absPath);
-                }
-                return null;
-              })
-              .then((retryDataUrl) => {
-                if (!isCurrent) return;
-                if (retryDataUrl) {
-                  cleanupResources();
-                  const { buffer, blobUrl, revoke } = parseDataUrl(retryDataUrl);
-                  currentBuffer = buffer;
-                  currentBlobUrl = blobUrl;
-                  currentRevoke = revoke;
-                  isLoading = false;
-                } else {
-                  isLoading = false;
-                  hasError = true;
-                  errorMessage = t('pdfViewer.loadError', { path: targetSrc });
-                }
-              })
-              .catch((err) => {
-                if (!isCurrent) return;
-                isLoading = false;
-                hasError = true;
-                errorMessage = String(err?.message || err);
-              });
-          }
+          cleanupResources();
+          currentBuffer = buffer;
+          isLoading = false;
         })
-        .catch((err) => {
+        .catch(() => {
           if (!isCurrent) return;
           isLoading = false;
           hasError = true;
-          errorMessage = String(err?.message || err);
+          errorMessage = t('pdfViewer.loadError', { path: targetSrc });
         });
     } else {
       isLoading = false;
@@ -177,10 +127,6 @@
   });
 
   function cleanupResources() {
-    if (currentRevoke) {
-      currentRevoke();
-      currentRevoke = null;
-    }
     currentBlobUrl = null;
     currentBuffer = null;
     if (annotationUnsubscribe) {
@@ -391,7 +337,8 @@
       <span class="synapse-pdf-error-desc">{errorMessage}</span>
     </div>
   {:else if currentBlobUrl || currentBuffer}
-    {#key (currentBlobUrl || src)}
+    <!-- Cada lectura trae un ArrayBuffer distinto: así el visor se vuelve a montar al recargar -->
+    {#key currentBuffer}
       <div class="synapse-pdf-container">
         <PDFViewer
           config={viewerConfig}
