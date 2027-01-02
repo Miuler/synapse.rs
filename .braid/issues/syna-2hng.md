@@ -4,7 +4,10 @@ id: syna-2hng
 title: 'Cebolla: sacar lógica, I/O y ensamblado de los puntos de entrada'
 priority: P2
 status: open
-deps: []
+deps:
+- syna-go0n
+- syna-6cb2
+- syna-ujfq
 tags:
 - architecture
 - rust
@@ -23,3 +26,15 @@ Lógica o disco en el punto de entrada (trampa 6):
 - `commands/file_ops.rs` llama directamente a `navigation_engine`.
 
 Implementaciones creadas fuera de `infrastructure/config` (regla 5): `boards.rs`, `issues.rs`, `search.rs`, `mcp/server.rs`, `mcp/config_tools.rs` y `mcp/tool_handler.rs`.
+
+## Plan por etapas (2027-01-02, líneas del commit 1b9e73d)
+
+Un commit por etapa, en este orden. En todas, las pruebas de caracterización del MCP (`src-tauri/tests/integration/characterization`) deben pasar **sin regenerarlas**.
+
+1. **Listar carpetas** (`commands/vault.rs`). `syna-go0n` dejó la lógica en `directory_children`. Crea `ListExplorerFolderUseCase` y su `Query`; el recorrido del índice y el `read_dir` van juntos en una implementación de `infrastructure/repository/navigation`, detrás de un contrato del dominio. No la confundas con `ListFolderContentsUseCase`, que es del MCP y devuelve otra cosa.
+2. **Comparar dos archivos** (`commands/git.rs:186-218`). `read_vault_text` lee el disco y `build_files_diff` arma el diff: muévelos a un `DiffVaultFilesUseCase`. Conserva los mensajes de error.
+3. **Lecturas del MCP** (`mcp/tool_handler.rs`). Las de las líneas 1826, 2894 y 3572 leen un archivo de la bóveda: usa `ReadBinaryVaultItemUseCase`. La de la 2548 lee de **otra** bóveda con su propia comprobación de límites: consérvala y pasa esa ruta como `vault_path`. Trampa: los mensajes `Could not read '…': …` forman parte de la respuesta; si el texto del error cambia, adáptalo en el manejador.
+4. **Comentarios del MCP** (`mcp/tool_handler.rs:3478-3495`). Escribir el archivo de feedback va detrás de un contrato con una sola operación de añadir al final.
+5. **Ensamblado** (regla 5). Crea las implementaciones en `infrastructure/config` y pásalas a los puntos de entrada en: `commands/boards.rs`, `commands/issues.rs:62,77,103`, `commands/search.rs:11`, `mcp/server.rs:405,445`, `mcp/config_tools.rs:254` y `mcp/tool_handler.rs:2664`.
+
+No entran en esta tarea: `commands/scheduler.rs`, crear `.synapse` al abrir una bóveda y el icono de las notificaciones. Si al terminar parecen necesarios, anótalos aquí en vez de hacerlos.
