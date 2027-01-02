@@ -1,3 +1,4 @@
+pub mod feedback_repository;
 pub mod mcp;
 pub mod mcp_repository;
 

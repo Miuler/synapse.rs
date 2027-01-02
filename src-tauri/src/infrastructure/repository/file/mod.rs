@@ -5,6 +5,7 @@ pub mod agent_transcript_repository_impl;
 pub mod board_guard;
 pub mod board_repository_impl;
 pub mod connection_repository_impl;
+pub mod feedback_repository_impl;
 pub mod global_theme_repository_impl;
 pub mod installed_plugin_repository_impl;
 pub mod mcp_port_registry;

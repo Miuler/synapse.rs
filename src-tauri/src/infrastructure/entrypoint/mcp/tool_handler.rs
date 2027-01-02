@@ -1,3 +1,6 @@
+use crate::application::dto::mcp::append_feedback_command::AppendFeedbackCommand;
+use crate::application::use_cases::mcp::append_feedback_use_case::AppendFeedbackUseCase;
+use crate::domain::mcp::feedback_repository::FeedbackRepository;
 use crate::application::dto::vault_item::read_binary_vault_item_query::ReadBinaryVaultItemQuery;
 use crate::application::use_cases::vault_item::read_binary_vault_item_use_case::ReadBinaryVaultItemUseCase;
 use crate::application::dto::note::append_to_note_command::AppendToNoteCommand;
@@ -161,6 +164,8 @@ pub struct McpToolHandler<R: NoteRepository, I: FullTextIndex + ?Sized, G: Versi
     git_service: Option<Arc<G>>,
     vault_item_repository: Arc<dyn VaultItemRepository>,
     pdf_document_repository: Arc<dyn PdfDocumentRepository>,
+    /// Dónde se dejan los comentarios sobre este MCP (`report_feedback`).
+    feedback_repository: Option<Arc<dyn FeedbackRepository>>,
     /// Quién dibuja los diagramas como imagen (la ventana de Synapse); `None` sin ventana.
     diagram_renderer: Option<Arc<dyn DiagramRenderer>>,
     /// Conversaciones con agentes abiertas en la ventana, y cuál es la que llama.
@@ -215,6 +220,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             git_service,
             vault_item_repository,
             pdf_document_repository,
+            feedback_repository: None,
             diagram_renderer: None,
             conversation_hub: None,
             caller: None,
@@ -223,6 +229,11 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             private_tools: false,
             config: None,
         }
+    }
+
+    pub fn with_feedback(mut self, repository: Arc<dyn FeedbackRepository>) -> Self {
+        self.feedback_repository = Some(repository);
+        self
     }
 
     pub fn with_config_assistant(mut self, assistant: Option<Arc<ConfigAssistant>>) -> Self {
@@ -3507,21 +3518,14 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             ));
         }
         let entry = format!("\n## {title}\n\n{meta}\n{details}\n");
-        let result = (|| -> std::io::Result<()> {
-            use std::io::Write;
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            let new = !path.exists();
-            let mut f = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&path)?;
-            if new {
-                f.write_all(b"# Agent feedback on Synapse MCP\n")?;
-            }
-            f.write_all(entry.as_bytes())
-        })();
+        let Some(feedback) = &self.feedback_repository else {
+            return McpCallToolResult::error("Could not save feedback: no feedback file available");
+        };
+        let result = AppendFeedbackUseCase::new(&**feedback).execute(AppendFeedbackCommand {
+            path: path.clone(),
+            header: "# Agent feedback on Synapse MCP\n".to_string(),
+            entry,
+        });
         match result {
             Ok(()) => McpCallToolResult::text(format!("Feedback recorded at {}", path.display())),
             Err(e) => McpCallToolResult::error(format!("Could not save feedback: {e}")),

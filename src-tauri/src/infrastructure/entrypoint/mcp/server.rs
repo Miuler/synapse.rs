@@ -415,6 +415,7 @@ impl DynamicMcpHandler {
                 Arc::new(VaultItemRepositoryImpl),
                 Arc::new(PdfDocumentRepositoryImpl),
             )
+            .with_feedback(Arc::new(crate::infrastructure::repository::file::feedback_repository_impl::FeedbackRepositoryImpl))
             .with_diagram_renderer(self.provider.diagram_renderer())
             .with_conversations(self.provider.conversation_hub(), caller)
             .with_vaults(catalog, prompter)

@@ -2,6 +2,7 @@ pub mod agent;
 pub mod appearance;
 pub mod issue;
 pub mod graph;
+pub mod mcp;
 pub mod note;
 pub mod pdf;
 pub mod plugin;
