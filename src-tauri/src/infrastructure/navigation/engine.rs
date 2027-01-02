@@ -351,7 +351,7 @@ impl NavigationEngine {
         };
 
         let ignore_matcher = Arc::new(
-            crate::infrastructure::entrypoint::subscriber::vault_watcher::build_vault_ignore_matcher(
+            crate::infrastructure::repository::file::vault_ignore_store::build_vault_ignore_matcher(
                 &self.vault_path,
             ),
         );
@@ -368,7 +368,7 @@ impl NavigationEngine {
                 children.retain(|entry_res| {
                     if let Ok(entry) = entry_res {
                         let name = entry.file_name.to_string_lossy();
-                        if crate::infrastructure::entrypoint::subscriber::vault_watcher::is_ignored_dir_or_file(&name) {
+                        if crate::infrastructure::repository::file::vault_ignore_store::is_ignored_dir_or_file(&name) {
                             return false;
                         }
                         if let Ok(rel) = entry.path().strip_prefix(&vault_root_for_walk) {

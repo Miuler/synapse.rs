@@ -1129,57 +1129,57 @@ fn test_fs_watcher_ignores_hidden_and_temp_files() {
 
     // Verify helper unit functions directly
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new(".")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("node_modules/foo/bar.md")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("sub/node_modules/bar.md")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("sub/.git/HEAD")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("target/debug/test.md")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("notes/backup.md~")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("notes/.obsidian/plugins/state.json")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("draft.tmp")
         )
     );
     assert!(
-        app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("sync.lock")
         )
     );
     assert!(
-        !app_lib::infrastructure::entrypoint::subscriber::vault_watcher::should_ignore_path(
+        !app_lib::infrastructure::repository::file::vault_ignore_store::should_ignore_path(
             std::path::Path::new("notes/real_note.md")
         )
     );

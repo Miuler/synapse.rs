@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-t8qe
 title: 'Cebolla: sacar las reglas de ignorados del vigilante de archivos'
 priority: P2
-status: open
+status: done
 deps:
 - syna-go0n
 tags:
@@ -11,6 +11,7 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.84859057Z
+completed_at: 2027-01-02T19:55:59.58975685Z
 acceptance:
 - Las 7 funciones de ignorados viven en `infrastructure/repository/file/vault_ignore_store.rs`
 - '`grep -rn "vault_watcher::" src-tauri/src` solo muestra usos de `VaultFsWatcher`, `ChangeCallback` y `VaultFsChangeEvent`'

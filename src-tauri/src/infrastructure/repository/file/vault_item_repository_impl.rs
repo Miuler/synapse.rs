@@ -589,7 +589,7 @@ impl VaultItemRepository for VaultItemRepositoryImpl {
                     return;
                 }
                 children.retain(|entry_res| match entry_res {
-                    Ok(entry) => !crate::infrastructure::entrypoint::subscriber::vault_watcher::is_ignored_dir_or_file(
+                    Ok(entry) => !crate::infrastructure::repository::file::vault_ignore_store::is_ignored_dir_or_file(
                         &entry.file_name.to_string_lossy(),
                     ),
                     Err(_) => true,

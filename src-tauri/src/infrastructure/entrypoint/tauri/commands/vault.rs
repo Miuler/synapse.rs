@@ -117,7 +117,7 @@ pub fn directory_children(
     include_unsupported: bool,
 ) -> Vec<VaultEntryNode> {
     let ignore_matcher =
-        crate::infrastructure::entrypoint::subscriber::vault_watcher::build_vault_ignore_matcher(
+        crate::infrastructure::repository::file::vault_ignore_store::build_vault_ignore_matcher(
             vault_path,
         );
 
@@ -168,7 +168,7 @@ pub fn directory_children(
     if let Ok(entries) = std::fs::read_dir(&disk_dir) {
         for entry in entries.flatten() {
             let file_name = entry.file_name().to_string_lossy().to_string();
-            if crate::infrastructure::entrypoint::subscriber::vault_watcher::is_ignored_dir_or_file(
+            if crate::infrastructure::repository::file::vault_ignore_store::is_ignored_dir_or_file(
                 &file_name,
             ) {
                 continue; // Skip hidden dirs and build/dependency folders
@@ -524,7 +524,7 @@ pub async fn get_vault_ignore_config(
     state: State<'_, AppState>,
 ) -> Result<crate::domain::config::VaultIgnoreConfig, String> {
     let vault_path = active_vault(&state)?;
-    Ok(crate::infrastructure::entrypoint::subscriber::vault_watcher::load_vault_ignore_config(&vault_path))
+    Ok(crate::infrastructure::repository::file::vault_ignore_store::load_vault_ignore_config(&vault_path))
 }
 
 fn trigger_vault_rescan(state: &AppState) {
@@ -543,7 +543,7 @@ pub async fn save_vault_ignore_config(
     config: crate::domain::config::VaultIgnoreConfig,
 ) -> Result<crate::domain::config::VaultIgnoreConfig, String> {
     let vault_path = active_vault(&state)?;
-    let saved = crate::infrastructure::entrypoint::subscriber::vault_watcher::save_vault_ignore_config(
+    let saved = crate::infrastructure::repository::file::vault_ignore_store::save_vault_ignore_config(
         &vault_path,
         &config,
     )?;
@@ -559,11 +559,11 @@ pub async fn add_vault_ignore_pattern(
 ) -> Result<crate::domain::config::VaultIgnoreConfig, String> {
     let vault_path = active_vault(&state)?;
     let mut cfg =
-        crate::infrastructure::entrypoint::subscriber::vault_watcher::load_vault_ignore_config(
+        crate::infrastructure::repository::file::vault_ignore_store::load_vault_ignore_config(
             &vault_path,
         );
     cfg.add_pattern(&pattern);
-    let saved = crate::infrastructure::entrypoint::subscriber::vault_watcher::save_vault_ignore_config(
+    let saved = crate::infrastructure::repository::file::vault_ignore_store::save_vault_ignore_config(
         &vault_path,
         &cfg,
     )?;
