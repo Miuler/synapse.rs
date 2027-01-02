@@ -47,3 +47,12 @@ Cada vez que cambia una conversación se guarda entera (con las imágenes en bas
 ## Comprobar
 
 `cargo test`. E2E: `acp-agent`, `agent-model`, `agent-panel-pin`, `commit-ai`, `note-ai`.
+
+## Pendiente (2027-01-02)
+
+En la suite e2e completa falló una vez `acp-agent` («no se borraron las conversaciones»); sola pasó 3
+de 3. **Posible** causa, sin demostrar: al cerrar una conversación se lanza un último guardado y, como
+guardar y borrar ya no van en el hilo principal, «Borrar todas» puede ejecutarse antes que él y el
+guardado vuelve a crear el archivo (`delete` quita la fecha de `LAST_SAVED`). Evitarlo obliga a
+recordar lo borrado, y eso contradice la prueba que pide el paso 4 («borrar y volver a guardar con una
+fecha anterior funciona»): queda para decidir.

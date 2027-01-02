@@ -104,3 +104,22 @@ congestión de los primeros segundos, no en cada comando.
 | Backend (RSS) | 748–807 MB | 397 MB |
 | Total de la app (RSS) | 1 341–1 496 MB | 932 MB |
 | Quick Open (dentro de la página) | — | 90–108 ms |
+
+## Aligerar el webview y limpiar la cebolla (syna-9884)
+
+Contenedor de 4 núcleos con pantalla virtual, sin tarjeta gráfica. La bóveda real no estaba
+disponible, así que `e2e/perf/real-vault.test.ts` **no se ha ejecutado**, ni antes ni después: falta
+medir memoria, apertura y Quick Open con todos los cambios juntos.
+
+Solo se midió el grafo global (`syna-5may`; bóveda sintética de 8 300 nodos, binarios optimizados,
+tres medidas por caso):
+
+| Apertura en frío | Antes | Después |
+|---|---|---|
+| Mayor bloqueo antes del primer dibujo | 65–75 ms | 0–64 ms |
+| Mayor bloqueo después (pasos de simulación) | 794–829 ms | 89–91 ms |
+| Primer dibujo del grafo completo | ~900 ms | 307–343 ms |
+
+Suite e2e completa con todo junto: 532 de 535. Fallan una prueba de `canvas-editor` y otra de
+`app-logs`, que ya fallaban antes de los cambios, y una de `acp-agent` («no se borraron las
+conversaciones»), que pasó las tres veces que se repitió sola.
