@@ -1,3 +1,4 @@
+use crate::domain::agent::AgentTranscriptRepository;
 use crate::application::dto::mcp::append_feedback_command::AppendFeedbackCommand;
 use crate::application::use_cases::mcp::append_feedback_use_case::AppendFeedbackUseCase;
 use crate::domain::mcp::feedback_repository::FeedbackRepository;
@@ -151,7 +152,6 @@ fn to_text<T: serde::Serialize + ?Sized>(payload: &T, error_prefix: &str) -> Mcp
     }
 }
 
-use crate::infrastructure::repository::pulldown_cmark::note_text_extractor_impl::NoteTextExtractorImpl;
 use crate::infrastructure::integration::service::vault_access_store::{
     read_vault_access, write_vault_access,
 };
@@ -164,6 +164,8 @@ pub struct McpToolHandler<R: NoteRepository, I: FullTextIndex + ?Sized, G: Versi
     git_service: Option<Arc<G>>,
     vault_item_repository: Arc<dyn VaultItemRepository>,
     pdf_document_repository: Arc<dyn PdfDocumentRepository>,
+    /// Conversaciones guardadas en cada bóveda (`list_conversations` de una que no está abierta).
+    saved_conversations: Option<Arc<dyn AgentTranscriptRepository>>,
     /// Dónde se dejan los comentarios sobre este MCP (`report_feedback`).
     feedback_repository: Option<Arc<dyn FeedbackRepository>>,
     /// Quién dibuja los diagramas como imagen (la ventana de Synapse); `None` sin ventana.
@@ -220,6 +222,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             git_service,
             vault_item_repository,
             pdf_document_repository,
+            saved_conversations: None,
             feedback_repository: None,
             diagram_renderer: None,
             conversation_hub: None,
@@ -229,6 +232,11 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             private_tools: false,
             config: None,
         }
+    }
+
+    pub fn with_saved_conversations(mut self, repository: Arc<dyn AgentTranscriptRepository>) -> Self {
+        self.saved_conversations = Some(repository);
+        self
     }
 
     pub fn with_feedback(mut self, repository: Arc<dyn FeedbackRepository>) -> Self {
@@ -1313,7 +1321,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
 
         let query_text = query.clone();
         let no_extensions = extension_list(args.get("extensions")).is_empty();
-        match SearchNotesUseCase::new(&self.note_repository, NoteTextExtractorImpl).execute(SearchNotesQuery {
+        match SearchNotesUseCase::new(&self.note_repository, crate::infrastructure::config::adapters::note_text_extractor()).execute(SearchNotesQuery {
             vault_path: self.vault(),
             query,
             limit,
@@ -1464,7 +1472,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         let offset = args.get("offset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
 
         let result =
-            match SearchFoldersUseCase::new(&self.note_repository, &*self.vault_item_repository, NoteTextExtractorImpl)
+            match SearchFoldersUseCase::new(&self.note_repository, &*self.vault_item_repository, crate::infrastructure::config::adapters::note_text_extractor())
                 .execute(SearchFoldersQuery {
                     vault_path: self.vault(),
                     query,
@@ -1592,7 +1600,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         };
         let query_lines = query.lines.is_some();
         let compact = args.get("compact").and_then(|v| v.as_bool()).unwrap_or(false);
-        match SearchNotesFullTextUseCase::new(&**fts, &self.note_repository, NoteTextExtractorImpl).execute(query) {
+        match SearchNotesFullTextUseCase::new(&**fts, &self.note_repository, crate::infrastructure::config::adapters::note_text_extractor()).execute(query) {
             Ok(result) => {
                 /// Tope de líneas devueltas entre todos los resultados.
                 const MAX_LINES_TOTAL: usize = 200;
@@ -2465,25 +2473,11 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             return McpCallToolResult::error(e);
         }
         let fts = if is_read {
-            crate::infrastructure::repository::tantivy::full_text_index_impl::FullTextIndexImpl::open_read_only(
-                &target.path.join(".synapse").join("fts"),
-            )
-            .ok()
-            .map(Arc::new)
+            crate::infrastructure::config::adapters::read_only_full_text_index(&target.path)
         } else {
             None
         };
-        let other = McpToolHandler::new(
-            target.path.clone(),
-            crate::infrastructure::repository::file::note_repository_impl::NoteRepositoryImpl::new(
-            ),
-            fts,
-            Some(Arc::new(
-                crate::infrastructure::repository::git::version_control_impl::VersionControlImpl,
-            )),
-            Arc::clone(&self.vault_item_repository),
-            Arc::clone(&self.pdf_document_repository),
-        );
+        let other = crate::infrastructure::config::adapters::mcp_tool_handler(target.path.clone(), fts, true);
         let mut result = other.call_tool(name, Some(args));
         let banner = if is_write {
             format!("📝 Vault «{}»", target.name)
@@ -2701,11 +2695,12 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         })
     }
 
-    fn saved_conversations_for(vault_name: &str, vault_path: &std::path::Path, open: bool) -> Vec<Value> {
-        use crate::domain::agent::AgentTranscriptRepository;
-        use crate::infrastructure::repository::file::agent_transcript_repository_impl::AgentTranscriptRepositoryImpl;
+    fn saved_conversations_for(&self, vault_name: &str, vault_path: &std::path::Path, open: bool) -> Vec<Value> {
+        let Some(transcripts) = &self.saved_conversations else {
+            return Vec::new();
+        };
         let cwd = vault_path.to_string_lossy().into_owned();
-        let Ok(list) = AgentTranscriptRepositoryImpl.list(&cwd) else {
+        let Ok(list) = transcripts.list(&cwd) else {
             return Vec::new();
         };
         list.into_iter()
@@ -2788,7 +2783,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                             return to_text(&filtered, "");
                         }
                     }
-            let saved = Self::saved_conversations_for(&target.name, &target_canon, target.open);
+            let saved = self.saved_conversations_for(&target.name, &target_canon, target.open);
             return to_text(&saved, "");
         }
 
@@ -2811,7 +2806,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                     let canon = v.path.canonicalize().unwrap_or_else(|_| v.path.clone());
                     let key = canon.to_string_lossy().into_owned();
                     if access.consult.get(&key) == Some(&true) {
-                        live.extend(Self::saved_conversations_for(&v.name, &canon, false));
+                        live.extend(self.saved_conversations_for(&v.name, &canon, false));
                     }
                 }
             }
@@ -3916,7 +3911,8 @@ mod cross_vault_tests {
             Arc::new(crate::infrastructure::repository::file::pdf_document_repository_impl::PdfDocumentRepositoryImpl),
         )
         .with_conversations(Some(Arc::new(FakeHub)), None)
-        .with_vaults(Some(catalog), prompter);
+        .with_vaults(Some(catalog), prompter)
+        .with_saved_conversations(Arc::new(AgentTranscriptRepositoryImpl));
         let _ = &mut h;
         h
     }

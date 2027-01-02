@@ -1,3 +1,4 @@
+use crate::infrastructure::config::adapters::connection_repository;
 use crate::application::dto::issue::connection_view::ConnectionView;
 use crate::application::dto::issue::save_connection_command::SaveConnectionCommand;
 use crate::application::service::issue_provider::IssueProvider;
@@ -20,7 +21,6 @@ use crate::domain::issue::filter::{Criterion, IssueFilter};
 use crate::domain::issue::issue::{Account, Issue, IssueChanges, NewIssue};
 use crate::domain::issue::issue_error::{IssueError, IssueErrorKind};
 use crate::domain::issue::provider_descriptor::ProviderDescriptor;
-use crate::infrastructure::repository::file::connection_repository_impl::ConnectionRepositoryImpl;
 use crate::infrastructure::repository::file::workspace_registry_repository_impl::WorkspaceRegistryRepositoryImpl;
 use crate::infrastructure::service::http::azure_devops_client::{
     self, AzureGlobalCredential, TokenSetting,
@@ -59,7 +59,7 @@ async fn connections_task<T: Send + 'static>(
 #[tauri::command]
 pub async fn issues_connections() -> Result<Vec<ConnectionView>, IssueError> {
     connections_task(|dir, store| {
-        ListConnectionsUseCase::new(ConnectionRepositoryImpl::new(dir), store).execute()
+        ListConnectionsUseCase::new(connection_repository(dir), store).execute()
     })
     .await
 }
@@ -74,7 +74,7 @@ pub async fn issues_save_connection(
             .map(|p| p.id)
             .collect();
         SaveConnectionUseCase::new(
-            ConnectionRepositoryImpl::new(dir.clone()),
+            connection_repository(dir.clone()),
             store.clone(),
             AzureGlobalCredential {
                 config_dir: &dir,
@@ -100,7 +100,7 @@ pub async fn issues_check_connection(
 #[tauri::command]
 pub async fn issues_delete_connection(id: String) -> Result<(), IssueError> {
     connections_task(move |dir, store| {
-        DeleteConnectionUseCase::new(ConnectionRepositoryImpl::new(dir), store).execute(&id)
+        DeleteConnectionUseCase::new(connection_repository(dir), store).execute(&id)
     })
     .await
 }

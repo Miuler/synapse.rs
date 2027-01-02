@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-2hng
 title: 'Cebolla: sacar lógica, I/O y ensamblado de los puntos de entrada'
 priority: P2
-status: open
+status: doing
 deps:
 - syna-go0n
 - syna-6cb2
@@ -38,3 +38,22 @@ Un commit por etapa, en este orden. En todas, las pruebas de caracterización de
 5. **Ensamblado** (regla 5). Crea las implementaciones en `infrastructure/config` y pásalas a los puntos de entrada en: `commands/boards.rs`, `commands/issues.rs:62,77,103`, `commands/search.rs:11`, `mcp/server.rs:405,445`, `mcp/config_tools.rs:254` y `mcp/tool_handler.rs:2664`.
 
 No entran en esta tarea: `commands/scheduler.rs`, crear `.synapse` al abrir una bóveda y el icono de las notificaciones. Si al terminar parecen necesarios, anótalos aquí en vez de hacerlos.
+
+## Estado (2027-01-02)
+
+Las cinco etapas del plan están hechas, un commit cada una, y las pruebas de caracterización del MCP pasan sin regenerarlas.
+
+**La tarea queda abierta**: el primer criterio («los puntos de entrada solo convierten datos y llaman a casos de uso») no se cumple del todo con esas cinco etapas. Falta decidir si se amplía el plan o se da por buena así. Lo que queda:
+
+- `commands/file_ops.rs` llama directamente a `navigation_engine` (está en la lista del problema, pero en ninguna etapa).
+- `commands/vault.rs`, `search.rs`, `git.rs` y `assets.rs` también usan el motor directamente en varios comandos.
+- `commands/assets.rs:229` lee un archivo, `commands/workspace.rs` (`list_vault_directory`) recorre una carpeta y `commands/logging.rs` crea la de los registros.
+- `subscriber/vault_watcher.rs` lee los archivos cambiados para indexarlos.
+- Lo que el plan ya excluía: `commands/scheduler.rs`, crear `.synapse` al abrir una bóveda y el icono de las notificaciones.
+
+Decisiones tomadas al implementar:
+
+- Etapa 2: `build_files_diff` vive en `vault_files_repository_impl.rs`; `diff_git_revisions` la sigue usando desde el comando.
+- Etapa 3: si el archivo no existe, el mensaje es el mismo de antes. Si la ruta es una carpeta, ahora dice `File does not exist` (`os error 2`) en vez de `Is a directory`.
+- Etapas 1, 4 y 5: la prueba de carpetas ignoradas llama a la implementación nueva y la de conversaciones de bóvedas cerradas añade el repositorio al montar el manejador; sus comprobaciones no cambian.
+- Etapa 5: además de los sitios del plan, pasaron a `config/adapters.rs` la telemetría del MCP, las otras instancias, el extractor de texto y el manejador de otra bóveda, que también creaban implementaciones. Las llamadas a `WorkspaceRegistryRepositoryImpl::resolve_config_dir()` se quedan: no crean nada.

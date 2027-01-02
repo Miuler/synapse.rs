@@ -101,7 +101,7 @@ pub fn mcp_confirm_reply(state: State<'_, AppState>, request_id: String, allowed
 #[tauri::command(async)]
 pub fn peer_list(request: serde_json::Value) -> Vec<serde_json::Value> {
     use crate::application::service::peer_instances::PeerInstances;
-    crate::infrastructure::integration::service::peer_instances_impl::PeerInstancesImpl
+    crate::infrastructure::config::adapters::peer_instances()
         .broadcast(request)
 }
 
@@ -116,7 +116,7 @@ pub fn peer_send(
     state
         .conversation_hub
         .enrich_outgoing_peer_request(&vault, &mut request);
-    crate::infrastructure::integration::service::peer_instances_impl::PeerInstancesImpl
+    crate::infrastructure::config::adapters::peer_instances()
         .send(&vault, request)
 }
 

@@ -6,13 +6,12 @@ use crate::domain::search::full_text::{FullTextIndexStatus, FullTextSearchRespon
 use crate::domain::search::note_search_repository::{NoteSearchRepository, SearchResult};
 use crate::infrastructure::config::state::AppState;
 use crate::infrastructure::entrypoint::tauri::dto::QuickOpenSearchResult;
-use crate::infrastructure::repository::nucleo::note_search_repository_impl::NoteSearchRepositoryImpl;
 use std::collections::HashMap;
 use tauri::State;
 
 #[tauri::command(async)]
 pub fn search_items_command(query: String, items: Vec<String>) -> Vec<SearchResult> {
-    let search_service = NoteSearchRepositoryImpl::new();
+    let search_service = crate::infrastructure::config::adapters::note_search_repository();
     search_service.search_items(&query, &items)
 }
 

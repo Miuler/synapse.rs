@@ -13,7 +13,6 @@ use crate::domain::issue::filter::{Criterion, IssueFilter};
 use crate::domain::issue::issue_error::{IssueError, IssueErrorKind as Kind};
 use crate::domain::issue::provider_descriptor::ProviderDescriptor;
 use crate::infrastructure::entrypoint::mcp::dto::{McpTool, McpToolAnnotations};
-use crate::infrastructure::repository::file::connection_repository_impl::ConnectionRepositoryImpl;
 use crate::infrastructure::service::http::issue_providers;
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
@@ -251,7 +250,7 @@ impl ConfigAssistant {
     }
 
     fn context(&self, draft: &SourceDraft, provider: &ProviderDescriptor) -> Result<Value, String> {
-        let repository = ConnectionRepositoryImpl::new(self.config_dir.clone());
+        let repository = crate::infrastructure::config::adapters::connection_repository(self.config_dir.clone());
         let context = GetConfigContextUseCase::new(repository)
             .execute(draft, provider)
             .map_err(|e| explain(&e))?;
@@ -340,6 +339,7 @@ impl ConfigAssistant {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::infrastructure::repository::file::connection_repository_impl::ConnectionRepositoryImpl;
     use crate::application::dto::issue::source_draft::{DraftColumn, QueryMode};
     use crate::domain::issue::connection::{self, Connection};
     use crate::domain::issue::connection_repository::ConnectionRepository;

@@ -5,8 +5,8 @@ use crate::domain::board::board_file::BoardFile;
 use crate::domain::board::board_repository::{BoardSnapshot, StoredTask};
 use crate::domain::board::task_file::TaskFile;
 use crate::domain::note::note_path::NoteRelativePath;
+use crate::infrastructure::config::adapters::board_repository;
 use crate::infrastructure::config::state::AppState;
-use crate::infrastructure::repository::file::board_repository_impl::BoardRepositoryImpl;
 use std::path::PathBuf;
 use tauri::State;
 
@@ -38,7 +38,7 @@ pub async fn board_read(
     path: String,
 ) -> Result<BoardSnapshot, BoardError> {
     let board = resolve(&state, &path)?;
-    disk(move || ReadBoardUseCase::new(BoardRepositoryImpl).execute(&board)).await
+    disk(move || ReadBoardUseCase::new(board_repository()).execute(&board)).await
 }
 
 #[tauri::command]
@@ -49,7 +49,7 @@ pub async fn board_write(
     hash: Option<String>,
 ) -> Result<String, BoardError> {
     let path = resolve(&state, &path)?;
-    disk(move || SaveBoardUseCase::new(BoardRepositoryImpl).board(&path, &board, hash.as_deref()))
+    disk(move || SaveBoardUseCase::new(board_repository()).board(&path, &board, hash.as_deref()))
         .await
 }
 
@@ -60,7 +60,7 @@ pub async fn board_task_read(
     id: String,
 ) -> Result<StoredTask, BoardError> {
     let board = resolve(&state, &path)?;
-    disk(move || ReadBoardUseCase::new(BoardRepositoryImpl).task(&board, &id)).await
+    disk(move || ReadBoardUseCase::new(board_repository()).task(&board, &id)).await
 }
 
 #[tauri::command]
@@ -73,7 +73,7 @@ pub async fn board_task_write(
 ) -> Result<String, BoardError> {
     let board = resolve(&state, &path)?;
     disk(move || {
-        SaveBoardUseCase::new(BoardRepositoryImpl).task(&board, &id, &task, hash.as_deref())
+        SaveBoardUseCase::new(board_repository()).task(&board, &id, &task, hash.as_deref())
     })
     .await
 }
@@ -86,7 +86,7 @@ pub async fn board_task_delete(
     hash: String,
 ) -> Result<(), BoardError> {
     let board = resolve(&state, &path)?;
-    disk(move || SaveBoardUseCase::new(BoardRepositoryImpl).delete_task(&board, &id, &hash)).await
+    disk(move || SaveBoardUseCase::new(board_repository()).delete_task(&board, &id, &hash)).await
 }
 
 #[tauri::command]
@@ -96,5 +96,5 @@ pub async fn board_convert(
     content: String,
 ) -> Result<(), BoardError> {
     let board = resolve(&state, &path)?;
-    disk(move || SaveBoardUseCase::new(BoardRepositoryImpl).convert(&board, &content)).await
+    disk(move || SaveBoardUseCase::new(board_repository()).convert(&board, &content)).await
 }

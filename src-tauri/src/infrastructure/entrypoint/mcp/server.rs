@@ -1,3 +1,4 @@
+use crate::infrastructure::config::adapters::mcp_tool_handler;
 use crate::infrastructure::repository::file::mcp_port_registry;
 use crate::domain::note::note_repository::NoteRepository;
 use crate::domain::search::full_text_index::FullTextIndex;
@@ -6,8 +7,6 @@ use crate::infrastructure::entrypoint::mcp::config_tools::{ConfigAssistant, PRIV
 use crate::infrastructure::entrypoint::mcp::dto::*;
 use crate::infrastructure::entrypoint::mcp::tool_handler::McpToolHandler;
 use crate::infrastructure::repository::file::note_repository_impl::NoteRepositoryImpl;
-use crate::infrastructure::repository::file::pdf_document_repository_impl::PdfDocumentRepositoryImpl;
-use crate::infrastructure::repository::file::vault_item_repository_impl::VaultItemRepositoryImpl;
 use crate::infrastructure::repository::git::version_control_impl::VersionControlImpl;
 use bytes::Bytes;
 use http::{HeaderMap, HeaderValue, Method, Request, Response, StatusCode, header};
@@ -402,20 +401,10 @@ impl DynamicMcpHandler {
             }
             None => (vault_opt.unwrap_or_else(|| PathBuf::from(".")), fts_opt),
         };
-        let note_repo = NoteRepositoryImpl::new();
-        let git_service = Some(Arc::new(VersionControlImpl));
         let (catalog, prompter) = self.provider.vault_access();
 
         Arc::new(
-            McpToolHandler::new(
-                active_vault,
-                note_repo,
-                fts_opt,
-                git_service,
-                Arc::new(VaultItemRepositoryImpl),
-                Arc::new(PdfDocumentRepositoryImpl),
-            )
-            .with_feedback(Arc::new(crate::infrastructure::repository::file::feedback_repository_impl::FeedbackRepositoryImpl))
+            mcp_tool_handler(active_vault, fts_opt, true)
             .with_diagram_renderer(self.provider.diagram_renderer())
             .with_conversations(self.provider.conversation_hub(), caller)
             .with_vaults(catalog, prompter)
@@ -441,14 +430,7 @@ impl ServerHandler for DynamicMcpHandler {
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
         // Solo se usa internamente en `rmcp` para validar cabeceras `Mcp-Param-*` (SEP-2243).
-        let handler = McpToolHandler::new(
-            PathBuf::from("."),
-            NoteRepositoryImpl::new(),
-            None::<Arc<dyn FullTextIndex>>,
-            None::<Arc<VersionControlImpl>>,
-            Arc::new(VaultItemRepositoryImpl),
-            Arc::new(PdfDocumentRepositoryImpl),
-        )
+        let handler = mcp_tool_handler(PathBuf::from("."), None::<Arc<dyn FullTextIndex>>, false)
         .with_private_tools(true);
         find_tool(&handler, name)
     }
@@ -1226,7 +1208,7 @@ fn record_agent_mcp_call(
         is_error,
     };
     use crate::domain::agent::AgentTelemetryRepository;
-    let repo = crate::infrastructure::repository::file::agent_telemetry_repository_impl::AgentTelemetryRepositoryImpl::default();
+    let repo = crate::infrastructure::config::adapters::agent_telemetry();
     if let Err(e) = repo.record_mcp_call(&vault.to_string_lossy(), conv_id, call) {
         tracing::debug!("No se pudo registrar telemetría MCP para {conv_id}: {e}");
     }
