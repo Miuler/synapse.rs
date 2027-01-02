@@ -51,7 +51,6 @@ const PENDING: &[Pending] = &[
             "domain/agent/elicitation.rs",
             "domain/agent/message_queue.rs",
             "domain/board/board_file.rs",
-            "domain/board/query_sync.rs",
             "domain/board/table_board.rs",
             "domain/board/task_file.rs",
             "domain/logging.rs",

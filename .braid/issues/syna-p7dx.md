@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-p7dx
 title: 'Limpieza: borrar los 7 comandos puente que nadie usa'
 priority: P3
-status: open
+status: done
 deps: []
 tags:
 - limpieza
@@ -11,6 +11,7 @@ tags:
 - frontend
 owner: null
 created_at: 2027-01-02T17:40:59.872262755Z
+completed_at: 2027-01-02T20:07:10.55327353Z
 acceptance:
 - No existen `domain_bridge_controller.rs` ni `domain-bridge.api.ts`
 - El guardián de arquitectura pasa sin la excepción de `query_sync.rs`
