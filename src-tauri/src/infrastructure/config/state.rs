@@ -38,6 +38,7 @@ use crate::application::use_cases::vault_item::import_external_items_use_case::I
 use crate::application::use_cases::vault_item::create_folder_use_case::CreateFolderUseCase;
 use crate::application::use_cases::vault_item::delete_vault_item_use_case::DeleteVaultItemUseCase;
 use crate::application::use_cases::vault_item::move_vault_items_use_case::MoveVaultItemsUseCase;
+use crate::application::use_cases::vault_item::list_explorer_folder_use_case::ListExplorerFolderUseCase;
 use crate::application::use_cases::vault_item::read_binary_vault_item_use_case::ReadBinaryVaultItemUseCase;
 use crate::application::use_cases::vault_item::rename_vault_item_use_case::RenameVaultItemUseCase;
 use crate::application::use_cases::vault_item::update_links_use_case::UpdateLinksUseCase;
@@ -91,6 +92,7 @@ use crate::infrastructure::repository::file::note_repository_impl::NoteRepositor
 use crate::infrastructure::repository::file::vault_item_repository_impl::VaultItemRepositoryImpl;
 use crate::infrastructure::repository::file::workspace_registry_repository_impl::WorkspaceRegistryRepositoryImpl;
 use crate::infrastructure::repository::git::version_control_impl::VersionControlImpl;
+use crate::infrastructure::repository::navigation::explorer_folder_repository_impl::ExplorerFolderRepositoryImpl;
 use crate::infrastructure::repository::navigation::note_graph_repository_impl::NoteGraphRepositoryImpl;
 use crate::infrastructure::repository::navigation::workspace_session_repository_impl::WorkspaceSessionRepositoryImpl;
 use crate::infrastructure::repository::tantivy::full_text_index_impl::FullTextIndexImpl;
@@ -165,6 +167,7 @@ pub struct AppState {
     pub list_tags_use_case: ListTagsUseCase<NoteGraphRepositoryImpl>,
     pub list_notes_by_tag_use_case: ListNotesByTagUseCase<NoteGraphRepositoryImpl>,
     pub get_note_relations_use_case: GetNoteRelationsUseCase<NoteGraphRepositoryImpl>,
+    pub list_explorer_folder_use_case: ListExplorerFolderUseCase<ExplorerFolderRepositoryImpl>,
     pub record_note_opened_use_case: RecordNoteOpenedUseCase<WorkspaceSessionRepositoryImpl>,
     pub get_recent_notes_use_case: GetRecentNotesUseCase<WorkspaceSessionRepositoryImpl>,
     pub save_open_tabs_use_case: SaveOpenTabsUseCase<WorkspaceSessionRepositoryImpl>,
@@ -378,6 +381,8 @@ impl AppState {
         let workspace_session_repository =
             WorkspaceSessionRepositoryImpl::new(Arc::clone(&navigation_engine));
         let note_graph_repository = NoteGraphRepositoryImpl::new(Arc::clone(&navigation_engine));
+        let explorer_folder_repository =
+            ExplorerFolderRepositoryImpl::new(Arc::clone(&navigation_engine), file_types.clone());
 
         Self {
             active_vault_path,
@@ -485,6 +490,7 @@ impl AppState {
             list_tags_use_case: ListTagsUseCase::new(note_graph_repository.clone()),
             list_notes_by_tag_use_case: ListNotesByTagUseCase::new(note_graph_repository.clone()),
             get_note_relations_use_case: GetNoteRelationsUseCase::new(note_graph_repository.clone()),
+            list_explorer_folder_use_case: ListExplorerFolderUseCase::new(explorer_folder_repository),
             record_note_opened_use_case: RecordNoteOpenedUseCase::new(
                 workspace_session_repository.clone(),
             ),
@@ -571,6 +577,8 @@ impl AppState {
         let workspace_session_repository =
             WorkspaceSessionRepositoryImpl::new(Arc::clone(&navigation_engine));
         let note_graph_repository = NoteGraphRepositoryImpl::new(Arc::clone(&navigation_engine));
+        let explorer_folder_repository =
+            ExplorerFolderRepositoryImpl::new(Arc::clone(&navigation_engine), file_types.clone());
 
         Self {
             active_vault_path,
@@ -678,6 +686,7 @@ impl AppState {
             list_tags_use_case: ListTagsUseCase::new(note_graph_repository.clone()),
             list_notes_by_tag_use_case: ListNotesByTagUseCase::new(note_graph_repository.clone()),
             get_note_relations_use_case: GetNoteRelationsUseCase::new(note_graph_repository.clone()),
+            list_explorer_folder_use_case: ListExplorerFolderUseCase::new(explorer_folder_repository),
             record_note_opened_use_case: RecordNoteOpenedUseCase::new(
                 workspace_session_repository.clone(),
             ),

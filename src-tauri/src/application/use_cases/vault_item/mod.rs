@@ -1,7 +1,8 @@
 pub mod copy_vault_items_use_case;
-pub mod import_external_items_use_case;
 pub mod create_folder_use_case;
 pub mod delete_vault_item_use_case;
+pub mod import_external_items_use_case;
+pub mod list_explorer_folder_use_case;
 pub mod list_folder_contents_use_case;
 pub mod move_folder_contents_use_case;
 pub mod move_notes_use_case;
@@ -9,5 +10,5 @@ pub mod move_vault_items_use_case;
 pub mod read_binary_vault_item_use_case;
 pub mod rename_vault_item_use_case;
 pub mod search_folders_use_case;
-pub mod write_binary_vault_item_use_case;
 pub mod update_links_use_case;
+pub mod write_binary_vault_item_use_case;

@@ -1,6 +1,7 @@
 use app_lib::domain::note::note::Note;
 use app_lib::domain::vault::file_types::SupportedFileTypes;
-use app_lib::infrastructure::entrypoint::tauri::commands::vault::directory_children;
+use app_lib::domain::vault::explorer_folder_repository::ExplorerFolderRepository;
+use app_lib::infrastructure::repository::navigation::explorer_folder_repository_impl::ExplorerFolderRepositoryImpl;
 use app_lib::infrastructure::navigation::engine::NavigationEngine;
 use app_lib::infrastructure::navigation::matcher::populate_nucleo_from_dashmap;
 use app_lib::infrastructure::navigation::model::{NoteId, NoteMeta, NoteSyncState};
@@ -1954,8 +1955,12 @@ fn test_directory_children_respects_ignored_paths() {
     fs::write(vault.join(".gitignore"), "oculta-git.md\nsecreto/\n").unwrap();
 
     let types = SupportedFileTypes::default();
+    let explorer = ExplorerFolderRepositoryImpl::new(
+        std::sync::Arc::new(std::sync::Mutex::new(Some(std::sync::Arc::new(engine)))),
+        types,
+    );
     let list = |parent: &str, unsupported: bool| -> Vec<(String, String, bool, Option<String>)> {
-        directory_children(&vault, &engine, &types, parent, unsupported)
+        explorer.children(&vault, parent, Some(unsupported)).unwrap()
             .into_iter()
             .map(|n| (n.name, n.relative_path, n.is_folder, n.title))
             .collect()

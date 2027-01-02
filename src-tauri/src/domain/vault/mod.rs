@@ -1,4 +1,5 @@
 pub mod drawio_image;
+pub mod explorer_folder_repository;
 pub mod file_name;
 pub mod file_types;
 pub mod folder;

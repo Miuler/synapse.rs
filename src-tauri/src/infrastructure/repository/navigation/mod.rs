@@ -1,2 +1,3 @@
+pub mod explorer_folder_repository_impl;
 pub mod note_graph_repository_impl;
 pub mod workspace_session_repository_impl;
