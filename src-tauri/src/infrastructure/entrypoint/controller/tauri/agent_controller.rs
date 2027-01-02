@@ -404,7 +404,7 @@ pub async fn agent_stop_session(
         .await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_save_transcript(
     state: State<'_, AgentState>,
     transcript: AgentTranscript,
@@ -441,7 +441,7 @@ pub fn agent_record_iteration(
         })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_list_transcripts(
     state: State<'_, AgentState>,
     cwd: String,
@@ -451,7 +451,7 @@ pub fn agent_list_transcripts(
         .execute(ListAgentTranscriptsQuery { cwd })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_load_transcript(
     state: State<'_, AgentState>,
     cwd: String,
@@ -462,7 +462,7 @@ pub fn agent_load_transcript(
         .execute(LoadAgentTranscriptQuery { cwd, id })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_delete_transcript(
     state: State<'_, AgentState>,
     cwd: String,
@@ -484,7 +484,7 @@ pub fn agent_open_transcript(
         .execute(OpenAgentTranscriptCommand { cwd, id })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_delete_all_transcripts(
     state: State<'_, AgentState>,
     cwd: String,

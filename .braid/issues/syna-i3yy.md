@@ -3,13 +3,15 @@ schema_version: 9
 id: syna-i3yy
 title: 'Rendimiento: guardar y listar las conversaciones de agentes fuera del hilo principal'
 priority: P2
-status: open
+status: done
 deps: []
 tags:
 - rendimiento
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.836917847Z
+started_at: 2027-01-02T18:46:53.195606298Z
+completed_at: 2027-01-02T19:10:30.865562217Z
 acceptance:
 - '`agent_save_transcript`, `agent_list_transcripts`, `agent_load_transcript`, `agent_delete_transcript` y `agent_delete_all_transcripts` usan `#[tauri::command(async)]`'
 - Un guardado antiguo que llega tarde no pisa a uno más nuevo (con prueba)

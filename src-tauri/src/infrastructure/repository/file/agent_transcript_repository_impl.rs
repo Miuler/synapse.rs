@@ -1,5 +1,15 @@
 use crate::domain::agent::{AgentTranscript, AgentTranscriptRepository, AgentTranscriptSummary};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+
+/// Fecha del último guardado de cada conversación: los guardados no se solapan y uno que
+/// llega tarde no pisa a otro más nuevo.
+static LAST_SAVED: LazyLock<Mutex<HashMap<PathBuf, i64>>> = LazyLock::new(Default::default);
+
+fn last_saved() -> MutexGuard<'static, HashMap<PathBuf, i64>> {
+    LAST_SAVED.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Conversaciones dentro de la bóveda: `<bóveda>/.synapse/agent-sessions/<id>.json`, una por archivo.
 #[derive(Clone, Default)]
@@ -38,12 +48,19 @@ impl AgentTranscriptRepository for AgentTranscriptRepositoryImpl {
     fn save(&self, transcript: AgentTranscript) -> Result<(), String> {
         let dir = Self::dir(&transcript.cwd)?;
         let path = dir.join(Self::file_name(&transcript.id)?);
+        // Hasta después del `rename`: dos guardados a la vez compartirían el temporal
+        let mut saved = last_saved();
+        if saved.get(&path).is_some_and(|&at| at > transcript.updated_at) {
+            return Ok(());
+        }
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let data = serde_json::to_vec_pretty(&transcript).map_err(|e| e.to_string())?;
         // Archivo temporal + renombrado para no dejarlo a medias
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+        std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+        saved.insert(path, transcript.updated_at);
+        Ok(())
     }
 
     fn list(&self, cwd: &str) -> Result<Vec<AgentTranscriptSummary>, String> {
@@ -64,14 +81,19 @@ impl AgentTranscriptRepository for AgentTranscriptRepositoryImpl {
     }
 
     fn delete(&self, cwd: &str, id: &str) -> Result<(), String> {
-        match std::fs::remove_file(Self::dir(cwd)?.join(Self::file_name(id)?)) {
+        let path = Self::dir(cwd)?.join(Self::file_name(id)?);
+        let mut saved = last_saved();
+        saved.remove(&path);
+        match std::fs::remove_file(path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
             _ => Ok(()),
         }
     }
 
     fn delete_all(&self, cwd: &str) -> Result<(), String> {
+        let mut saved = last_saved();
         for path in Self::files(cwd)? {
+            saved.remove(&path);
             std::fs::remove_file(path).map_err(|e| e.to_string())?;
         }
         Ok(())
@@ -135,5 +157,32 @@ mod tests {
         repo.delete_all(a).unwrap();
         assert!(repo.list(a).unwrap().is_empty());
         assert_eq!(repo.list(b).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn un_guardado_que_llega_tarde_no_pisa_a_uno_mas_nuevo() {
+        let vault = tempfile::tempdir().unwrap();
+        let cwd = vault.path().to_str().unwrap();
+        let repo = AgentTranscriptRepositoryImpl;
+        let title = || repo.load(cwd, "uno").unwrap().title;
+        let titled = |updated_at, title: &str| AgentTranscript {
+            title: title.into(),
+            ..transcript("uno", cwd, updated_at)
+        };
+
+        repo.save(titled(2, "nueva")).unwrap();
+        repo.save(titled(1, "antigua")).unwrap();
+        assert_eq!(title(), "nueva");
+
+        repo.save(titled(2, "misma fecha")).unwrap();
+        assert_eq!(title(), "misma fecha");
+
+        repo.delete(cwd, "uno").unwrap();
+        repo.save(titled(1, "tras borrar")).unwrap();
+        assert_eq!(title(), "tras borrar");
+
+        repo.delete_all(cwd).unwrap();
+        repo.save(titled(0, "tras borrar todo")).unwrap();
+        assert_eq!(title(), "tras borrar todo");
     }
 }
