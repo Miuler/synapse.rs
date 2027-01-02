@@ -1,4 +1,4 @@
-use super::port_registry;
+use crate::infrastructure::repository::file::mcp_port_registry;
 use crate::domain::note::note_repository::NoteRepository;
 use crate::domain::search::full_text_index::FullTextIndex;
 use crate::domain::version::version_control::VersionControl;
@@ -67,7 +67,7 @@ impl SessionTokens {
 
     /// Un token nuevo, válido desde ya: el agente puede usarlo mientras abre la sesión.
     pub fn issue(&self, conversation: Option<&str>) -> String {
-        let token = port_registry::random_token();
+        let token = mcp_port_registry::random_token();
         let owner = SessionOwner {
             conversation: conversation.map(str::to_string),
             session: None,
@@ -545,7 +545,7 @@ pub struct McpBackgroundRuntime {
 }
 
 impl McpBackgroundRuntime {
-    pub const DEFAULT_PORT: u16 = port_registry::DEFAULT_MCP_PORT;
+    pub const DEFAULT_PORT: u16 = mcp_port_registry::DEFAULT_MCP_PORT;
 
     pub fn new(provider: Arc<dyn McpContextProvider>) -> Self {
         Self {
@@ -582,7 +582,7 @@ impl McpBackgroundRuntime {
         let port = if running {
             self.port.load(Ordering::SeqCst) as u16
         } else if let Some(ref v) = vault_opt {
-            port_registry::get_vault_port(v).unwrap_or(Self::DEFAULT_PORT)
+            mcp_port_registry::get_vault_port(v).unwrap_or(Self::DEFAULT_PORT)
         } else {
             self.port.load(Ordering::SeqCst) as u16
         };
@@ -609,8 +609,8 @@ impl McpBackgroundRuntime {
         let (vault_opt, _) = self.provider.get_context();
         let (listener, actual_port) = match vault_opt {
             Some(ref vault_path) => {
-                let res = port_registry::allocate_and_bind_port(vault_path, None)?;
-                port_registry::record_mcp_started(vault_path, res.1);
+                let res = mcp_port_registry::allocate_and_bind_port(vault_path, None)?;
+                mcp_port_registry::record_mcp_started(vault_path, res.1);
                 if let Ok(mut lock) = self.current_vault.lock() {
                     *lock = Some(vault_path.clone());
                 }
@@ -793,7 +793,7 @@ impl McpBackgroundRuntime {
             .or_else(|| vault_opt.clone());
 
         if let Some(ref v) = target_vault {
-            port_registry::record_mcp_runtime_stopped(v);
+            mcp_port_registry::record_mcp_runtime_stopped(v);
         }
 
         if !self.is_running.load(Ordering::SeqCst) {
@@ -833,7 +833,7 @@ impl McpBackgroundRuntime {
             .or_else(|| vault_opt.clone());
 
         if let Some(ref v) = target_vault {
-            port_registry::record_mcp_disabled(v, port);
+            mcp_port_registry::record_mcp_disabled(v, port);
         }
 
         self.stop()
@@ -850,7 +850,7 @@ impl McpBackgroundRuntime {
     /// Sincroniza el estado del servidor MCP con la configuración específica de la nueva bóveda
     pub fn sync_for_vault(&self, new_vault: &Path) {
         // `SYNAPSE_START_MCP`: ventana abierta por otra bóveda para conversar con ella
-        let should_be_enabled = port_registry::is_vault_enabled(new_vault)
+        let should_be_enabled = mcp_port_registry::is_vault_enabled(new_vault)
             || std::env::var_os("SYNAPSE_START_MCP").is_some();
         let currently_running = self.is_running.load(Ordering::SeqCst);
 
@@ -874,7 +874,7 @@ impl McpBackgroundRuntime {
             if let Ok(mut lock) = self.current_vault.lock() {
                 *lock = Some(new_vault.to_path_buf());
             }
-            if let Some(port) = port_registry::get_vault_port(new_vault) {
+            if let Some(port) = mcp_port_registry::get_vault_port(new_vault) {
                 self.port.store(port as usize, Ordering::SeqCst);
             }
             self.notify_status_change();
@@ -1012,7 +1012,7 @@ async fn handle_http_request(
             Ok(collected) => collected.to_bytes(),
             Err(_) => return Ok(plain_response(StatusCode::PAYLOAD_TOO_LARGE, "Payload Too Large")),
         };
-        let authorized = peer_token.as_deref() == Some(super::port_registry::instance_token());
+        let authorized = peer_token.as_deref() == Some(crate::infrastructure::repository::file::mcp_port_registry::instance_token());
         let (status, payload) = if !authorized {
             (StatusCode::FORBIDDEN, json!({"error": "Invalid token"}))
         } else {
@@ -1325,8 +1325,8 @@ mod tests {
     #[test]
     fn con_otro_token_tampoco() {
         assert_rejected(&[(SESSION_HEADER, "inventado")]);
-        assert_rejected(&[(SESSION_HEADER, port_registry::instance_token())]);
-        assert_rejected(&[("x-synapse-token", port_registry::instance_token())]);
+        assert_rejected(&[(SESSION_HEADER, mcp_port_registry::instance_token())]);
+        assert_rejected(&[("x-synapse-token", mcp_port_registry::instance_token())]);
     }
 
     #[test]

@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-ivdc
 title: 'Cebolla: sacar el registro de puertos MCP y el cliente HTTP local de los puntos de entrada'
 priority: P3
-status: open
+status: done
 deps:
 - syna-t8qe
 tags:
@@ -12,6 +12,7 @@ tags:
 - mcp
 owner: null
 created_at: 2027-01-02T17:40:59.854370614Z
+completed_at: 2027-01-02T19:58:41.836713555Z
 acceptance:
 - '`repository/` e `integration/` no importan `entrypoint::mcp`'
 - Las pruebas de caracterización del MCP pasan sin regenerar las instantáneas

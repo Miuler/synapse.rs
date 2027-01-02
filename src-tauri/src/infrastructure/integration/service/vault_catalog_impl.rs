@@ -1,6 +1,6 @@
 use crate::application::service::vault_catalog::{VaultCatalog, VaultRef};
 use crate::domain::workspace::workspace_registry::WorkspaceRegistryConfig;
-use crate::infrastructure::entrypoint::mcp::port_registry;
+use crate::infrastructure::repository::file::mcp_port_registry;
 use crate::infrastructure::repository::file::workspace_registry_repository_impl::WorkspaceRegistryRepositoryImpl;
 use std::path::PathBuf;
 
@@ -10,7 +10,7 @@ pub struct VaultCatalogImpl;
 
 impl VaultCatalog for VaultCatalogImpl {
     fn list(&self) -> Vec<VaultRef> {
-        let open: Vec<PathBuf> = port_registry::read_global_registry()
+        let open: Vec<PathBuf> = mcp_port_registry::read_global_registry()
             .vaults
             .values()
             .filter(|e| e.running)
@@ -52,7 +52,7 @@ impl VaultCatalog for VaultCatalogImpl {
     fn open(&self, path: &std::path::Path) -> Result<(), String> {
         let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let is_live = || {
-            port_registry::live_peers().into_iter().any(|p| {
+            mcp_port_registry::live_peers().into_iter().any(|p| {
                 PathBuf::from(&p.vault_path)
                     .canonicalize()
                     .unwrap_or_else(|_| PathBuf::from(&p.vault_path))

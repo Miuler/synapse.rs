@@ -1164,9 +1164,9 @@ impl app_lib::infrastructure::entrypoint::mcp::server::McpContextProvider for Pe
 #[test]
 fn el_canal_entre_instancias_exige_el_token() {
     isolate_config();
-    use app_lib::infrastructure::entrypoint::mcp::port_registry::instance_token;
+    use app_lib::infrastructure::repository::file::mcp_port_registry::instance_token;
     use app_lib::infrastructure::entrypoint::mcp::server::McpBackgroundRuntime;
-    use app_lib::infrastructure::entrypoint::mcp::stdio_http_bridge::post_with;
+    use app_lib::infrastructure::service::http::local_post::post_with;
     use std::time::Duration;
 
     let temp_dir = tempdir().unwrap();

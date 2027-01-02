@@ -2,7 +2,7 @@ use crate::application::dto::issue::source_draft::SourceDraft;
 use crate::domain::mcp::mcp::McpPortRegistry;
 use crate::infrastructure::config::state::AppState;
 use crate::infrastructure::entrypoint::mcp::dto::McpRuntimeStatus;
-use crate::infrastructure::entrypoint::mcp::port_registry;
+use crate::infrastructure::repository::file::mcp_port_registry;
 use tauri::State;
 
 #[tauri::command(async)]
@@ -12,7 +12,7 @@ pub fn get_mcp_server_status(state: State<'_, AppState>) -> Result<McpRuntimeSta
 
 #[tauri::command(async)]
 pub fn get_mcp_port_registry() -> Result<McpPortRegistry, String> {
-    Ok(port_registry::read_global_registry())
+    Ok(mcp_port_registry::read_global_registry())
 }
 
 #[tauri::command]
