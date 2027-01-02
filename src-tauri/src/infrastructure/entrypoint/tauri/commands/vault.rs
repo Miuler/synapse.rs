@@ -4,6 +4,7 @@ use crate::infrastructure::config::state::AppState;
 use crate::infrastructure::entrypoint::tauri::dto::{
     VaultEntryDto, VaultEntryNode, VaultFileDto, VaultFilesResponse,
 };
+use crate::infrastructure::navigation::engine::NavigationEngine;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -51,9 +52,21 @@ pub fn get_vault_directory_children(
     parent_path: Option<String>,
     include_unsupported: Option<bool>,
 ) -> Result<Vec<VaultEntryNode>, String> {
-    let vault_guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let engine_guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let (Some(vault_path), Some(engine)) = (vault_guard.as_ref(), engine_guard.as_ref()) else {
+    // Se clonan para no retener los candados mientras se recorren las notas y se lee el disco
+    let Some(vault_path) = state
+        .active_vault_path
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+    else {
+        return Ok(Vec::new());
+    };
+    let Some(engine) = state
+        .navigation_engine
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+    else {
         return Ok(Vec::new());
     };
 
@@ -64,14 +77,29 @@ pub fn get_vault_directory_children(
             .store(show, std::sync::atomic::Ordering::Relaxed);
     }
 
+    Ok(directory_children(
+        &vault_path,
+        &engine,
+        &state.file_types,
+        parent_path.as_deref().unwrap_or_default(),
+        include_unsupported.unwrap_or(false),
+    ))
+}
+
+/// Carpetas y archivos que son hijos directos de `parent` (vacío: la raíz de la bóveda).
+pub fn directory_children(
+    vault_path: &Path,
+    engine: &NavigationEngine,
+    file_types: &SupportedFileTypes,
+    parent: &str,
+    include_unsupported: bool,
+) -> Vec<VaultEntryNode> {
     let ignore_matcher =
         crate::infrastructure::entrypoint::subscriber::vault_watcher::build_vault_ignore_matcher(
             vault_path,
         );
 
-    let clean_parent = parent_path
-        .map(|p| p.trim_matches('/').replace('\\', "/"))
-        .unwrap_or_default();
+    let clean_parent = parent.trim_matches('/').replace('\\', "/");
 
     let mut folders: BTreeSet<String> = BTreeSet::new();
     let mut files: BTreeMap<String, VaultEntryNode> = BTreeMap::new();
@@ -84,50 +112,33 @@ pub fn get_vault_directory_children(
 
     for item in engine.notes.iter() {
         let rel_path = item.value().path.as_str();
-        if ignore_matcher.should_ignore(std::path::Path::new(rel_path), false) {
+        let Some(sub) = rel_path.strip_prefix(&prefix) else {
             continue;
-        }
-        if prefix.is_empty() {
-            if let Some((folder, _)) = rel_path.split_once('/') {
-                if !ignore_matcher.should_ignore(std::path::Path::new(folder), true) {
-                    folders.insert(folder.to_string());
-                }
-            } else {
-                files.insert(
-                    rel_path.to_string(),
-                    VaultEntryNode {
-                        name: rel_path.to_string(),
-                        relative_path: rel_path.to_string(),
-                        is_folder: false,
-                        title: Some(item.value().title.to_string()),
-                        sync_state: Some(item.value().sync_state.as_str().to_string()),
-                    },
-                );
+        };
+        if let Some((folder, _)) = sub.split_once('/') {
+            let full = &rel_path[..prefix.len() + folder.len()];
+            if !folders.contains(full) {
+                folders.insert(full.to_string());
             }
-        } else if let Some(sub) = rel_path.strip_prefix(&prefix) {
-            if let Some((folder, _)) = sub.split_once('/') {
-                let full_folder_rel = format!("{}/{}", clean_parent, folder);
-                if !ignore_matcher.should_ignore(std::path::Path::new(&full_folder_rel), true) {
-                    folders.insert(full_folder_rel);
-                }
-            } else {
-                files.insert(
-                    rel_path.to_string(),
-                    VaultEntryNode {
-                        name: sub.to_string(),
-                        relative_path: rel_path.to_string(),
-                        is_folder: false,
-                        title: Some(item.value().title.to_string()),
-                        sync_state: Some(item.value().sync_state.as_str().to_string()),
-                    },
-                );
-            }
+        } else if !ignore_matcher.should_ignore(Path::new(rel_path), false) {
+            files.insert(
+                rel_path.to_string(),
+                VaultEntryNode {
+                    name: sub.to_string(),
+                    relative_path: rel_path.to_string(),
+                    is_folder: false,
+                    title: Some(item.value().title.to_string()),
+                    sync_state: Some(item.value().sync_state.as_str().to_string()),
+                },
+            );
         }
     }
+    // Cada carpeta se revisa una sola vez
+    folders.retain(|f| !ignore_matcher.should_ignore(Path::new(f), true));
 
     // Inspect the immediate directory on disk to include empty directories
     let disk_dir = if clean_parent.is_empty() {
-        vault_path.clone()
+        vault_path.to_path_buf()
     } else {
         vault_path.join(&clean_parent)
     };
@@ -152,8 +163,7 @@ pub fn get_vault_directory_children(
                 if ft.is_dir() {
                     folders.insert(full_rel);
                 } else if ft.is_file()
-                    && (include_unsupported.unwrap_or(false)
-                        || state.file_types.is_supported_file(&file_name))
+                    && (include_unsupported || file_types.is_supported_file(&file_name))
                 {
                     files
                         .entry(full_rel.clone())
@@ -189,7 +199,7 @@ pub fn get_vault_directory_children(
         result.push(file_node);
     }
 
-    Ok(result)
+    result
 }
 
 #[tauri::command(async)]

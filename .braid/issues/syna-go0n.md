@@ -3,13 +3,15 @@ schema_version: 9
 id: syna-go0n
 title: 'Rendimiento: listar una carpeta sin revisar los ignorados de toda la bóveda'
 priority: P1
-status: open
+status: done
 deps: []
 tags:
 - rendimiento
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.800709938Z
+started_at: 2027-01-02T17:54:57.094420731Z
+completed_at: 2027-01-02T18:09:33.021183333Z
 acceptance:
 - '`get_vault_directory_children` revisa los ignorados solo en los hijos directos de la carpeta pedida'
 - Devuelve exactamente lo mismo que antes, comprobado con una prueba de integración

@@ -39,6 +39,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Grafo: mucho más fluido en bóvedas grandes. De lejos solo se dibujan las notas más conectadas y las demás aparecen al acercar; los archivos sin enlaces se colocan en un anillo alrededor.
 - Grafo: los enlaces se guardan en memoria y solo se releen las notas editadas, así que abre más rápido en bóvedas grandes.
 - Dependencias actualizadas, entre ellas Mermaid 13, D2 0.5, Merman 0.14, Three.js 0.188 y KaTeX 0.19, que corrige un aviso de seguridad leve.
+- Explorador: las carpetas se abren más rápido en bóvedas grandes, sobre todo con reglas de ignorados o un `.gitignore`.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Graph: much smoother in large vaults. From afar only the most connected notes are drawn and the rest appear as you zoom in; files without links are placed in a ring around the others.
 - Graph: links are kept in memory and only edited notes are read again, so it opens faster in large vaults.
 - Dependencies updated, among them Mermaid 13, D2 0.5, Merman 0.14, Three.js 0.188 and KaTeX 0.19, which fixes a minor security notice.
+- Explorer: folders open faster in large vaults, especially with ignore rules or a `.gitignore`.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

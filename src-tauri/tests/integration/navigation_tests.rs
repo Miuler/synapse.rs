@@ -1,4 +1,6 @@
 use app_lib::domain::note::note::Note;
+use app_lib::domain::vault::file_types::SupportedFileTypes;
+use app_lib::infrastructure::entrypoint::tauri::commands::vault::directory_children;
 use app_lib::infrastructure::navigation::engine::NavigationEngine;
 use app_lib::infrastructure::navigation::matcher::populate_nucleo_from_dashmap;
 use app_lib::infrastructure::navigation::model::{NoteId, NoteMeta, NoteSyncState};
@@ -1912,4 +1914,84 @@ fn graph_timing_on_large_vault() {
     let t = std::time::Instant::now();
     engine.get_vault_graph(Some("f0/n0.md"), Some(1));
     println!("local: {:?}", t.elapsed());
+}
+
+#[test]
+fn test_directory_children_respects_ignored_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let vault = temp.path().join("vault");
+    for (path, content) in [
+        ("root.md", "# Root"),
+        ("viejo.bak.md", "# Viejo"),
+        ("datos.xyz", "no soportado"),
+        ("oculta-git.md", "# Oculta"),
+        ("notas/a.md", "# A"),
+        ("notas/b.bak.md", "# B"),
+        ("notas/oculta-git.md", "# Oculta"),
+        ("notas/sub/c.md", "# C"),
+        ("notas/drafts/d.md", "# D"),
+        ("drafts/idea.md", "# Idea"),
+        ("secreto/s.md", "# S"),
+        ("solo-bak/x.bak.md", "# X"),
+    ] {
+        let file = vault.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, content).unwrap();
+    }
+    fs::create_dir_all(vault.join("vacia")).unwrap();
+    fs::create_dir_all(vault.join("notas/vacia")).unwrap();
+
+    // Se indexa antes de crear las reglas, para que el listado tenga que aplicarlas
+    let engine = NavigationEngine::new(vault.clone(), temp.path().join("cache.bin"));
+    engine.reconcile_sync();
+
+    fs::create_dir_all(vault.join(".synapse")).unwrap();
+    fs::write(
+        vault.join(".synapse/ignore.json"),
+        r#"{"patterns":["drafts/","*.bak.md"],"respectGitignore":true}"#,
+    )
+    .unwrap();
+    fs::write(vault.join(".gitignore"), "oculta-git.md\nsecreto/\n").unwrap();
+
+    let types = SupportedFileTypes::default();
+    let list = |parent: &str, unsupported: bool| -> Vec<(String, String, bool, Option<String>)> {
+        directory_children(&vault, &engine, &types, parent, unsupported)
+            .into_iter()
+            .map(|n| (n.name, n.relative_path, n.is_folder, n.title))
+            .collect()
+    };
+    let folder = |name: &str, path: &str| (name.to_string(), path.to_string(), true, None);
+    let file = |name: &str, path: &str, title: Option<&str>| {
+        (
+            name.to_string(),
+            path.to_string(),
+            false,
+            title.map(str::to_string),
+        )
+    };
+
+    let root = vec![
+        folder("notas", "notas"),
+        folder("solo-bak", "solo-bak"),
+        folder("vacia", "vacia"),
+        file("root.md", "root.md", Some("root")),
+    ];
+    assert_eq!(list("", false), root);
+    assert_eq!(
+        list("", true),
+        [
+            &root[..3],
+            &[file("datos.xyz", "datos.xyz", None)],
+            &root[3..]
+        ]
+        .concat()
+    );
+    assert_eq!(
+        list("/notas/", false),
+        vec![
+            folder("sub", "notas/sub"),
+            folder("vacia", "notas/vacia"),
+            file("a.md", "notas/a.md", Some("a")),
+        ]
+    );
 }
