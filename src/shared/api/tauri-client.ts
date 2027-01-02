@@ -17,43 +17,50 @@ export interface IpcLogEntry {
 /** Órdenes cuyos argumentos son secretos: se anotan sin ellos. */
 const SECRET_ARGS = new Set(['set_azure_token', 'issues_save_connection']);
 
-export async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+/** Argumentos con nombre, o un cuerpo crudo que viaja tal cual (sin pasar por JSON). */
+type InvokeArgs = Record<string, unknown> | Uint8Array;
+type InvokeOptions = { headers: Record<string, string> };
+type Invoke<T> = (cmd: string, args?: InvokeArgs, options?: InvokeOptions) => Promise<T>;
+
+export async function invokeTauri<T>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   try {
-    return await invokeTimed<T>(cmd, args);
+    return await invokeTimed<T>(cmd, args, options);
   } catch (error) {
     // Los motivos fijos de Rust salen en el idioma de la interfaz; cualquier otro texto, tal cual
     throw typeof error === 'string' ? reasonText(error) : error;
   }
 }
 
-async function invokeTimed<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+async function invokeTimed<T>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   // En producción solo se registra si el build se hizo con VITE_SYNAPSE_IPC_LOG=1 (mediciones).
-  if (!import.meta.env.DEV && import.meta.env.VITE_SYNAPSE_IPC_LOG !== '1') return invokeTauriRaw<T>(cmd, args);
+  if (!import.meta.env.DEV && import.meta.env.VITE_SYNAPSE_IPC_LOG !== '1') return invokeTauriRaw<T>(cmd, args, options);
   const start = performance.now();
   try {
-    return await invokeTauriRaw<T>(cmd, args);
+    return await invokeTauriRaw<T>(cmd, args, options);
   } finally {
     const log = ((window as unknown as { __synapseIpcLog?: IpcLogEntry[] }).__synapseIpcLog ??= []);
-    log.push({ cmd, start, ms: performance.now() - start, args: SECRET_ARGS.has(cmd) ? undefined : args });
+    // Un cuerpo crudo no se guarda: el registro retendría el archivo entero
+    const logged = args instanceof Uint8Array || SECRET_ARGS.has(cmd) ? undefined : args;
+    log.push({ cmd, start, ms: performance.now() - start, args: logged });
   }
 }
 
-async function invokeTauriRaw<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+async function invokeTauriRaw<T>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   if (typeof window === 'undefined') {
     throw new Error('Environment is not a browser');
   }
 
   const w = window as unknown as {
-    __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<T> };
-    __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<T> } };
+    __TAURI_INTERNALS__?: { invoke?: Invoke<T> };
+    __TAURI__?: { core?: { invoke?: Invoke<T> } };
   };
 
   if (w.__TAURI_INTERNALS__?.invoke) {
-    return await w.__TAURI_INTERNALS__.invoke(cmd, args);
+    return await w.__TAURI_INTERNALS__.invoke(cmd, args, options);
   }
 
   if (w.__TAURI__?.core?.invoke) {
-    return await w.__TAURI__.core.invoke(cmd, args);
+    return await w.__TAURI__.core.invoke(cmd, args, options);
   }
 
   throw new Error('Rust backend (Tauri IPC) not detected. Open the application with `tauri dev`.');

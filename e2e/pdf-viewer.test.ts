@@ -1,7 +1,7 @@
 // Visor de PDF: lee el archivo en bytes (no como data URL), recarga al cambiar en disco y abre
 // también un PDF suelto, fuera de cualquier bóveda.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startAppOnFile, startAppOnVault, type Session } from './harness';
@@ -67,6 +67,38 @@ it('vuelve a leerlo cuando cambia en disco', async () => {
   await shown(s);
   expect(await s.browser.$('.synapse-pdf-error').isExisting()).toBe(false);
 });
+
+it('al anotar guarda en disco los mismos bytes que exporta el visor', async () => {
+  const original = readFileSync(join(vault, 'doc.pdf'));
+  // Se anota con la API del visor y se copia el cuerpo que sale por el IPC
+  await s.browser.execute(async () => {
+    const w = window as any;
+    // `invoke` no se puede sustituir: se copia en la petición del protocolo `ipc:`
+    const send = w.fetch;
+    w.fetch = (url: string, init: RequestInit) => {
+      if (String(url).includes('write_binary_file')) w.__written = Array.from(init.body as Uint8Array);
+      return send(url, init);
+    };
+    const registry = await (document.querySelector('embedpdf-container') as any).registry;
+    registry.getPlugin('annotation').provides().createAnnotation(0, {
+      id: 'e2e-cuadro',
+      type: 5, // cuadrado
+      pageIndex: 0,
+      rect: { origin: { x: 20, y: 20 }, size: { width: 60, height: 40 } },
+      color: '#ff0000',
+      strokeColor: '#ff0000',
+      opacity: 1,
+      strokeWidth: 2,
+      strokeStyle: 1,
+    });
+  });
+  await s.browser.waitUntil(() => !readFileSync(join(vault, 'doc.pdf')).equals(original), {
+    timeout: 20_000,
+    timeoutMsg: 'no guardó la anotación',
+  });
+  const written = (await s.browser.execute(() => (window as any).__written)) as number[];
+  expect(readFileSync(join(vault, 'doc.pdf')).equals(Buffer.from(written))).toBe(true);
+}, 60_000);
 
 it('abre un PDF suelto fuera de la bóveda', async () => {
   await s.close();

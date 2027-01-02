@@ -8,6 +8,7 @@ use crate::application::dto::vault_item::rename_vault_item_command::RenameVaultI
 use crate::application::dto::vault_item::update_links_command::UpdateLinksCommand;
 use crate::application::dto::vault_item::write_binary_vault_item_command::WriteBinaryVaultItemCommand;
 use super::vault::active_vault;
+use crate::domain::graph::wikilink::AssetPath;
 use crate::infrastructure::config::state::AppState;
 use tauri::State;
 
@@ -321,12 +322,26 @@ pub fn is_drawio_image(state: State<'_, AppState>, relative_path: String) -> boo
         .unwrap_or(false)
 }
 
+/// El contenido llega como cuerpo crudo del IPC y la ruta en la cabecera `x-relative-path`,
+/// codificada con `%XX` porque las cabeceras solo admiten ASCII.
 #[tauri::command]
 pub fn write_binary_file(
     state: State<'_, AppState>,
-    relative_path: String,
-    data: Vec<u8>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<(), String> {
+    let header = request
+        .headers()
+        .get("x-relative-path")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("missing x-relative-path header")?;
+    let relative_path = AssetPath::percent_decode(header);
+    let bytes = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
+        // Si el webview no admite el protocolo propio, Tauri reenvía los bytes como lista JSON
+        tauri::ipc::InvokeBody::Json(value) => {
+            serde_json::from_value(value.clone()).map_err(|e| e.to_string())?
+        }
+    };
     let vault_path = active_vault(&state)?;
 
     state
@@ -334,7 +349,7 @@ pub fn write_binary_file(
         .execute(WriteBinaryVaultItemCommand {
             vault_path,
             relative_path,
-            bytes: data,
+            bytes,
         })?;
 
     if let Ok(guard) = state.navigation_engine.lock()

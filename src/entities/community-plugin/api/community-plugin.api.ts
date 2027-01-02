@@ -60,7 +60,7 @@ export const communityPluginApi = {
       ? `${vaultPath.replace(/\\/g, '/').replace(/\/$/, '')}/.synapse/community-plugins.json`
       : '.synapse/community-plugins.json';
     const text = JSON.stringify(plugins, null, 2);
-    const bytes = Array.from(new TextEncoder().encode(text));
-    await invokeTauri('write_binary_file', { relativePath: configPath, data: bytes });
+    const bytes = new TextEncoder().encode(text);
+    await invokeTauri('write_binary_file', bytes, { headers: { 'x-relative-path': encodeURIComponent(configPath) } });
   },
 };

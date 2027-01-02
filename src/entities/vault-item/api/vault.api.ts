@@ -158,8 +158,8 @@ export const vaultApi = {
   },
 
   async writeBinary(relativePath: string, data: ArrayBuffer | Uint8Array): Promise<void> {
-    const bytes = data instanceof Uint8Array ? Array.from(data) : Array.from(new Uint8Array(data));
-    await invokeTauri('write_binary_file', { relativePath, data: bytes });
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    await invokeTauri('write_binary_file', bytes, { headers: { 'x-relative-path': encodeURIComponent(relativePath) } });
   },
 
   /** Como `resolveVaultLink`, distinguiendo «no existe» de «varios archivos con ese nombre» */

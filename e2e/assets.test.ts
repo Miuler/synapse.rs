@@ -2,7 +2,7 @@
 // base64 por IPC. Usa rutas con emojis, espacios, '@' y acentos, que son las que motivaron el uso
 // de data URL.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { mkdirSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { deflateSync } from 'zlib';
 import { startApp, type Session } from './harness';
@@ -145,4 +145,23 @@ it('el visor de imágenes abre una imagen con ruta difícil por el protocolo de 
       )) as boolean,
     { timeout: 20_000, timeoutMsg: 'el visor no mostró la imagen por el protocolo de assets' }
   );
+});
+
+it('write_binary_file escribe los bytes tal cual, también con espacios, acentos, emojis y #', async () => {
+  const path = 'Año 1/nota #2 😀.bin';
+  mkdirSync(join(s.vault, 'Año 1'), { recursive: true });
+  // Todos los valores de byte, varias veces
+  const result = await s.browser.execute(async (p: string) => {
+    const bytes = Uint8Array.from({ length: 4096 }, (_, i) => i % 256);
+    try {
+      await (window as any).__TAURI_INTERNALS__.invoke('write_binary_file', bytes, {
+        headers: { 'x-relative-path': encodeURIComponent(p) },
+      });
+      return 'ok';
+    } catch (e) {
+      return `error: ${e}`;
+    }
+  }, path);
+  expect(result).toBe('ok');
+  expect([...readFileSync(join(s.vault, path))]).toEqual(Array.from({ length: 4096 }, (_, i) => i % 256));
 });

@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-k2sj
 title: 'Rendimiento: escribir archivos binarios con bytes en vez de JSON o base64'
 priority: P2
-status: open
+status: done
 deps:
 - syna-g8vb
 - syna-6cb2
@@ -13,6 +13,8 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.819181812Z
+started_at: 2027-01-02T18:22:09.821303531Z
+completed_at: 2027-01-02T18:30:03.120396479Z
 acceptance:
 - '`write_binary_file` recibe el contenido como cuerpo crudo del IPC'
 - Guardar un PDF con anotaciones y un dibujo de draw.io en PNG deja el archivo idéntico byte a byte

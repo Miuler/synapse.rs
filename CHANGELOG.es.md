@@ -42,6 +42,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Explorador: las carpetas se abren más rápido en bóvedas grandes, sobre todo con reglas de ignorados o un `.gitignore`.
 - Abrir un archivo grande o ver un diff lento de Git ya no hace esperar al resto de acciones.
 - Los PDF se abren más rápido y usan mucha menos memoria.
+- Guardar las anotaciones de un PDF, los diagramas y otros archivos binarios es más rápido y usa mucha menos memoria.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

@@ -1374,11 +1374,9 @@ export class TauriVaultRepository implements VaultRepository {
   async writeBinary(relativePath: string, data: ArrayBuffer | Uint8Array): Promise<void> {
     if (!this.isConnected() || !relativePath) return;
     try {
-      const bytes = data instanceof Uint8Array ? Array.from(data) : Array.from(new Uint8Array(data));
-      await invokeTauri<void>('write_binary_file', {
-        relativePath,
-        relative_path: relativePath,
-        data: bytes,
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      await invokeTauri<void>('write_binary_file', bytes, {
+        headers: { 'x-relative-path': encodeURIComponent(relativePath) },
       });
     } catch (error) {
       console.error('Error al escribir archivo binario en la bóveda:', { relativePath, error });

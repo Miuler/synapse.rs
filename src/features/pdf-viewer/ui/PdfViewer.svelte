@@ -35,18 +35,6 @@
   let isSaving = $state(false);
   let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function arrayBufferToBase64(buffer: ArrayBuffer): string {
-    let binary = '';
-    const bytes = new Uint8Array(buffer);
-    const len = bytes.byteLength;
-    const chunkSize = 8192;
-    for (let i = 0; i < len; i += chunkSize) {
-      const chunk = bytes.subarray(i, Math.min(i + chunkSize, len));
-      binary += String.fromCharCode.apply(null, chunk as unknown as number[]);
-    }
-    return btoa(binary);
-  }
-
   function parseDataUrl(dataUrl: string): ArrayBuffer {
     const bstr = atob(dataUrl.split(',')[1] || '');
     let n = bstr.length;
@@ -259,10 +247,9 @@
       }
 
       const buffer: ArrayBuffer = await exportCapability.saveAsCopy().toPromise();
-      const base64Data = arrayBufferToBase64(buffer);
 
       // 3. Persistir en la bóveda a través del backend Rust
-      await vaultRepository.saveBinaryAsset(src, base64Data);
+      await vaultRepository.writeBinary(src, buffer);
 
       isDirty = false;
       onDirtyChange?.(false);
