@@ -19,6 +19,10 @@ use crate::application::use_cases::plugin::install_plugin_use_case::InstallPlugi
 use crate::application::use_cases::plugin::uninstall_plugin_use_case::UninstallPluginUseCase;
 use crate::application::use_cases::search::index_vault_change_use_case::IndexVaultChangeUseCase;
 use crate::application::use_cases::search::search_full_text_use_case::SearchFullTextUseCase;
+use crate::application::use_cases::graph::get_vault_graph_use_case::GetVaultGraphUseCase;
+use crate::application::use_cases::graph::list_tags_use_case::ListTagsUseCase;
+use crate::application::use_cases::graph::list_notes_by_tag_use_case::ListNotesByTagUseCase;
+use crate::application::use_cases::graph::get_note_relations_use_case::GetNoteRelationsUseCase;
 use crate::application::use_cases::session::get_note_view_mode_use_case::GetNoteViewModeUseCase;
 use crate::application::use_cases::session::get_open_tabs_use_case::GetOpenTabsUseCase;
 use crate::application::use_cases::session::get_recent_notes_use_case::GetRecentNotesUseCase;
@@ -87,6 +91,7 @@ use crate::infrastructure::repository::file::note_repository_impl::NoteRepositor
 use crate::infrastructure::repository::file::vault_item_repository_impl::VaultItemRepositoryImpl;
 use crate::infrastructure::repository::file::workspace_registry_repository_impl::WorkspaceRegistryRepositoryImpl;
 use crate::infrastructure::repository::git::version_control_impl::VersionControlImpl;
+use crate::infrastructure::repository::navigation::note_graph_repository_impl::NoteGraphRepositoryImpl;
 use crate::infrastructure::repository::navigation::workspace_session_repository_impl::WorkspaceSessionRepositoryImpl;
 use crate::infrastructure::repository::tantivy::full_text_index_impl::FullTextIndexImpl;
 use crate::infrastructure::search::fts_indexer::FtsIndexer;
@@ -156,6 +161,10 @@ impl McpContextProvider for DynamicMcpContextProvider {
 }
 
 pub struct AppState {
+    pub get_vault_graph_use_case: GetVaultGraphUseCase<NoteGraphRepositoryImpl>,
+    pub list_tags_use_case: ListTagsUseCase<NoteGraphRepositoryImpl>,
+    pub list_notes_by_tag_use_case: ListNotesByTagUseCase<NoteGraphRepositoryImpl>,
+    pub get_note_relations_use_case: GetNoteRelationsUseCase<NoteGraphRepositoryImpl>,
     pub record_note_opened_use_case: RecordNoteOpenedUseCase<WorkspaceSessionRepositoryImpl>,
     pub get_recent_notes_use_case: GetRecentNotesUseCase<WorkspaceSessionRepositoryImpl>,
     pub save_open_tabs_use_case: SaveOpenTabsUseCase<WorkspaceSessionRepositoryImpl>,
@@ -368,6 +377,7 @@ impl AppState {
         let navigation_engine = Arc::new(Mutex::new(None));
         let workspace_session_repository =
             WorkspaceSessionRepositoryImpl::new(Arc::clone(&navigation_engine));
+        let note_graph_repository = NoteGraphRepositoryImpl::new(Arc::clone(&navigation_engine));
 
         Self {
             active_vault_path,
@@ -471,6 +481,10 @@ impl AppState {
                 SystemShellImpl,
             ),
             show_item_in_folder_use_case: ShowItemInFolderUseCase::new(SystemShellImpl),
+            get_vault_graph_use_case: GetVaultGraphUseCase::new(note_graph_repository.clone()),
+            list_tags_use_case: ListTagsUseCase::new(note_graph_repository.clone()),
+            list_notes_by_tag_use_case: ListNotesByTagUseCase::new(note_graph_repository.clone()),
+            get_note_relations_use_case: GetNoteRelationsUseCase::new(note_graph_repository.clone()),
             record_note_opened_use_case: RecordNoteOpenedUseCase::new(
                 workspace_session_repository.clone(),
             ),
@@ -556,6 +570,7 @@ impl AppState {
         let navigation_engine = Arc::new(Mutex::new(Some(engine)));
         let workspace_session_repository =
             WorkspaceSessionRepositoryImpl::new(Arc::clone(&navigation_engine));
+        let note_graph_repository = NoteGraphRepositoryImpl::new(Arc::clone(&navigation_engine));
 
         Self {
             active_vault_path,
@@ -659,6 +674,10 @@ impl AppState {
                 SystemShellImpl,
             ),
             show_item_in_folder_use_case: ShowItemInFolderUseCase::new(SystemShellImpl),
+            get_vault_graph_use_case: GetVaultGraphUseCase::new(note_graph_repository.clone()),
+            list_tags_use_case: ListTagsUseCase::new(note_graph_repository.clone()),
+            list_notes_by_tag_use_case: ListNotesByTagUseCase::new(note_graph_repository.clone()),
+            get_note_relations_use_case: GetNoteRelationsUseCase::new(note_graph_repository.clone()),
             record_note_opened_use_case: RecordNoteOpenedUseCase::new(
                 workspace_session_repository.clone(),
             ),

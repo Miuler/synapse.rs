@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-ujfq
 title: 'Cebolla: casos de uso para el grafo, las etiquetas y las relaciones de una nota'
 priority: P3
-status: open
+status: done
 deps:
 - syna-5may
 - syna-vtlo
@@ -12,6 +12,7 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.866021561Z
+completed_at: 2027-01-02T20:05:18.868562925Z
 acceptance:
 - '`get_vault_graph`, `get_vault_tags`, `get_notes_by_tag` y `get_note_backlinks_and_relations` llaman a un caso de uso y no al motor'
 - Cada caso de uso tiene solo `new` y `execute`, y `execute` recibe una `Query`

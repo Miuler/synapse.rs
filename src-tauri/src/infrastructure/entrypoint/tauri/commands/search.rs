@@ -1,3 +1,7 @@
+use crate::application::dto::graph::get_vault_graph_query::GetVaultGraphQuery;
+use crate::application::dto::graph::list_tags_query::ListTagsQuery;
+use crate::application::dto::graph::list_notes_by_tag_query::ListNotesByTagQuery;
+use crate::application::dto::graph::get_note_relations_query::GetNoteRelationsQuery;
 use crate::domain::search::full_text::{FullTextIndexStatus, FullTextSearchResponse};
 use crate::domain::search::note_search_repository::{NoteSearchRepository, SearchResult};
 use crate::infrastructure::config::state::AppState;
@@ -209,12 +213,9 @@ pub fn get_vault_graph(
     focus_path: Option<String>,
     depth: Option<usize>,
 ) -> Result<crate::domain::graph::graph::VaultGraphData, String> {
-    // Sin retener el candado mientras se calcula
-    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
-    let Some(engine) = engine else {
-        return Ok(crate::domain::graph::graph::VaultGraphData::default());
-    };
-    Ok(engine.get_vault_graph(focus_path.as_deref(), depth))
+    state
+        .get_vault_graph_use_case
+        .execute(GetVaultGraphQuery { focus_path, depth })
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -225,11 +226,7 @@ pub struct TagCountItem {
 
 #[tauri::command(async)]
 pub fn get_vault_tags(state: State<'_, AppState>) -> Result<Vec<TagCountItem>, String> {
-    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
-    let Some(engine) = engine else {
-        return Ok(Vec::new());
-    };
-    let tags = engine.get_vault_tags();
+    let tags = state.list_tags_use_case.execute(ListTagsQuery {})?;
     Ok(tags
         .into_iter()
         .map(|(tag, count)| TagCountItem { tag, count })
@@ -238,11 +235,9 @@ pub fn get_vault_tags(state: State<'_, AppState>) -> Result<Vec<TagCountItem>, S
 
 #[tauri::command(async)]
 pub fn get_notes_by_tag(state: State<'_, AppState>, tag: String) -> Result<Vec<String>, String> {
-    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
-    let Some(engine) = engine else {
-        return Ok(Vec::new());
-    };
-    Ok(engine.get_notes_by_tag(&tag))
+    state
+        .list_notes_by_tag_use_case
+        .execute(ListNotesByTagQuery { tag })
 }
 
 #[tauri::command]
@@ -276,9 +271,7 @@ pub fn get_note_backlinks_and_relations(
     state: State<'_, AppState>,
     target_path: String,
 ) -> Result<crate::domain::graph::graph::NoteBacklinksReport, String> {
-    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
-    let Some(engine) = engine else {
-        return Ok(crate::domain::graph::graph::NoteBacklinksReport::default());
-    };
-    Ok(engine.get_note_backlinks_and_relations(&target_path))
+    state
+        .get_note_relations_use_case
+        .execute(GetNoteRelationsQuery { path: target_path })
 }
