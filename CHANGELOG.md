@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PDFs open faster and use much less memory.
 - Saving PDF annotations, diagrams and other binary files is faster and uses much less memory.
 - When another program or an agent changes files, only what changed is updated instead of reloading the whole vault.
+- The window no longer freezes while copying large folders, saving files or committing.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

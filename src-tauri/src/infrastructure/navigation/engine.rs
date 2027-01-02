@@ -1195,18 +1195,12 @@ impl NavigationEngine {
                         Err(_) => continue,
                     };
 
-                    eprintln!(
-                        "[D1] before reload_file_into_dashmap for {:?}",
-                        rel_path_str
-                    );
                     self.reload_file_into_dashmap(&p, &rel_path_str);
-                    eprintln!("[D2] after reload_file_into_dashmap for {:?}", rel_path_str);
                     seen_in_dir.insert(rel_path_str.clone());
                     reloaded_files.insert(rel_path_str);
                 }
 
                 // Remove deleted files within this directory scope
-                eprintln!("[D3] checking deletions");
                 let mut deleted_ids = Vec::new();
                 for item in self.notes.iter() {
                     let note_path = item.value().path.as_str();
@@ -1219,14 +1213,12 @@ impl NavigationEngine {
                         deleted_ids.push(*item.key());
                     }
                 }
-                eprintln!("[D4] removing {} deleted notes", deleted_ids.len());
                 for id in deleted_ids {
                     if let Some((_, removed)) = self.notes.remove(&id) {
                         self.path_index.remove(&removed.path);
                         deleted_files.push(removed.path.to_string());
                     }
                 }
-                eprintln!("[D5] removed deleted notes");
             } else if full_path.is_file() {
                 let file_name = match full_path.file_name().and_then(|s| s.to_str()) {
                     Some(name) => name,

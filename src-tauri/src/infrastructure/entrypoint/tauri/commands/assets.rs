@@ -155,12 +155,13 @@ pub fn resolve_asset_file_path(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_binary_asset(
     state: State<'_, AppState>,
     relative_path: String,
     base64_data: String,
 ) -> Result<(), String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = active_vault(&state)?;
 
     use base64::Engine;

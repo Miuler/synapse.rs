@@ -44,6 +44,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - Los PDF se abren más rápido y usan mucha menos memoria.
 - Guardar las anotaciones de un PDF, los diagramas y otros archivos binarios es más rápido y usa mucha menos memoria.
 - Cuando otro programa o un agente cambia archivos, se actualiza solo lo que cambió en vez de recargar toda la bóveda.
+- La ventana ya no se congela mientras se copian carpetas grandes, se guardan archivos o se hace un commit.
 
 ## [1.0.0-beta.20] - 2026-12-28
 

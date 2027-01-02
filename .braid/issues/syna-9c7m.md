@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-9c7m
 title: 'Rendimiento: sacar del hilo principal las escrituras de la bóveda y de Git'
 priority: P2
-status: open
+status: done
 deps:
 - syna-6cb2
 - syna-k2sj
@@ -12,6 +12,8 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.831127264Z
+started_at: 2027-01-02T18:43:44.627471105Z
+completed_at: 2027-01-02T19:10:17.619677942Z
 acceptance:
 - Los 12 comandos de la lista usan `#[tauri::command(async)]` y comparten un candado de escritura
 - '`reload_paths` no escribe trazas de depuración en la consola'

@@ -70,8 +70,9 @@ pub async fn get_vault_git_status(
     .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_add_paths(state: State<'_, AppState>, paths: Vec<String>) -> Result<(), String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = active_vault(&state)?;
     state
         .track_files_use_case
@@ -86,8 +87,9 @@ pub fn git_add_paths(state: State<'_, AppState>, paths: Vec<String>) -> Result<(
         })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_restore_paths(state: State<'_, AppState>, paths: Vec<String>) -> Result<(), String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = active_vault(&state)?;
     state
         .revert_files_use_case
@@ -102,11 +104,12 @@ pub fn git_restore_paths(state: State<'_, AppState>, paths: Vec<String>) -> Resu
         })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_restore_staged_paths(
     state: State<'_, AppState>,
     paths: Vec<String>,
 ) -> Result<(), String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = active_vault(&state)?;
     state
         .untrack_files_use_case
@@ -121,12 +124,13 @@ pub fn git_restore_staged_paths(
         })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_commit_paths(
     state: State<'_, AppState>,
     paths: Vec<String>,
     message: String,
 ) -> Result<String, String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = active_vault(&state)?;
     state
         .save_version_use_case

@@ -12,8 +12,9 @@ use crate::domain::graph::wikilink::AssetPath;
 use crate::infrastructure::config::state::AppState;
 use tauri::State;
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_vault_item(state: State<'_, AppState>, relative_path: String) -> Result<(), String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = active_vault(&state)?;
 
     state
@@ -31,12 +32,13 @@ pub fn delete_vault_item(state: State<'_, AppState>, relative_path: String) -> R
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_vault_item(
     state: State<'_, AppState>,
     relative_path: String,
     new_name: String,
 ) -> Result<String, String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = {
         let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
         match *guard {
@@ -68,12 +70,13 @@ pub struct MovedItem {
 
 /// Mueve los elementos indicados a `dest_dir`. Si estaban versionados, deja el movimiento
 /// preparado en el índice de Git (rename). Retorna los pares origen/destino realmente movidos.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn move_vault_items(
     state: State<'_, AppState>,
     paths: Vec<String>,
     dest_dir: String,
 ) -> Result<Vec<MovedItem>, String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = {
         let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
         match *guard {
@@ -137,12 +140,13 @@ pub fn update_links_after_rename(
 
 /// Pega (copia) los elementos indicados dentro de `dest_dir`.
 /// Retorna las rutas relativas de los nuevos elementos creados.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn copy_vault_items(
     state: State<'_, AppState>,
     paths: Vec<String>,
     dest_dir: String,
 ) -> Result<Vec<String>, String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = {
         let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
         match *guard {
@@ -265,11 +269,12 @@ fn system_clipboard() -> Result<std::sync::MutexGuard<'static, Option<arboard::C
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn reload_vault_items(
     state: State<'_, AppState>,
     paths: Vec<String>,
 ) -> Result<Vec<String>, String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
     let Some(engine) = engine else {
         return Ok(Vec::new());
@@ -324,11 +329,12 @@ pub fn is_drawio_image(state: State<'_, AppState>, relative_path: String) -> boo
 
 /// El contenido llega como cuerpo crudo del IPC y la ruta en la cabecera `x-relative-path`,
 /// codificada con `%XX` porque las cabeceras solo admiten ASCII.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_binary_file(
     state: State<'_, AppState>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<(), String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let header = request
         .headers()
         .get("x-relative-path")
@@ -360,11 +366,12 @@ pub fn write_binary_file(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_vault_folder(
     state: State<'_, AppState>,
     relative_path: String,
 ) -> Result<(), String> {
+    let _writing = state.write_lock.lock().map_err(|e| e.to_string())?;
     let vault_path = active_vault(&state)?;
 
     state.create_folder_use_case.execute(CreateFolderCommand {
