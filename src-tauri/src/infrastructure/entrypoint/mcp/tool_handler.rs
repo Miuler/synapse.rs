@@ -1,3 +1,5 @@
+use crate::application::dto::vault_item::read_binary_vault_item_query::ReadBinaryVaultItemQuery;
+use crate::application::use_cases::vault_item::read_binary_vault_item_use_case::ReadBinaryVaultItemUseCase;
 use crate::application::dto::note::append_to_note_command::AppendToNoteCommand;
 use crate::infrastructure::entrypoint::mcp::config_tools::{
     self, ConfigAssistant, NOTHING_OPEN, PRIVATE_TOOL_PREFIX,
@@ -1823,8 +1825,8 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             }
             None => {
                 let rel_path = crate::domain::note::NoteRelativePath::new(rel).map_err(McpCallToolResult::error)?;
-                std::fs::read(self.vault().join(rel_path.as_str()))
-                    .map_err(|e| McpCallToolResult::error(format!("Could not read '{rel}': {e}")))?
+                self.read_vault_bytes(self.vault(), rel_path.as_str(), rel)
+                    .map_err(McpCallToolResult::error)?
             }
         };
         Ok(match kind {
@@ -1832,6 +1834,31 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             "png" => png_mxfile(&bytes),
             _ => svg_mxfile(&bytes),
         })
+    }
+
+    /// Contenido de un archivo de una bóveda. `shown` es la ruta que lleva el mensaje de error.
+    fn read_vault_bytes(
+        &self,
+        vault_path: PathBuf,
+        relative_path: &str,
+        shown: &str,
+    ) -> Result<Vec<u8>, String> {
+        ReadBinaryVaultItemUseCase::new(&*self.vault_item_repository)
+            .execute(ReadBinaryVaultItemQuery {
+                vault_path,
+                relative_path: relative_path.to_string(),
+            })
+            .map_err(|e| {
+                let detail = match e.strip_prefix("Failed to read binary file: ") {
+                    Some(io) => io.to_string(),
+                    // El mismo texto que daba leer directamente un archivo que no existe
+                    None if e.starts_with("File does not exist") => {
+                        std::io::Error::from_raw_os_error(2).to_string()
+                    }
+                    None => e,
+                };
+                format!("Could not read '{shown}': {detail}")
+            })
     }
 
     fn execute_read_note(&self, args: &Value) -> McpCallToolResult {
@@ -2535,19 +2562,23 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             return McpCallToolResult::error(e);
         }
         let file = target.path.join(rel);
+        // La ruta ya resuelta, relativa a la otra bóveda (sin `..`)
         let inside = file
             .canonicalize()
-            .map(|f| f.starts_with(&target.path))
-            .unwrap_or(false);
-        if !inside {
+            .ok()
+            .and_then(|f| Some(f.strip_prefix(&target.path).ok()?.to_string_lossy().into_owned()));
+        let Some(inside) = inside else {
             return McpCallToolResult::error(format!(
                 "File '{rel}' does not exist in «{}»",
                 target.name
             ));
-        }
-        let content = match std::fs::read_to_string(&file) {
+        };
+        let content = match self.read_vault_bytes(target.path.clone(), &inside, rel).and_then(|bytes| {
+            String::from_utf8(bytes)
+                .map_err(|_| format!("Could not read '{rel}': stream did not contain valid UTF-8"))
+        }) {
             Ok(c) => c,
-            Err(e) => return McpCallToolResult::error(format!("Could not read '{rel}': {e}")),
+            Err(e) => return McpCallToolResult::error(e),
         };
         match renderer.render(rel, Some(&content)) {
             Ok(img) => McpCallToolResult {
@@ -2891,7 +2922,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
             let Ok(rel_path) = crate::domain::note::NoteRelativePath::new(rel) else {
                 return McpCallToolResult::error(format!("Invalid path: '{rel}'"));
             };
-            return match std::fs::read(self.vault().join(rel_path.as_str())) {
+            return match self.read_vault_bytes(self.vault(), rel_path.as_str(), rel) {
                 Ok(bytes) => {
                     use base64::Engine;
                     McpCallToolResult {
@@ -2902,7 +2933,7 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
                         is_error: false,
                     }
                 }
-                Err(e) => McpCallToolResult::error(format!("Could not read '{rel}': {e}")),
+                Err(e) => McpCallToolResult::error(e),
             };
         }
         let Some(kind) = diagram_kind(rel) else {
@@ -3569,8 +3600,9 @@ impl<R: NoteRepository, I: FullTextIndex + ?Sized, G: VersionControl> McpToolHan
         let rel_path = crate::domain::note::NoteRelativePath::new(rel).map_err(McpCallToolResult::error)?;
         let path = self.vault().join(rel_path.as_str());
         AnalysisCache::global().get_or_analyze(&path, "archimate", || {
-            let bytes = std::fs::read(&path)
-                .map_err(|e| McpCallToolResult::error(format!("Could not read '{rel}': {e}")))?;
+            let bytes = self
+                .read_vault_bytes(self.vault(), rel_path.as_str(), rel)
+                .map_err(McpCallToolResult::error)?;
             let model = crate::infrastructure::search::archimate_extractor::parse_archimate(&String::from_utf8_lossy(&bytes));
             Ok(Analyzed { bytes: model.approx_bytes(), value: model })
         })
