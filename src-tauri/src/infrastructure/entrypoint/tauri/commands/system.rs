@@ -1,6 +1,7 @@
 use crate::application::dto::system::open_file_with_default_app_command::OpenFileWithDefaultAppCommand;
 use crate::application::dto::system::show_item_in_folder_command::ShowItemInFolderCommand;
 use crate::domain::config::startup::StartupTarget;
+use super::vault::active_vault;
 use crate::infrastructure::config::state::AppState;
 use crate::infrastructure::service::dbml_renderer;
 use crate::infrastructure::service::http::plantuml_client;
@@ -31,11 +32,11 @@ pub fn get_dbml_layout(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<Option<dbml_renderer::DbmlLayoutState>, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
+    let vault_path = state.active_vault_path.lock().map_err(|e| e.to_string())?.clone();
+    let Some(vault_path) = vault_path else {
         return Ok(None);
     };
-    Ok(dbml_renderer::get_dbml_layout(vault_path, &path))
+    Ok(dbml_renderer::get_dbml_layout(&vault_path, &path))
 }
 
 #[tauri::command]
@@ -44,11 +45,11 @@ pub fn save_dbml_layout(
     path: String,
     layout: dbml_renderer::DbmlLayoutState,
 ) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
+    let vault_path = state.active_vault_path.lock().map_err(|e| e.to_string())?.clone();
+    let Some(vault_path) = vault_path else {
         return Ok(());
     };
-    dbml_renderer::save_dbml_layout(vault_path, &path, layout)
+    dbml_renderer::save_dbml_layout(&vault_path, &path, layout)
 }
 
 #[tauri::command(async)]
@@ -68,15 +69,12 @@ pub fn toggle_devtools(window: tauri::WebviewWindow) {
 #[tauri::command]
 pub fn open_file_with_default_app(state: State<'_, AppState>, path: String) -> Result<(), String> {
     state.check_path(&path)?;
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
 
     state
         .open_file_with_default_app_use_case
         .execute(OpenFileWithDefaultAppCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             relative_path: path,
         })
 }
@@ -84,15 +82,12 @@ pub fn open_file_with_default_app(state: State<'_, AppState>, path: String) -> R
 #[tauri::command]
 pub fn show_item_in_folder(state: State<'_, AppState>, path: String) -> Result<(), String> {
     state.check_path(&path)?;
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
 
     state
         .show_item_in_folder_use_case
         .execute(ShowItemInFolderCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             relative_path: path,
         })
 }

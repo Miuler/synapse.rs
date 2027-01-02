@@ -17,12 +17,12 @@ pub fn get_supported_file_types(state: State<'_, AppState>) -> SupportedFileType
 
 #[tauri::command(async)]
 pub fn get_vault_notes(state: State<'_, AppState>) -> Result<Vec<VaultEntryDto>, String> {
-    let vault_guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let engine_guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let (Some(vault_path), Some(engine)) = (vault_guard.as_ref(), engine_guard.as_ref()) else {
+    let vault_path = state.active_vault_path.lock().map_err(|e| e.to_string())?.clone();
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let (Some(vault_path), Some(engine)) = (vault_path, engine) else {
         return Ok(Vec::new());
     };
-    Ok(VaultEntryDto::list(vault_path, engine, true))
+    Ok(VaultEntryDto::list(&vault_path, &engine, true))
 }
 
 #[tauri::command(async)]

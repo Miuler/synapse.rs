@@ -7,20 +7,18 @@ use crate::application::dto::vault_item::read_binary_vault_item_query::ReadBinar
 use crate::application::dto::vault_item::rename_vault_item_command::RenameVaultItemCommand;
 use crate::application::dto::vault_item::update_links_command::UpdateLinksCommand;
 use crate::application::dto::vault_item::write_binary_vault_item_command::WriteBinaryVaultItemCommand;
+use super::vault::active_vault;
 use crate::infrastructure::config::state::AppState;
 use tauri::State;
 
 #[tauri::command]
 pub fn delete_vault_item(state: State<'_, AppState>, relative_path: String) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
 
     state
         .delete_vault_item_use_case
         .execute(DeleteVaultItemCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             relative_path,
         })?;
 
@@ -271,8 +269,8 @@ pub fn reload_vault_items(
     state: State<'_, AppState>,
     paths: Vec<String>,
 ) -> Result<Vec<String>, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(Vec::new());
     };
     engine.reload_paths(&paths)
@@ -283,15 +281,12 @@ pub fn read_binary_file(
     state: State<'_, AppState>,
     relative_path: String,
 ) -> Result<tauri::ipc::Response, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
 
     state
         .read_binary_vault_item_use_case
         .execute(ReadBinaryVaultItemQuery {
-            vault_path: vault_path.clone(),
+            vault_path,
             relative_path,
         })
         // Bytes tal cual: como `Vec<u8>` viajarían en JSON, número a número
@@ -332,15 +327,12 @@ pub fn write_binary_file(
     relative_path: String,
     data: Vec<u8>,
 ) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
 
     state
         .write_binary_vault_item_use_case
         .execute(WriteBinaryVaultItemCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             relative_path,
             bytes: data,
         })?;
@@ -358,13 +350,10 @@ pub fn create_vault_folder(
     state: State<'_, AppState>,
     relative_path: String,
 ) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
 
     state.create_folder_use_case.execute(CreateFolderCommand {
-        vault_path: vault_path.clone(),
+        vault_path,
         relative_path,
     })?;
 

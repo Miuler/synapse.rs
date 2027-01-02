@@ -142,8 +142,8 @@ pub fn resolve_vault_link(
     link: String,
     base_file: Option<String>,
 ) -> Result<Option<String>, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(None);
     };
     Ok(engine.resolve_link_path_with_base(&link, base_file.as_deref()))
@@ -166,8 +166,8 @@ pub fn resolve_vault_link_detailed(
     base_file: Option<String>,
 ) -> Result<LinkResolutionDto, String> {
     use crate::domain::service::link_resolver::LinkResolution;
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(LinkResolutionDto::Missing);
     };
     Ok(match engine.resolve_link_detailed_with_base(&link, base_file.as_deref()) {
@@ -183,8 +183,8 @@ pub fn resolve_vault_links(
     links: Vec<String>,
     base_file: Option<String>,
 ) -> Result<HashMap<String, String>, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(HashMap::new());
     };
     Ok(engine.resolve_link_paths_with_base(&links, base_file.as_deref()))
@@ -196,8 +196,8 @@ pub fn render_markdown_wikilinks(
     content: String,
     base_file: Option<String>,
 ) -> Result<String, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(content);
     };
     Ok(engine.render_wikilinks_in_markdown_with_base(&content, base_file.as_deref()))
@@ -225,8 +225,8 @@ pub struct TagCountItem {
 
 #[tauri::command(async)]
 pub fn get_vault_tags(state: State<'_, AppState>) -> Result<Vec<TagCountItem>, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(Vec::new());
     };
     let tags = engine.get_vault_tags();
@@ -238,8 +238,8 @@ pub fn get_vault_tags(state: State<'_, AppState>) -> Result<Vec<TagCountItem>, S
 
 #[tauri::command(async)]
 pub fn get_notes_by_tag(state: State<'_, AppState>, tag: String) -> Result<Vec<String>, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(Vec::new());
     };
     Ok(engine.get_notes_by_tag(&tag))
@@ -276,8 +276,8 @@ pub fn get_note_backlinks_and_relations(
     state: State<'_, AppState>,
     target_path: String,
 ) -> Result<crate::domain::graph::graph::NoteBacklinksReport, String> {
-    let guard = state.navigation_engine.lock().map_err(|e| e.to_string())?;
-    let Some(ref engine) = *guard else {
+    let engine = state.navigation_engine.lock().map_err(|e| e.to_string())?.clone();
+    let Some(engine) = engine else {
         return Ok(crate::domain::graph::graph::NoteBacklinksReport::default());
     };
     Ok(engine.get_note_backlinks_and_relations(&target_path))

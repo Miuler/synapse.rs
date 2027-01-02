@@ -1,4 +1,5 @@
 use crate::domain::graph::wikilink::{AssetPath, LinkTarget};
+use super::vault::active_vault;
 use crate::infrastructure::config::state::AppState;
 use std::path::{Path, PathBuf};
 use tauri::State;
@@ -160,10 +161,7 @@ pub fn save_binary_asset(
     relative_path: String,
     base64_data: String,
 ) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
@@ -180,7 +178,7 @@ pub fn save_binary_asset(
 
     state.write_binary_vault_item_use_case.execute(
         crate::application::dto::vault_item::write_binary_vault_item_command::WriteBinaryVaultItemCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             relative_path: relative_path.clone(),
             bytes,
         },

@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-6cb2
 title: 'Rendimiento: no retener candados globales mientras se lee el disco o Git'
 priority: P1
-status: open
+status: done
 deps:
 - syna-go0n
 tags:
@@ -11,6 +11,8 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.807184156Z
+started_at: 2027-01-02T18:09:45.294724906Z
+completed_at: 2027-01-02T18:17:39.665094706Z
 acceptance:
 - Ningún comando de la lista retiene `active_vault_path` ni `navigation_engine` mientras ejecuta su caso de uso o consulta el motor
 - Ningún comando cambia su resultado ni sus mensajes de error
@@ -60,3 +62,7 @@ Muchos comandos hacen `let guard = state.active_vault_path.lock()…` y siguen c
 ## Comprobar
 
 `cargo test` y `cargo clippy`. E2E: `assets`, `compare-files`, `git-diff-stage`, `explorer-drag`.
+## Notas al implementar
+
+- Además de la lista, se clonó el `Arc` del motor en `resolve_vault_link`, `resolve_vault_link_detailed` y `resolve_vault_links` (recorren las notas) y la ruta en `open_file_with_default_app`, `show_item_in_folder`, `get_dbml_layout` y `save_dbml_layout` (disco).
+- Quedan sin cambiar, fuera del patrón del paso 4 (el candado tiene otro nombre): `resolve_asset_file_path_internal` y `resolve_asset_file_path` (`commands/assets.rs`) y `list_vault_directory` (`commands/workspace.rs`) retienen el candado mientras leen el disco.

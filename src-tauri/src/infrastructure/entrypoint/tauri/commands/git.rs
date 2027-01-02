@@ -29,6 +29,7 @@ use crate::domain::version::version::{
     BranchList, CommitDetails, FileDiff, FileRevision, FileVersionHistory, ImageDiff, RepoLog,
     VaultVersionState,
 };
+use super::vault::active_vault;
 use crate::infrastructure::config::state::AppState;
 use std::path::PathBuf;
 use tauri::State;
@@ -71,14 +72,11 @@ pub async fn get_vault_git_status(
 
 #[tauri::command]
 pub fn git_add_paths(state: State<'_, AppState>, paths: Vec<String>) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .track_files_use_case
         .execute(TrackFilesCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             paths,
         })
         .map_err(|err| {
@@ -90,14 +88,11 @@ pub fn git_add_paths(state: State<'_, AppState>, paths: Vec<String>) -> Result<(
 
 #[tauri::command]
 pub fn git_restore_paths(state: State<'_, AppState>, paths: Vec<String>) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .revert_files_use_case
         .execute(RevertFilesCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             paths,
         })
         .map_err(|err| {
@@ -112,14 +107,11 @@ pub fn git_restore_staged_paths(
     state: State<'_, AppState>,
     paths: Vec<String>,
 ) -> Result<(), String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .untrack_files_use_case
         .execute(UntrackFilesCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             paths,
         })
         .map_err(|err| {
@@ -135,14 +127,11 @@ pub fn git_commit_paths(
     paths: Vec<String>,
     message: String,
 ) -> Result<String, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .save_version_use_case
         .execute(SaveVersionCommand {
-            vault_path: vault_path.clone(),
+            vault_path,
             paths,
             message,
         })
@@ -160,14 +149,11 @@ pub fn get_git_file_diff(
     staged: bool,
     revision: Option<String>,
 ) -> Result<FileDiff, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .get_file_diff_use_case
         .execute(GetFileDiffQuery {
-            vault_path: vault_path.clone(),
+            vault_path,
             path,
             staged,
             revision,
@@ -200,12 +186,9 @@ pub fn diff_vault_files(
     old_path: String,
     new_path: String,
 ) -> Result<FileDiff, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
-    let old_content = read_vault_text(vault_path, &old_path)?;
-    let new_content = read_vault_text(vault_path, &new_path)?;
+    let vault_path = active_vault(&state)?;
+    let old_content = read_vault_text(&vault_path, &old_path)?;
+    let new_content = read_vault_text(&vault_path, &new_path)?;
     Ok(build_files_diff(
         old_path,
         new_path,
@@ -223,10 +206,7 @@ pub fn diff_git_revisions(
     old_revision: String,
     new_revision: String,
 ) -> Result<FileDiff, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     let read = |revision: String| -> Result<String, String> {
         let rev = state
             .get_file_revision_use_case
@@ -286,14 +266,11 @@ pub fn get_git_file_revision(
     staged: bool,
     revision: Option<String>,
 ) -> Result<FileRevision, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .get_file_revision_use_case
         .execute(GetFileRevisionQuery {
-            vault_path: vault_path.clone(),
+            vault_path,
             path,
             staged,
             revision,
@@ -312,14 +289,11 @@ pub fn get_git_image_diff(
     staged: bool,
     revision: Option<String>,
 ) -> Result<ImageDiff, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .get_image_diff_use_case
         .execute(GetImageDiffQuery {
-            vault_path: vault_path.clone(),
+            vault_path,
             path,
             staged,
             revision,
@@ -337,14 +311,11 @@ pub fn get_git_file_log(
     path: String,
     max_count: Option<usize>,
 ) -> Result<FileVersionHistory, String> {
-    let guard = state.active_vault_path.lock().map_err(|e| e.to_string())?;
-    let Some(ref vault_path) = *guard else {
-        return Err("no vault open".to_string());
-    };
+    let vault_path = active_vault(&state)?;
     state
         .get_file_version_history_use_case
         .execute(GetFileVersionHistoryQuery {
-            vault_path: vault_path.clone(),
+            vault_path,
             path,
             max_count,
         })
