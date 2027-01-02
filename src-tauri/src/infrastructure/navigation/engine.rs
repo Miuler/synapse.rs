@@ -15,12 +15,11 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::matcher::populate_nucleo_from_dashmap;
-use super::model::{
+use super::model::{ChangeCallback, VaultFsChangeEvent, 
     NoteId, NoteMeta, NoteSyncState, VaultFileDto, VaultFileRef, VaultFileStatDto, VaultFileStatRef,
 };
 use super::storage;
 use crate::domain::vault::file_types::SupportedFileTypes;
-use crate::infrastructure::entrypoint::subscriber::vault_watcher::VaultFsWatcher;
 use crate::infrastructure::repository::pulldown_cmark::note_text_extractor_impl::NoteTextExtractorImpl;
 
 /// Statistics reported during reconciliation.
@@ -55,9 +54,10 @@ pub struct NavigationEngine {
     pub locked_files: Arc<DashMap<CompactString, bool>>,
     pub diff_visual_mode: Arc<RwLock<Option<String>>>,
     pub diff_text_mode: Arc<RwLock<Option<String>>>,
-    pub fs_watcher: Arc<Mutex<Option<VaultFsWatcher>>>,
+    /// El vigilante de archivos, mientras viva el motor: al soltarlo se detiene.
+    fs_watcher: Mutex<Option<Box<dyn Send>>>,
     pub on_fs_change: Arc<
-        Mutex<Option<crate::infrastructure::entrypoint::subscriber::vault_watcher::ChangeCallback>>,
+        Mutex<Option<ChangeCallback>>,
     >,
     pub change_listeners: Arc<RwLock<Vec<VaultChangeListener>>>,
     /// El explorador muestra los archivos no soportados: el vigilante también avisa de ellos.
@@ -218,7 +218,7 @@ impl NavigationEngine {
             locked_files: Arc::new(locked_files),
             diff_visual_mode: Arc::new(RwLock::new(initial_diff_visual_mode)),
             diff_text_mode: Arc::new(RwLock::new(initial_diff_text_mode)),
-            fs_watcher: Arc::new(Mutex::new(None)),
+            fs_watcher: Mutex::new(None),
             on_fs_change: Arc::new(Mutex::new(None)),
             change_listeners: Arc::new(RwLock::new(Vec::new())),
         }
@@ -241,10 +241,17 @@ impl NavigationEngine {
         }
     }
 
+    /// Conecta el vigilante de archivos (lo arranca quien crea el motor).
+    pub fn attach_watcher(&self, watcher: Box<dyn Send>) {
+        if let Ok(mut lock) = self.fs_watcher.lock() {
+            *lock = Some(watcher);
+        }
+    }
+
     /// Sets the callback for filesystem change events (e.g. for emitting Tauri events to frontend).
     pub fn set_on_fs_change(
         &self,
-        cb: crate::infrastructure::entrypoint::subscriber::vault_watcher::ChangeCallback,
+        cb: ChangeCallback,
     ) {
         if let Ok(mut lock) = self.on_fs_change.lock() {
             *lock = Some(cb);
@@ -261,7 +268,7 @@ impl NavigationEngine {
         }
         if let Ok(guard) = self.on_fs_change.lock()
             && let Some(ref cb) = *guard {
-                cb(crate::infrastructure::entrypoint::subscriber::vault_watcher::VaultFsChangeEvent {
+                cb(VaultFsChangeEvent {
                     paths,
                     deleted,
                     untracked: Vec::new(),
@@ -285,43 +292,10 @@ impl NavigationEngine {
         engine
     }
 
-    /// Spawns the secondary reconciliation thread, periodic debounce worker, and filesystem watcher.
+    /// Spawns the secondary reconciliation thread and periodic debounce worker.
     pub fn start_background_workers(self: &Arc<Self>) {
         self.spawn_reconciliation();
         self.spawn_debounce_worker(Duration::from_secs(3));
-        self.spawn_fs_watcher(Duration::from_millis(250));
-    }
-
-    /// Spawns the native filesystem watcher with debounce coalescing and rayon thread pool parsing.
-    pub fn spawn_fs_watcher(self: &Arc<Self>, debounce_duration: Duration) {
-        match VaultFsWatcher::start(
-            self.vault_path.clone(),
-            debounce_duration,
-            Arc::clone(&self.notes),
-            Arc::clone(&self.path_index),
-            Arc::clone(&self.folders),
-            Arc::clone(&self.nucleo),
-            Arc::clone(&self.dirty_flag),
-            Arc::clone(&self.last_mutation),
-            Arc::clone(&self.next_id),
-            self.file_types.clone(),
-            Arc::clone(&self.shutdown_flag),
-            Arc::clone(&self.on_fs_change),
-            Arc::clone(&self.change_listeners),
-            Arc::clone(&self.show_unsupported),
-        ) {
-            Ok(watcher) => {
-                if let Ok(mut lock) = self.fs_watcher.lock() {
-                    *lock = Some(watcher);
-                }
-            }
-            Err(err) => {
-                eprintln!(
-                    "[NavigationEngine] Warning: Failed to initialize FS watcher: {}",
-                    err
-                );
-            }
-        }
     }
 
     /// Step 2: Background reconciliation runner using `jwalk::WalkDir`.
@@ -1155,10 +1129,9 @@ impl NavigationEngine {
     /// Requests background threads to terminate.
     pub fn shutdown(&self) {
         self.shutdown_flag.store(true, Ordering::SeqCst);
-        if let Ok(mut lock) = self.fs_watcher.lock()
-            && let Some(mut watcher) = lock.take() {
-                watcher.stop();
-            }
+        // Se suelta ya sin el candado: al detenerse espera a su hilo
+        let watcher = self.fs_watcher.lock().ok().and_then(|mut l| l.take());
+        drop(watcher);
         let _ = self.save_cache();
     }
 }

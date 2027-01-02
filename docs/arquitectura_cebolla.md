@@ -626,3 +626,5 @@ de la tabla de la regla 2, y cualquier otra dependencia de `Cargo.toml` falla en
 `application`. Añadir una exige actualizar esa tabla y `ALLOWED` en
 `src-tauri/tests/integration/architecture.rs`. La deuda actual está en `PENDING`, con su motivo y su
 tarea; una excepción que deja de usarse también falla, para que la lista solo se acorte.
+
+En `infrastructure`, además, solo `entrypoint` y `config` pueden importar un punto de entrada.

@@ -942,7 +942,7 @@ fn test_fs_watcher_unsupported_files_only_when_shown() {
     engine.set_on_fs_change(Arc::new(move |evt| {
         let _ = tx.send(evt);
     }));
-    engine.spawn_fs_watcher(std::time::Duration::from_millis(50));
+    app_lib::infrastructure::entrypoint::subscriber::vault_watcher::watch(&engine, std::time::Duration::from_millis(50));
     let wait = std::time::Duration::from_secs(5);
 
     // Oculto: ni al crearlo ni al borrarlo. La carpeta, que llega después, sí avisa.
@@ -974,7 +974,7 @@ fn test_fs_watcher_creation_modification_and_deletion() {
     let cache_file = test_dir.join("cache.bin");
 
     let engine = Arc::new(NavigationEngine::new(test_dir.clone(), cache_file));
-    engine.spawn_fs_watcher(std::time::Duration::from_millis(50));
+    app_lib::infrastructure::entrypoint::subscriber::vault_watcher::watch(&engine, std::time::Duration::from_millis(50));
 
     // 1. Create a file on disk
     let file_path = test_dir.join("watcher_test.md");
@@ -1042,7 +1042,7 @@ fn test_fs_watcher_debounce_coalescing_rapid_writes() {
     let cache_file = test_dir.join("cache.bin");
 
     let engine = Arc::new(NavigationEngine::new(test_dir.clone(), cache_file));
-    engine.spawn_fs_watcher(std::time::Duration::from_millis(100));
+    app_lib::infrastructure::entrypoint::subscriber::vault_watcher::watch(&engine, std::time::Duration::from_millis(100));
 
     let rapid_file = test_dir.join("rapid_editor_save.md");
 
@@ -1078,7 +1078,7 @@ fn test_fs_watcher_ignores_hidden_and_temp_files() {
     let cache_file = test_dir.join("cache.bin");
 
     let engine = Arc::new(NavigationEngine::new(test_dir.clone(), cache_file));
-    engine.spawn_fs_watcher(std::time::Duration::from_millis(50));
+    app_lib::infrastructure::entrypoint::subscriber::vault_watcher::watch(&engine, std::time::Duration::from_millis(50));
 
     // Create hidden, node_modules, target, lock, and temporary editor files
     {
@@ -1198,7 +1198,7 @@ fn test_fs_watcher_directory_recursive_addition_and_removal() {
     let cache_file = test_dir.join("cache.bin");
 
     let engine = Arc::new(NavigationEngine::new(test_dir.clone(), cache_file));
-    engine.spawn_fs_watcher(std::time::Duration::from_millis(50));
+    app_lib::infrastructure::entrypoint::subscriber::vault_watcher::watch(&engine, std::time::Duration::from_millis(50));
 
     // Create a folder hierarchy with files
     let sub_dir = test_dir.join("project").join("docs");

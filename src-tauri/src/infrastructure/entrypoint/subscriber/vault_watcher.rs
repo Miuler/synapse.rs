@@ -3,7 +3,6 @@ use dashmap::{DashMap, DashSet};
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use nucleo::{Nucleo, Utf32String};
 use rayon::prelude::*;
-use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -12,29 +11,16 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::domain::note::note::Note;
 use crate::domain::vault::file_types::SupportedFileTypes;
-use crate::infrastructure::navigation::engine::VaultChangeListener;
+use crate::infrastructure::navigation::engine::{NavigationEngine, VaultChangeListener};
 use crate::infrastructure::navigation::matcher::populate_nucleo_from_dashmap;
-use crate::infrastructure::navigation::model::{NoteId, NoteMeta, NoteSyncState};
+use crate::infrastructure::navigation::model::{
+    ChangeCallback, NoteId, NoteMeta, NoteSyncState, VaultFsChangeEvent,
+};
 use crate::infrastructure::repository::file::vault_ignore_store::{
     build_vault_ignore_matcher, is_ignored_dir_or_file, should_ignore_path,
 };
 use crate::infrastructure::repository::pulldown_cmark::note_text_extractor_impl::NoteTextExtractorImpl;
 use std::sync::RwLock;
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct VaultFsChangeEvent {
-    pub paths: Vec<String>,
-    pub deleted: Vec<String>,
-    /// Creados o modificados que no se indexan: carpetas (acaban en `/`) y, solo si el explorador
-    /// los muestra, archivos no soportados.
-    #[serde(default)]
-    pub untracked: Vec<String>,
-    /// Borrados que no estaban en el índice.
-    #[serde(default)]
-    pub untracked_deleted: Vec<String>,
-}
-
-pub type ChangeCallback = Arc<dyn Fn(VaultFsChangeEvent) + Send + Sync>;
 
 #[derive(Debug)]
 pub struct ParsedFileMeta {
@@ -639,5 +625,33 @@ impl VaultFsWatcher {
 impl Drop for VaultFsWatcher {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+/// Arranca el vigilante de la bóveda del motor y se lo conecta: se detiene al cerrarlo.
+pub fn watch(engine: &NavigationEngine, debounce_duration: Duration) {
+    match VaultFsWatcher::start(
+        engine.vault_path.clone(),
+        debounce_duration,
+        Arc::clone(&engine.notes),
+        Arc::clone(&engine.path_index),
+        Arc::clone(&engine.folders),
+        Arc::clone(&engine.nucleo),
+        Arc::clone(&engine.dirty_flag),
+        Arc::clone(&engine.last_mutation),
+        Arc::clone(&engine.next_id),
+        engine.file_types.clone(),
+        Arc::clone(&engine.shutdown_flag),
+        Arc::clone(&engine.on_fs_change),
+        Arc::clone(&engine.change_listeners),
+        Arc::clone(&engine.show_unsupported),
+    ) {
+        Ok(watcher) => engine.attach_watcher(Box::new(watcher)),
+        Err(err) => {
+            eprintln!(
+                "[NavigationEngine] Warning: Failed to initialize FS watcher: {}",
+                err
+            );
+        }
     }
 }

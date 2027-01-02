@@ -1,3 +1,4 @@
+use crate::infrastructure::entrypoint::subscriber::vault_watcher::watch;
 use crate::infrastructure::config::allowed_paths::AllowedPaths;
 use crate::application::dto::search::index_vault_change_command::IndexVaultChangeCommand;
 use crate::application::dto::workspace::get_shortcuts_config_query::GetShortcutsConfigQuery;
@@ -276,6 +277,7 @@ pub fn open_vault_components(
                 let _ = handle.emit("vault:files-changed", &evt);
             }
     }));
+    watch(&engine, std::time::Duration::from_millis(250));
 
     let fts_dir = vault_path.join(".synapse").join("fts");
     let tantivy_index = match FullTextIndexImpl::open_or_create(&fts_dir) {

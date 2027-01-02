@@ -1,5 +1,6 @@
 use compact_str::CompactString;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 pub type NoteId = u32;
 
@@ -97,3 +98,19 @@ pub struct VaultFileRef<'a> {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub is_drawio: bool,
 }
+
+/// Archivos de la bóveda que cambiaron, como se avisa a la ventana.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VaultFsChangeEvent {
+    pub paths: Vec<String>,
+    pub deleted: Vec<String>,
+    /// Creados o modificados que no se indexan: carpetas (acaban en `/`) y, solo si el explorador
+    /// los muestra, archivos no soportados.
+    #[serde(default)]
+    pub untracked: Vec<String>,
+    /// Borrados que no estaban en el índice.
+    #[serde(default)]
+    pub untracked_deleted: Vec<String>,
+}
+
+pub type ChangeCallback = Arc<dyn Fn(VaultFsChangeEvent) + Send + Sync>;

@@ -3,7 +3,7 @@ schema_version: 9
 id: syna-vtlo
 title: 'Cebolla: el motor de navegación no arranca el vigilante, y guardián para infrastructure'
 priority: P3
-status: open
+status: done
 deps:
 - syna-t8qe
 - syna-ivdc
@@ -14,6 +14,7 @@ tags:
 - rust
 owner: null
 created_at: 2027-01-02T17:40:59.860202358Z
+completed_at: 2027-01-02T20:02:42.126922891Z
 acceptance:
 - '`navigation/engine.rs` no importa nada de `entrypoint`'
 - Una prueba del guardián impide que `infrastructure` (salvo `entrypoint` y `config`) importe `entrypoint`

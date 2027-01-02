@@ -1,6 +1,6 @@
 //! Guardián de la Arquitectura Cebolla: las capas internas no conocen a las externas ni usan
-//! librerías fuera de la lista de `docs/arquitectura_cebolla.md` (regla 2). `infrastructure` no se
-//! revisa: ahí no hay restricción.
+//! librerías fuera de la lista de `docs/arquitectura_cebolla.md` (regla 2). En `infrastructure` no
+//! hay lista de librerías; solo se revisa quién conoce los puntos de entrada.
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -250,6 +250,22 @@ fn pending_exceptions_are_still_needed() {
         stale.is_empty(),
         "Ya no se usan: bórralas de PENDING:\n{}",
         stale.join("\n")
+    );
+}
+
+#[test]
+fn only_entrypoint_and_config_know_the_entrypoints() {
+    let bad: Vec<String> = offenders("infrastructure", &["infrastructure::entrypoint"])
+        .into_iter()
+        .filter(|line| {
+            !line.starts_with("src/infrastructure/entrypoint/")
+                && !line.starts_with("src/infrastructure/config/")
+        })
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "Solo entrypoint y config pueden conocer los puntos de entrada:\n{}",
+        bad.join("\n")
     );
 }
 
