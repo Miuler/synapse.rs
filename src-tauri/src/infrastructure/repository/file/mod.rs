@@ -1,3 +1,4 @@
+pub mod vault_files_repository_impl;
 pub mod agent_profile_repository_impl;
 pub mod agent_telemetry_repository_impl;
 pub mod agent_transcript_repository_impl;

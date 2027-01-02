@@ -1,3 +1,4 @@
+pub mod diff_vault_files_query;
 pub mod checkout_branch_command;
 pub mod clone_repository_command;
 pub mod create_branch_command;

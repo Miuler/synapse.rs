@@ -39,6 +39,8 @@ use crate::application::use_cases::vault_item::create_folder_use_case::CreateFol
 use crate::application::use_cases::vault_item::delete_vault_item_use_case::DeleteVaultItemUseCase;
 use crate::application::use_cases::vault_item::move_vault_items_use_case::MoveVaultItemsUseCase;
 use crate::application::use_cases::vault_item::list_explorer_folder_use_case::ListExplorerFolderUseCase;
+use crate::application::use_cases::version::diff_vault_files_use_case::DiffVaultFilesUseCase;
+use crate::infrastructure::repository::file::vault_files_repository_impl::VaultFilesRepositoryImpl;
 use crate::application::use_cases::vault_item::read_binary_vault_item_use_case::ReadBinaryVaultItemUseCase;
 use crate::application::use_cases::vault_item::rename_vault_item_use_case::RenameVaultItemUseCase;
 use crate::application::use_cases::vault_item::update_links_use_case::UpdateLinksUseCase;
@@ -168,6 +170,7 @@ pub struct AppState {
     pub list_notes_by_tag_use_case: ListNotesByTagUseCase<NoteGraphRepositoryImpl>,
     pub get_note_relations_use_case: GetNoteRelationsUseCase<NoteGraphRepositoryImpl>,
     pub list_explorer_folder_use_case: ListExplorerFolderUseCase<ExplorerFolderRepositoryImpl>,
+    pub diff_vault_files_use_case: DiffVaultFilesUseCase<VaultFilesRepositoryImpl>,
     pub record_note_opened_use_case: RecordNoteOpenedUseCase<WorkspaceSessionRepositoryImpl>,
     pub get_recent_notes_use_case: GetRecentNotesUseCase<WorkspaceSessionRepositoryImpl>,
     pub save_open_tabs_use_case: SaveOpenTabsUseCase<WorkspaceSessionRepositoryImpl>,
@@ -491,6 +494,7 @@ impl AppState {
             list_notes_by_tag_use_case: ListNotesByTagUseCase::new(note_graph_repository.clone()),
             get_note_relations_use_case: GetNoteRelationsUseCase::new(note_graph_repository.clone()),
             list_explorer_folder_use_case: ListExplorerFolderUseCase::new(explorer_folder_repository),
+            diff_vault_files_use_case: DiffVaultFilesUseCase::new(VaultFilesRepositoryImpl),
             record_note_opened_use_case: RecordNoteOpenedUseCase::new(
                 workspace_session_repository.clone(),
             ),
@@ -687,6 +691,7 @@ impl AppState {
             list_notes_by_tag_use_case: ListNotesByTagUseCase::new(note_graph_repository.clone()),
             get_note_relations_use_case: GetNoteRelationsUseCase::new(note_graph_repository.clone()),
             list_explorer_folder_use_case: ListExplorerFolderUseCase::new(explorer_folder_repository),
+            diff_vault_files_use_case: DiffVaultFilesUseCase::new(VaultFilesRepositoryImpl),
             record_note_opened_use_case: RecordNoteOpenedUseCase::new(
                 workspace_session_repository.clone(),
             ),

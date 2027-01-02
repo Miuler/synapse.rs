@@ -1,3 +1,4 @@
+pub mod diff_vault_files_use_case;
 pub mod checkout_branch_use_case;
 pub mod clone_repository_use_case;
 pub mod create_branch_use_case;
